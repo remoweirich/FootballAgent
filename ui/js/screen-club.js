@@ -34,8 +34,14 @@ const ClubScreen = {
         const tLink = (typeof trophyLink === 'function' ? trophyLink : (c, h) => h);
         const finishes = hist.length ? hist.slice().reverse().map(h => {
             const mv = move.get(h), cls = mv === 'up' ? ' ch-row-up' : mv === 'down' ? ' ch-row-down' : '';
-            const troph = (h.trophies || []).map(t => tLink(t, `<span class="ch-tr" title="${UI.esc(compName(t))}">🏆</span>`)).join('');
-            return `<div class="frow${cls}"><span class="frow__k">${GameState.seasonLabelFor(h.year)} · <span class="ch-league">${UI.esc(compName(h.division))}</span></span><span class="frow__v">${troph}<span class="ch-pos${mv ? ' ch-' + mv : ''}">${h.position === 1 ? '🥇 ' : ''}${UI.ordinal(h.position)}</span></span></div>`;
+            // one labelled pill per trophy, its kind in its shape and colour, its name as the competition's
+            // own abbreviation; when they don't fit beside the league's full name, the LEAGUE shortens
+            const trs = h.trophies || [];
+            const troph = trs.map(t => tLink(t, this.trophyPill(t))).join('');
+            const full = compName(h.division), short = (COMPETITIONS[h.division] || {}).short || full;
+            const pillChars = trs.reduce((n, t) => n + String((COMPETITIONS[t] || {}).short || t).length + 4, 0);
+            const league = (trs.length && full.length + pillChars > this.ROW_CHARS) ? short : full;
+            return `<div class="frow${cls}"><span class="frow__k">${GameState.seasonLabelFor(h.year)} · <span class="ch-league" title="${UI.esc(full)}">${UI.esc(league)}</span></span><span class="frow__v">${troph}<span class="ch-pos${mv ? ' ch-' + mv : ''}">${h.position === 1 ? '🥇 ' : ''}${UI.ordinal(h.position)}</span></span></div>`;
         }).join('')
             : `<p class="muted">${I18n.t('club.noSeasons')}</p>`;
         const euBestHTML = this.europeBestHTML(clubId);
@@ -101,6 +107,25 @@ const ClubScreen = {
         ${clientRows}`;
     },
     // Best-ever run in each European competition (UCL/UEL/UECL), if the club has ever qualified.
+    // a season row's text budget (league name + trophy pills) before the league name falls back to its abbreviation
+    ROW_CHARS: 30,
+    // A trophy as a pill: the kind by shape and colour (league, cup, and the three European cups), the
+    // competition by its abbreviation (DE1 / DE Cup / ECC, or BL / DFB-P / UCL with a names pack)
+    TROPHY_SVG: {
+        league: '<path d="M7 3h10v3c0 3.3-2.2 5.8-5 6.2C9.2 11.8 7 9.3 7 6z"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M7 4.5H4.2v1.4c0 1.9 1.3 3.3 3.2 3.6M17 4.5h2.8v1.4c0 1.9-1.3 3.3-3.2 3.6"/><rect x="11" y="12" width="2" height="4.5"/><path d="M8 20.5h8l-1-4H9z"/>',
+        cup: '<path d="M8 3.5h8v4.2a4 4 0 0 1-8 0z"/><rect x="11" y="11.6" width="2" height="5"/><path d="M7.5 20.5h9l-1.1-4H8.6z"/><circle cx="12" cy="2.6" r="1"/>',
+    },
+    trophyKind(t) {
+        if (t === 'UCL' || t === 'UEL' || t === 'UECL') return t.toLowerCase();
+        return ((COMPETITIONS[t] || {}).type === 'league') ? 'league' : 'cup';
+    },
+    trophyPill(t) {
+        const kind = this.trophyKind(t);
+        const icon = (kind === 'league' || kind === 'cup')
+            ? `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${this.TROPHY_SVG[kind]}</svg>`
+            : ((typeof europeTrophyIcon === 'function' && europeTrophyIcon(t, '12px')) || '');
+        return `<span class="ch-tr ch-tr--${kind}" title="${UI.esc(compName(t))}">${icon}${UI.esc((COMPETITIONS[t] || {}).short || t)}</span>`;
+    },
     // Map of history entry -> 'up' | 'down' for league seasons that ended in a move: compared with the
     // club's next league season, or for the newest one with the division it plays in now. Cup rows and
     // leagues outside a country ladder (reserve leagues) get nothing.

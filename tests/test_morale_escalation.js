@@ -51,12 +51,14 @@ run(`
     p.moraleCase = null; p._badStreak = { club: 0, time: 0, wage: 0, agent: 0 };
     p.morale = { club: 10, time: 70, wage: 70, agent: 70 }; p._spillPauseUntilAbs = null;
 `);
-for (let i = 0; i < 4; i++) run(`Sim._morale([]);`);
+// club morale is held at BAD each week: left alone it drifts back up, and a bar that is improving
+// (the player page's green arrow) neither opens nor escalates a complaint (Sim._moraleImproving)
+for (let i = 0; i < 4; i++) run(`GameState.getPlayer(window.__pid).morale.club = 10; Sim._morale([]);`);
 let caseAfter4 = runv(`return JSON.stringify(GameState.getPlayer(window.__pid).moraleCase)`);
 check('case opens after 4 consecutive BAD weeks on club dim, got ' + caseAfter4, JSON.parse(caseAfter4) && JSON.parse(caseAfter4).dim === 'club' && JSON.parse(caseAfter4).stage === 1);
 
 // stage 1 -> stage 2 after 6 more weeks unresolved (no promise made)
-for (let i = 0; i < 6; i++) run(`GameState.week += 1; Sim._morale([]); Sim._moraleCases([]);`);
+for (let i = 0; i < 6; i++) run(`GameState.week += 1; GameState.getPlayer(window.__pid).morale.club = 10; Sim._morale([]); Sim._moraleCases([]);`);
 let stage2 = runv(`return GameState.getPlayer(window.__pid).moraleCase.stage`);
 check('escalates to stage 2 after 6 unresolved weeks, got stage ' + stage2, stage2 === 2);
 
@@ -64,10 +66,10 @@ check('escalates to stage 2 after 6 unresolved weeks, got stage ' + stage2, stag
 // stage-2 escalation (club/time cases wait for the market to open+close before going further).
 // Stage 2 fired at week ~34; the next window closes at next-season week 6 (abs week 58 with the
 // non-wrapping counter this test uses), so run 24 weeks and confirm it does NOT fire early.
-for (let i = 0; i < 6; i++) run(`GameState.week += 1; Sim._morale([]); Sim._moraleCases([]);`);
+for (let i = 0; i < 6; i++) run(`GameState.week += 1; GameState.getPlayer(window.__pid).morale.club = 10; Sim._morale([]); Sim._moraleCases([]);`);
 const stageMid = runv(`return GameState.getPlayer(window.__pid).moraleCase.stage`);
 check('does NOT escalate to stage 3 while no transfer window has passed (still stage ' + stageMid + ')', stageMid === 2);
-for (let i = 0; i < 18; i++) run(`GameState.week += 1; Sim._morale([]); Sim._moraleCases([]);`);
+for (let i = 0; i < 18; i++) run(`GameState.week += 1; GameState.getPlayer(window.__pid).morale.club = 10; Sim._morale([]); Sim._moraleCases([]);`);
 let stage3 = runv(`return GameState.getPlayer(window.__pid).moraleCase.stage`);
 const forcedMove = runv(`return !!GameState.getPlayer(window.__pid).moraleCase.forcedMove`);
 check('escalates to stage 3 once the next window has passed, got stage ' + stage3, stage3 === 3);
@@ -154,7 +156,7 @@ run(`
     p.moraleCase = null; p._badStreak = { club: 0, time: 0, wage: 0, agent: 0 };
     p.morale = { club: 70, time: 70, wage: 10, agent: 70 };
 `);
-for (let i = 0; i < 4; i++) run(`Sim._morale([]);`);
+for (let i = 0; i < 4; i++) run(`GameState.getPlayer(window.__pid).morale.wage = 10; Sim._morale([]);`);   // held at BAD (see above)
 const wageDim = runv(`return GameState.getPlayer(window.__pid).moraleCase.dim`);
 check('wage-dim case opened for the promise test, got ' + wageDim, wageDim === 'wage');
 run(`const r = Agency.makePromise(GameState.getPlayer(window.__pid), 'newContract'); window.__promiseR = r;`);
@@ -180,7 +182,7 @@ run(`
     p.moraleCase = null; p._badStreak = { club: 0, time: 0, wage: 0, agent: 0 };
     p.morale = { club: 70, time: 70, wage: 10, agent: 70 };
 `);
-for (let i = 0; i < 4; i++) run(`Sim._morale([]);`);
+for (let i = 0; i < 4; i++) run(`GameState.getPlayer(window.__pid).morale.wage = 10; Sim._morale([]);`);   // held at BAD (see above)
 run(`const p = GameState.getPlayer(window.__pid); Agency.makePromise(p, 'newContract'); p.moraleCase.promise.deadlineAbsWeek = GameState.absWeek() + 1;`);
 const agentBefore = runv(`return GameState.getPlayer(window.__pid).morale.agent`);
 run(`GameState.week += 2; Sim._moraleCases([]);`);

@@ -16,6 +16,7 @@ const LiveView = {
     LINE_MS: 2900,           // real time between a chain's pieces revealing (start → middle → end) — paced to read
     GOAL_HOLD_MS: 2000,      // a goal freezes the clock this long and flashes the board (the celebration)
     EVENT_HOLD_MS: 2000,     // after ANY narrated player event lands its result, hold this long so you can read how it went
+    READ_MS: 1500,           // the last line of an event is read BEFORE its result lands (score, celebration, sound)
     PEN_MS: 950,             // real time between penalties in a shootout
     TICK_MS: 100,
     other: s => (s === 'home' ? 'away' : 'home'),
@@ -158,9 +159,17 @@ const LiveView = {
         if (st.hold) { if (now < st.hold) { this._paint(); return; } st.hold = null; }
 
         if (st.reveal) {
-            st.clock += (this.TICK_MS * this.SLOWMO) / this.BASE_MS_PER_MIN;   // slow-mo during an event
+            // the last line is up: the clock stands still while you read it, then the result lands
+            if (st.reveal.landAt) {
+                if (now < st.reveal.landAt) { this._paint(); return; }
+                st.reveal.landAt = null; st.reveal.nextAt = now;
+            } else st.clock += (this.TICK_MS * this.SLOWMO) / this.BASE_MS_PER_MIN;   // slow-mo during an event
             if (now >= st.reveal.nextAt) {
-                st.reveal.e._shown += 1;
+                if (st.reveal.e._shown < (st.reveal.e.lines || []).length) st.reveal.e._shown += 1;
+                if (st.reveal.e._shown >= (st.reveal.e.lines || []).length && !st.reveal.read) {
+                    st.reveal.read = true; st.reveal.landAt = now + this.READ_MS;   // a pause to read it first
+                    this._paint(); return;
+                }
                 if (st.reveal.e._shown >= (st.reveal.e.lines || []).length) {
                     this._land(st.reveal.e); st.reveal = null;
                     // a beat to read how it went down — a goal already holds for its celebration, so
@@ -417,7 +426,9 @@ const LiveView = {
             // the outcome symbol (goal/card) only appears once the move has fully played out
             const tags = shown >= all.length ? (e.events || []).filter(x => x.player).map(x => `<span class="lv-tagpill">${this.tagSym(x.tag)}</span>`).join('') : '';
             const lines = all.slice(0, shown).map(l => `<div class="lv-line">${UI.esc(l)}</div>`).join('');
-            return `<div class="lv-ev${accent}"><div class="lv-min">${e.minute}'</div><div class="lv-evbody">${client ? `<div class="lv-evname">${UI.esc(client.name)} ${tags}</div>` : ''}${lines}</div></div>`;
+            // a substitution: ▲ on (green), ▼ off (red) beside his name
+            const subIcon = e.kind === 'sub' ? `<span class="lv-subarr ${e.subOn ? 'lv-subarr--on' : 'lv-subarr--off'}">${e.subOn ? '▲' : '▼'}</span> ` : '';
+            return `<div class="lv-ev${accent}"><div class="lv-min">${e.minute}'</div><div class="lv-evbody">${client ? `<div class="lv-evname">${subIcon}${UI.esc(client.name)} ${tags}</div>` : ''}${lines}</div></div>`;
         }).join('');
     },
 
@@ -441,11 +452,28 @@ const LiveView = {
         </div>`;
     },
 
+    // the Clients tab lists by position, goalkeeper first, the forward line last
+    POS_ORDER: ['GK', 'LB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'ST', 'RW'],
     _clientsHTML() {
-        const p = this.s.clock / this.timeline.minutes;
-        const played = this.match.clients.filter(c => c.played);
-        const benched = this.match.clients.filter(c => !c.played);
+        const clock = this.s.clock, done = !!this.s.done, total = this.timeline.minutes, subs = this.timeline.subs || {};
+        const ord = c => { const i = this.POS_ORDER.indexOf(c.position); return i < 0 ? 99 : i; };
+        const list = this.match.clients.slice().sort((a, b) => ord(a) - ord(b));
+        const played = list.filter(c => c.played);
+        const benched = list.filter(c => !c.played);
+        const chip = (cls, html) => `<span class="lv-mins lv-mins--${cls}">${html}</span>`;
+        const benchCard = c => `<div class="lv-cl lv-cl--bench"><div class="lv-clhead"><span class="lv-clname">${UI.esc(c.name)} ${chip('wait', I18n.t('livesim.onBench'))}</span></div>
+                <div class="lv-clsub">${UI.esc(c.position)} · ${UI.esc(c.side === 'home' ? this.match.homeName : this.match.awayName)}</div></div>`;
         const card = c => {
+            const w = subs[c.playerId] || {};
+            if (w.on != null && clock < w.on && !done) return benchCard(c);   // still waiting to come on
+            const gone = w.off != null && (done || clock >= w.off);
+            // the minute he came on (▲) or went off (▼); the whole match reads plain "90'" at the end
+            const mins = w.on != null ? chip('on', `<span class="lv-subarr">▲</span>${w.on}'`)
+                : gone ? chip('off', `<span class="lv-subarr">▼</span>${w.off}'`)
+                : done ? chip('full', `${total}'`) : '';
+            // his rating builds over HIS minutes on the pitch, and stops where he left it
+            const from = w.on != null ? w.on : 0, to = w.off != null ? w.off : total;
+            const p = done ? 1 : Math.max(0, Math.min(1, (Math.min(clock, to) - from) / Math.max(1, to - from)));
             const t = this.tally[c.playerId] || { g: 0, a: 0, y: 0, r: 0, shots: 0, saves: 0, tackles: 0 };
             const r = this.ratingAt(c.rating, p);
             const rc = r >= 7 ? 'var(--state-good)' : r < 6.5 ? 'var(--state-bad)' : 'var(--text-secondary)';
@@ -455,12 +483,22 @@ const LiveView = {
                 t.saves ? `${t.saves} ${I18n.t('livesim.savesShort')}` : '',
                 t.tackles ? `${t.tackles} ${I18n.t('livesim.tacklesShort')}` : '',
                 t.y ? `🟨` : '', t.r ? `🟥` : ''].filter(Boolean).join(' · ') || I18n.t('livesim.noStatsYet');
-            return `<div class="lv-cl"><div class="lv-clhead"><span class="lv-clname">${UI.esc(c.name)}</span><span class="lv-clrate" style="color:${rc}">${r.toFixed(1)}</span></div>
-                <div class="lv-clsub">${UI.esc(c.position)} · ${UI.esc(badge)}</div>
+            return `<div class="lv-cl${gone ? ' lv-cl--bench' : ''}"><div class="lv-clhead"><span class="lv-clname">${UI.esc(c.name)} ${mins}</span><span class="lv-clrate" style="color:${rc}">${r.toFixed(1)}</span></div>
+                <div class="lv-clsub">${UI.esc(c.position)} · ${UI.esc(badge)}${c.squadRole === 'key' ? ' · ' + I18n.t('livesim.star') : ''}</div>
                 <div class="lv-clstat">${line}</div></div>`;
         };
         let html = played.map(card).join('');
-        if (benched.length) html += `<div class="lv-benchnote">${I18n.t('livesim.didNotFeature', { names: benched.map(c => UI.esc(c.name)).join(', ') })}</div>`;
+        // A client who did not play: injured or suspended reads as out from kick-off; anyone else sits on the
+        // bench (he might still have come on, as far as you know) until full time says he did not feature
+        const why = c => c.out ? I18n.t('livesim.why.' + c.out) : '';
+        if (!done) {
+            html += benched.filter(c => !c.out).map(benchCard).join('');
+            html += benched.filter(c => c.out).map(c => `<div class="lv-benchnote">${I18n.t('livesim.isOut', { name: UI.esc(c.name), why: why(c) })}</div>`).join('');
+        } else {
+            const plain = benched.filter(c => !c.out);
+            if (plain.length) html += `<div class="lv-benchnote">${I18n.t('livesim.didNotFeature', { names: plain.map(c => UI.esc(c.name)).join(', ') })}</div>`;
+            html += benched.filter(c => c.out).map(c => `<div class="lv-benchnote">${I18n.t('livesim.didNotFeatureWhy', { name: UI.esc(c.name), why: why(c) })}</div>`).join('');
+        }
         return `<div class="lv-clients">${html || `<p class="lv-empty">${I18n.t('livesim.noClientsPitch')}</p>`}</div>`;
     },
 
@@ -529,6 +567,14 @@ const LiveView = {
         .lv-clsub{color:var(--text-dim);font-size:var(--fs-xs);margin-top:2px}
         .lv-clstat{color:var(--text-secondary);font-size:var(--fs-sm);margin-top:6px}
         .lv-benchnote{color:var(--text-dim);font-size:var(--fs-xs);font-style:italic;margin-top:6px}
+        .lv-cl--bench{opacity:.62}
+        .lv-mins{display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-xs);font-weight:var(--weight-semibold);padding:1px 6px;border-radius:5px;font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:4px;vertical-align:1px}
+        .lv-mins--full,.lv-mins--wait{color:var(--text-secondary);background:var(--surface-raised)}
+        .lv-mins--on{color:var(--state-good);background:var(--move-up-tint)}
+        .lv-mins--off{color:var(--state-bad);background:var(--move-down-tint)}
+        .lv-subarr{font-size:10px}
+        .lv-subarr--on{color:var(--state-good)}
+        .lv-subarr--off{color:var(--state-bad)}
         .lv-ft{align-items:center;justify-content:center}
         .lv-ftcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:28px 24px;max-width:400px;width:88%;text-align:center}
         .lv-fttrophy{font-size:42px;margin-bottom:8px}

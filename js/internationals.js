@@ -261,7 +261,7 @@ const Internationals = {
             return g;
         };
         const eh = half(sh, sa), ea = half(sa, sh);
-        fx.et = 1;
+        fx.et = 1; fx.reg = { hg: fx.hg, ag: fx.ag };   // the score at 90' (a watched final replays extra time from it)
         if (eh !== ea) { fx.hg += eh; fx.ag += ea; return; }
         fx.hg += eh; fx.ag += ea;
         const hWins = Rng.next() < sh / (sh + sa);
@@ -285,6 +285,7 @@ const Internationals = {
         else if (fx.c !== 'INTL_FRIENDLY') this._amCount[key] = (this._amCount[key] || 0) + 1;
         const set = this._slotTeams[key] || (this._slotTeams[key] = new Set());
         [fx.h, fx.a].forEach(id => { this._assert(!set.has(id), `${id} plays twice in slot ${key} (season ${this._year})`); set.add(id); });
+        this._heldFinal = null;   // set by the hook when this match is a final you are invited to watch
         // a hook must never break the week, but a failure is kept (it used to vanish, leaving a match without its clients)
         try { this.onInternationalMatch(fx); } catch (e) { const I = this.state(); if (I) { I.warnings = I.warnings || []; I.warnings.push('match hook ' + fx.h + '-' + fx.a + ' ' + (fx.st || '') + ': ' + (e && e.message)); if (I.warnings.length > 30) I.warnings.splice(0, I.warnings.length - 30); } }
         return fx;
@@ -975,8 +976,11 @@ const Internationals = {
     _notify(subjKey, bodyKey, vars) {
         if (this._silent) return;
         const text = I18n.t(bodyKey, vars);
+        const mail = { kind: 'news', cat: 'general', subject: I18n.t(subjKey, vars), body: text, ttl: 4 };
+        // the news of a final you're invited to watch waits until you've seen it (or the window closes)
+        if (this._heldFinal && typeof Attend !== 'undefined' && Attend.hold(this._heldFinal, mail, text)) { this._heldFinal = null; return; }
         GameState.addLog(text, 'season');
-        GameState.addMail({ kind: 'news', cat: 'general', subject: I18n.t(subjKey, vars), body: text, ttl: 4 });
+        GameState.addMail(mail);
     },
 
     // ------------------------------------------------------------ read helpers for the UI

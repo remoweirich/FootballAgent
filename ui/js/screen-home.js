@@ -107,7 +107,18 @@ Router.register('home', {
     }
 });
 
+// ---- the pop-up flow after a week (summary -> spotlights -> invites -> farewells -> chats) ----
+// Every step records itself in Home._flowStep, so you can leave any pop-up to look at a player, his club
+// or a competition and come back to exactly that step: a "Back to your messages" bar shows on every
+// screen until the flow is done, and the week can't advance before then (nothing is silently dropped).
+Home._flowStep = null;
+Home.resumeFlow = function () {
+    const step = Home._flowStep;
+    if (step) step();
+};
 Home.advance = function () {
+    // unfinished pop-ups from the last week come first
+    if (Home._flowStep) { Home.resumeFlow(); return; }
     // If finals from this week are still unwatched, warn before advancing — moving on reveals their
     // results without you attending (the viewing window closes). See Attend.
     if (typeof Attend !== 'undefined' && Attend.hasUnwatched()) {
@@ -159,6 +170,7 @@ Home._afterSummary = function () {
     else Home._startInvites();
 };
 Home._showSpotlight = function () {
+    Home._flowStep = Home._showSpotlight;
     const list = Home._spotlights, i = Home._spotIndex;
     if (!list || i >= list.length) { Home._startInvites(); return; }
     const s = list[i];
@@ -178,6 +190,7 @@ Home._nextSpotlight = function () { Home._spotIndex++; Home._showSpotlight(); };
 // terminal step of the advance flow: render the fresh week, then (only on a transfer-window close)
 // show one interstitial ad on top. Ads gates removal/frequency itself; failures never surface.
 Home._finishAdvance = function () {
+    Home._flowStep = null;   // every pop-up of the week is done
     Router.refresh();
     // a review request takes the slot this week; the (opportunistic) ad simply waits for the next window close
     if (Home._reviewMoment) {
@@ -195,6 +208,7 @@ Home._startInvites = function () {
     Home._showInvite();
 };
 Home._showInvite = function () {
+    Home._flowStep = Home._showInvite;
     const list = Home._pendingAttend || [], i = Home._inviteIdx || 0;
     if (typeof Attend === 'undefined' || i >= list.length) { Router.closeModal(); Home._startFarewells(); return; }
     const inv = Attend.invitePayload(list[i]);
@@ -206,7 +220,7 @@ Home._showInvite = function () {
         <div style="color:var(--text-secondary);max-height:40vh;overflow-y:auto">${body}</div>
         <p class="hint" style="margin-top:var(--space-3)">${I18n.t('home.watchFromInbox')}</p>
         <div class="flex-row" style="margin-top:var(--space-4);gap:var(--space-3)">
-            ${last ? `<a class="btn btn--primary" style="flex:1" href="${Router.link('attendfinals')}" onclick="Router.closeModal()">${I18n.t('home.openOverview')}</a>` : ''}
+            ${last ? `<a class="btn btn--primary" style="flex:1" href="${Router.link('attendfinals')}" onclick="Router.closeModal(); Home._inviteIdx = (Home._inviteIdx || 0) + 1;">${I18n.t('home.openOverview')}</a>` : ''}
             <button class="btn ${last ? 'btn--ghost' : 'btn--primary'}" style="flex:1" onclick="Home._nextInvite()">${last ? I18n.t('common.close') : I18n.t('common.next')}</button>
         </div>
     </div>`);
@@ -224,6 +238,7 @@ Home._startFarewells = function () {
     GameState.save();
     const p = GameState.getPlayer(id);
     if (!p) { Home._startFarewells(); return; }
+    Home._flowStep = () => DialogueView.resume();
     DialogueView.show(Dialogue.buildFarewellScene(p), function () { GameState.save(); Home._startFarewells(); });
 };
 
@@ -237,5 +252,6 @@ Home._startMoments = function () {
     GameState.save();
     const scene = Dialogue.buildMomentScene(entry);
     if (!scene) { Home._startMoments(); return; }   // player gone or archived: skip it
+    Home._flowStep = () => DialogueView.resume();
     DialogueView.show(scene, function () { GameState.save(); Home._startMoments(); });
 };

@@ -105,7 +105,7 @@ Object.assign(IntlScreen, {
     afcNlKo(N) {
         if (!N.qf) return `<p class="hint">${I18n.t('intl.zonesAfter', { w: INTL_CONFIG.STD_SLOTS[INTL_CONFIG.AFCNL_GROUP_SLOTS.slice(-1)[0] - 1][0] })}</p>`;
         let html = '';
-        if (N.result) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_AFCNL'), nation: this.nation(N.result.winner) })}</div>`;
+        if (N.result && IntlScreen.shown(N)) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_AFCNL'), nation: this.nation(N.result.winner) })}</div>`;
         html += this.nlBracket({ qf: N.qf, finals: N.finals });
         if (N.finals && N.finals.third) html += `<div class="section-label" style="margin-top:var(--space-3)">${I18n.t('intl.third')}</div><div class="fcard">${this.match(N.finals.third)}</div>`;
         const [a, b] = INTL_CONFIG.AFCNL_KO_SLOTS.map(i => INTL_CONFIG.STD_SLOTS[i - 1][0]);
@@ -133,7 +133,7 @@ Object.assign(IntlScreen, {
     acView(S) {
         const A = S.ao.ac, T = A.tour, C = this.COL;
         let html = '';
-        if (T && T.winner) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_AC') + ' ' + (S.year + 1), nation: this.nation(T.winner) })}</div>`;
+        if (T && T.winner && IntlScreen.shown(T)) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_AC') + ' ' + (S.year + 1), nation: this.nation(T.winner) })}</div>`;
         html += `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.tourInfo', { n: 24, hosts: A.hosts.map(id => this.nation(id)).join(', ') })}${A.fixed ? ' · ' + I18n.t('intl.acRealDraw') : ''}</p>`;
         if (!T) {
             return html + `<p class="hint">${I18n.t('intl.acDrawWeek', { w: INTL_CONFIG.FINALS_DRAW_WEEK })}</p><div class="section-label">${I18n.t('intl.acField')}</div><div class="fcard" style="padding:8px 12px;line-height:1.7">${A.teams.map(id => this.nation(id)).join(', ')}</div>`;
@@ -169,7 +169,7 @@ Object.assign(IntlScreen, {
     oncView(S) {
         const N = S.ao.onc, T = N.tour, C = this.COL;
         let html = '';
-        if (T && T.winner) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_ONC') + ' ' + (S.year + 1), nation: this.nation(T.winner) })}</div>`;
+        if (T && T.winner && IntlScreen.shown(T)) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_ONC') + ' ' + (S.year + 1), nation: this.nation(T.winner) })}</div>`;
         html += `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.tourInfo', { n: 8, hosts: N.hosts.map(id => this.nation(id)).join(', ') })}</p>`;
         if (T) {
             const K = T.ko;

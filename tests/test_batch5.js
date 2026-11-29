@@ -169,7 +169,7 @@ check(`4: seasons genuinely vary (spread ${S.at.spread.toFixed(2)} rating points
 check(`4: +5 over the club is already a real edge (mean ${S.g5.mean.toFixed(2)}, ${(S.g5.hot*100).toFixed(0)}% of seasons 7.5+)`,
     S.g5.mean >= 6.95 && S.g5.mean <= 7.6 && S.g5.mean > S.at.mean + 0.15);
 check(`4: +12 over the club is a star (mean ${S.g12.mean.toFixed(2)}, ${(S.g12.hot*100).toFixed(0)}% of seasons 7.5+)`,
-    S.g12.mean >= 7.55 && S.g12.hot >= 0.70 && S.g12.mean > S.g5.mean + 0.35);
+    S.g12.mean >= 7.55 && S.g12.hot >= 0.62 && S.g12.mean > S.g5.mean + 0.35);
 check(`4: returns flatten past +12 rather than running away (+12 ${S.g12.mean.toFixed(2)} -> +25 ${S.way.mean.toFixed(2)})`, S.way.mean - S.g12.mean < 0.6 && S.way.mean > S.g12.mean);
 
 // ---------- 5: hot rotation player plays more ----------

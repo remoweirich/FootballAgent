@@ -69,7 +69,7 @@ check('in a knockout tie a star always starts, keeper included', run(`
   var g = mk(27, 90, 'GK'), s = mk(27, 90, 'ST'), miss = 0;
   var sq = { list: [{ id: g.id, role: 'star' }, { id: s.id, role: 'star' }] };
   for (var i = 0; i < 100; i++) {
-    g.intlStats = {}; s.intlStats = {};
+    g.intlStats = {}; s.intlStats = {}; g._intlBan = 0; s._intlBan = 0;   // a red in one of these games would (rightly) ban him from the next
     Internationals._clientsPlay('ger', sq, { h: 'ger', a: 'fra', hg: 1, ag: 0, w: 51, c: 'INTL_EURO', st: 'final' }, GameState.seasonStartYear, 1, 0);
     var a = function (p) { var n = 0; Object.values(p.intlStats).forEach(function (y) { Object.values(y).forEach(function (c) { n += c.apps; }); }); return n; };
     if (a(g) !== 1 || a(s) !== 1) miss++;

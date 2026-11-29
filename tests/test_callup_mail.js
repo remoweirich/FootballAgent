@@ -40,7 +40,9 @@ const r = JSON.parse(run(`
   var G = m.callup.groups, LINE = Internationals.CU_LINE;
   var sizesDesc = G.every(function (g, k) { return !k || G[k - 1].players.length >= g.players.length; });
   var ln = function (pos) { return LINE[pos] != null ? LINE[pos] : 9; };
-  var lineOrder = G.every(function (g) { return g.players.every(function (p, k) { return !k || ln(g.players[k - 1].pos) <= ln(p.pos); }); });
+  // star players and starters first, then rotation and reserves; each group GK, LB, CB, RB, CDM, CM, CAM, LW, ST, RW
+  var key = function (p) { return Internationals._cuTier(p.role) * 100 + Internationals._cuPos(p.pos); };
+  var lineOrder = G.every(function (g) { return g.players.every(function (p, k) { return !k || key(g.players[k - 1]) <= key(p); }); });
   var win = INTL_CONFIG.CALLUP_WINDOWS[m.callup.i].weeks;
   var fx = [].concat.apply([], G.map(function (g) { return g.fixtures; }));
   var inWindow = fx.length > 0 && fx.every(function (f) { return win.indexOf(f.week) >= 0 && f.opp && f.comp && 'HAN'.indexOf(f.venue) >= 0; });
@@ -88,7 +90,7 @@ const r = JSON.parse(run(`
 if (r.err) { console.log('FAIL  ' + r.err); process.exit(1); }
 check('the subject counts clients and nations, got "' + r.subject + '"', r.subject === 'International call-ups: ' + r.total + ' clients for ' + r.groups + ' nations' || /: 1 client for 1 nation$/.test(r.subject));
 check('nations with the most of your clients come first', r.sizesDesc);
-check('inside a nation: GK, DEF, MID, ATT', r.lineOrder);
+check('inside a nation: the likely XI first, then the rest, each by position (GK, LB, CB, RB, CDM, CM, CAM, LW, ST, RW)', r.lineOrder);
 check("each nation's fixtures are the ones in that window (week, opponent, competition, venue)", r.inWindow);
 check('the plain-text body names each nation once', r.bodyGrouped);
 check('more than 3 clients: a table per nation with links to the nation and coloured position tags', r.table);

@@ -46,6 +46,7 @@ const Attend = {
             if (m.compId === 'LICHCUP') return 'Monday';
             return this.MAIN_CUPS.has(m.compId) ? 'Friday' : 'Monday';
         }
+        if (m.kind === 'intl-final') return 'Sunday';   // a tournament final closes the week
         if (m.kind === 'title-decider') {
             const tier = (typeof Clubs !== 'undefined' && Clubs.DIV_TIERS) ? Clubs.DIV_TIERS[m.compId] : 1;
             return tier === 1 ? 'Saturday' : 'Wednesday';
@@ -95,7 +96,29 @@ const Attend = {
     },
     // Close the window — everything it held is now revealed (isHidden looks it up, and there is no
     // window to find). Called at the start of the next advanceWeek, when the finals are in the past.
-    finalizeWindow() { if (typeof GameState !== 'undefined') GameState.attendWindow = null; },
+    finalizeWindow() {
+        if (typeof GameState === 'undefined') return;
+        const w = GameState.attendWindow;
+        if (w) w.finals.forEach(m => this._release(m));   // anything still held is in the past now
+        GameState.attendWindow = null;
+    },
+    // News held back for a final you're invited to (e.g. "X win the EURO"): released once it's revealed
+    hold(attendId, mail, logText) {
+        const m = (GameState._attend || []).find(x => x.id === attendId); if (!m) return false;
+        (m.held = m.held || []).push({ mail, log: logText });
+        return true;
+    },
+    _release(m) {
+        if (!m || !m.held) return;
+        m.held.forEach(h => { if (h.log) GameState.addLog(h.log, 'season'); GameState.addMail(h.mail); });
+        delete m.held;
+    },
+    // is an international tournament's final (in any of the shapes the competitions use) still hidden?
+    intlHidden(o) {
+        if (!o || !this.window()) return false;
+        const fs = [o.final, o.ko && o.ko.final, o.finals && o.finals.final, o.tour && o.tour.ko && o.tour.ko.final];
+        return fs.some(f => f && f._attendId && this.isHidden(f._attendId));
+    },
 
     windowFinals() { const w = this.window(); return w ? w.finals : []; },
     // index <= pointer means the game has been reached in time and its result is out
@@ -110,6 +133,7 @@ const Attend = {
     watch(i) {
         const w = this.window(); if (!w || !this.isWatchable(i)) return false;
         w.pointer = Math.max(w.pointer, i); w.watched += 1;
+        for (let k = 0; k <= w.pointer; k++) this._release(w.finals[k]);   // its news (and earlier finals') can come out now
         (w.attended = w.attended || []).push(i);   // remember its slot so later finals can't clash with it
         // showing up for his big day is one of the strongest bonds an agent can build (js/dialogue.js)
         if (typeof Dialogue !== 'undefined') {
@@ -198,9 +222,12 @@ const Attend = {
     consider(kind, compId, homeId, awayId, r, extra = {}) {
         if (!GameState.agency || !GameState._attend) return null;   // no game / not in a capture phase
         if (GameState._attend.length >= this.CAPTURE_CAP) return null;
+        // extra.onlyClubs: just the clients of these clubs count (a title decider is only one for a club
+        // still in the race, not for the side it happens to be playing)
+        const counts = id => !extra.onlyClubs || extra.onlyClubs.has(id);
         const clients = [
-            ...this._clientsAt(homeId, 'home', r && r.homeAppear),
-            ...this._clientsAt(awayId, 'away', r && r.awayAppear),
+            ...(counts(homeId) ? this._clientsAt(homeId, 'home', r && r.homeAppear) : []),
+            ...(counts(awayId) ? this._clientsAt(awayId, 'away', r && r.awayAppear) : []),
         ];
         if (!clients.length) return null;                     // nobody the agent represents is involved
         const match = {
@@ -223,6 +250,35 @@ const Attend = {
         return match;   // the caller stamps the tie with match.id so the result can be hidden
     },
 
+    // An international final (js/intl-callups.js): every called-up client in either squad, whether or not
+    // he featured, from the call-up list (`squads`) and what each actually did (`appear` per nation).
+    INTL_ROLE: { star: 'key', starter: 'starter', rotation: 'rotation', reserve: 'fringe' },
+    considerIntl(fx, squads, appear, season) {
+        if (!GameState.agency || !GameState._attend || GameState._attend.length >= this.CAPTURE_CAP) return null;
+        const clients = [];
+        [[fx.h, 'home'], [fx.a, 'away']].forEach(([nid, side]) => {
+            ((squads[nid] && squads[nid].list) || []).forEach(e => {
+                const p = GameState.getPlayer(e.id); if (!p || p.agentId !== 'me') return;
+                const a = (appear[nid] || []).find(x => x.p === p);
+                clients.push({ playerId: p.id, name: p.name, position: p.position, styleRole: p.styleRole,
+                    squadRole: this.INTL_ROLE[e.role] || 'rotation', side, played: !!a, started: a ? a.full !== false : null, out: this._outReason(p),
+                    goals: a ? (a.g || 0) : 0, assists: a ? (a.a || 0) : 0,
+                    yellow: a && a.card === 1 ? 1 : 0, red: a && a.card === 2 ? 1 : 0, rating: a ? a.rating : null });
+            });
+        });
+        if (!clients.length) return null;
+        const nm = id => (typeof Internationals !== 'undefined' && Internationals.name) ? Internationals.name(id) : id;
+        const match = {
+            id: 'att_' + GameState.seasonStartYear + '_' + GameState.week + '_' + GameState._attend.length,
+            kind: 'intl-final', compId: fx.c, homeId: fx.h, awayId: fx.a, homeName: nm(fx.h), awayName: nm(fx.a),
+            hg: fx.hg, ag: fx.ag, winner: Internationals.winnerOf(fx), pens: fx.pens || null, et: !!fx.et,
+            minutes: (fx.pens || fx.et) ? 120 : 90, regScore: fx.reg || null, firstLeg: null, targetDivision: null,
+            clients, week: GameState.week, season, intlSeason: season,
+        };
+        GameState._attend.push(match);
+        return match;
+    },
+
     // Every client whose club (or loan club) is `clubId`, captured whether or not he featured —
     // a fringe client still gets an invitation, honestly flagged (decision 6). `played` and his match
     // line come from the appear data if he was in the XI.
@@ -238,7 +294,7 @@ const Attend = {
             const effRole = p.onLoanAt === clubId ? (p.loanRole || 'starter') : p.squadRole;
             out.push({
                 playerId: p.id, name: p.name, position: p.position, styleRole: p.styleRole,
-                squadRole: effRole, side, played: !!a,
+                squadRole: effRole, side, played: !!a, started: a ? a.full !== false : null, out: this._outReason(p),
                 goals: a ? (a.g || 0) : 0, assists: a ? (a.a || 0) : 0,
                 yellow: a ? (a.yellow || 0) : 0, red: a ? (a.red || 0) : 0,
                 rating: a ? a.rating : null,   // the engine's match rating, for the live-view client panel
@@ -247,6 +303,12 @@ const Attend = {
         return out;
     },
     _clubName(id) { return (typeof UI !== 'undefined' && UI.clubName) ? UI.clubName(id) : String(id); },
+    // why a client did not play this match: 'injured', 'suspended' (a ban served this week), or null
+    _outReason(p) {
+        if (p.injury) return 'injured';
+        if (p._banServedAbs != null && typeof GameState !== 'undefined' && p._banServedAbs === GameState.absWeek()) return 'suspended';
+        return null;
+    },
 
     // Human label for a match's competition + fixture, e.g. "the Cup Final".
     COMP_TITLE_KEYS: { 'cup-final': 'att.cupFinal', 'europe-final': 'att.euFinal', 'playoff-final': 'att.poFinal', 'title-decider': 'att.titleDeciderPlain', 'promotion-decider': 'att.promoDeciderPlain' },
@@ -254,6 +316,11 @@ const Attend = {
         const divName = (typeof compName === 'function') ? compName(m.compId) : null;
         if (m.kind === 'title-decider') return I18n.t('att.titleDecider', { comp: divName || I18n.t('att.league') });
         if (m.kind === 'promotion-decider') return I18n.t('att.promoDecider', { comp: divName || I18n.t('att.league') });
+        if (m.kind === 'intl-final' && divName) {
+            // a tournament reads with its year ("the final of the EURO 2048"); the Nations Series etc. plain
+            const T = (typeof Internationals !== 'undefined' && Internationals.TOUR_COMPS) ? Internationals.TOUR_COMPS : {};
+            return I18n.t('att.finalOf', { comp: T[m.compId] ? divName + ' ' + (m.intlSeason + 1) : divName });
+        }
         if (divName) return ['cup-final', 'europe-final', 'playoff-final'].includes(m.kind) ? I18n.t('att.finalOf', { comp: divName }) : divName;
         return I18n.t(this.COMP_TITLE_KEYS[m.kind] || 'att.match');
     },
@@ -329,8 +396,10 @@ const Attend = {
             regulation: Math.min(m.minutes || 90, 90),
             etGoals: this._etGoals(m),
             clients: m.clients.filter(c => c.played).map(c => ({
-                player: { id: c.playerId, name: c.name, position: c.position, styleRole: c.styleRole },
+                player: { id: c.playerId, name: c.name, position: c.position, styleRole: c.styleRole, age: (GameState.getPlayer(c.playerId) || {}).age },
                 side: c.side, goals: c.goals, assists: c.assists, yellow: c.yellow, red: c.red,
+                // an older capture has no `started`: he played the whole match
+                started: c.started !== false, squadRole: c.squadRole,
             })),
         };
     },
@@ -346,6 +415,12 @@ const Attend = {
         for (const adj of statAdjust) {
             const p = GameState.getPlayer(adj.player && adj.player.id);
             if (!p || !adj.goals) continue;
+            if (m.kind === 'intl-final') {   // an international: it goes on his international record
+                const sy = (p.intlStats = p.intlStats || {})[year] || (p.intlStats[year] = {});
+                const c = sy[m.compId] || (sy[m.compId] = blankComp());
+                c.goals = (c.goals || 0) + adj.goals;
+                continue;
+            }
             const loan = !!p.onLoanAt;
             const c = statBucket(p, year, effectiveClubId(p), loan, false, m.compId);
             c.goals = (c.goals || 0) + adj.goals;

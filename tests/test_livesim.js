@@ -311,7 +311,7 @@ check('timeline: an assist budget is honoured exactly', run(TL + `
 // a readable length — 4-14 a match, every one a line — so silencing them left about five entries
 // across ninety minutes. The feed is the same length as before; what fills it is now about the
 // player rather than about set pieces.
-check('timeline: 6-12 core puzzle events (corners excluded), scaling with the number of clients', run(TL + `
+check('timeline: 3-6 core puzzle events (halved in 1.0.41) (corners excluded), scaling with the number of clients', run(TL + `
   const counts=[];
   for(let n=1;n<=3;n++){
     const cl=[A,B,C].slice(0,n).map(p=>({player:p,side:"home",goals:0,assists:0}));
@@ -320,7 +320,7 @@ check('timeline: 6-12 core puzzle events (corners excluded), scaling with the nu
       // pure corner FLAVOUR (a corner chain with no result) is extra, not a core puzzle event;
       // a goal straight from a corner still counts (it carries a result)
       const k=t.events.filter(e=>e.kind==="chain" && !(e.corner && (e.events||[]).length===0)).length;
-      if(k<6||k>12) return false;
+      if(k<3||k>6) return false;
       counts.push([n,k]);
     }
   }

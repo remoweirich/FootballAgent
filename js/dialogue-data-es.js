@@ -303,7 +303,7 @@ const DIALOGUE_ES = {
         'farewell:career': "Qué carrera has tenido. Deberías estar orgulloso de cada minuto.",
         'farewell:personal': "Olvida el fútbol un segundo: me alegro de haberte conocido.",
         'checkin:q-life': "¿Y cómo van las cosas fuera del campo? ¿Todo bien en casa?",
-        'checkin:q-club': "¿Cómo te estás adaptando en el club? ¿Te llevas bien con todos?",
+        'checkin:q-club': "Cuéntame, ¿de qué club eras de pequeño? ¿Cuál era tu equipo?",
         'checkin:q-ambition': "¿Hasta dónde quieres llevar todo esto? ¿A qué apuntamos de verdad?",
         'checkin:q-room': "¿Con quién andas últimamente en el vestuario?",
         'checkin:q-none': "Hoy sin agenda. Solo quería ver cómo estabas.",

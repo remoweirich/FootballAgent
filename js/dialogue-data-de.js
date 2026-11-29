@@ -297,7 +297,7 @@ const DIALOGUE_DE = {
         'farewell:career': "Was für eine Karriere das war. Du solltest auf jede einzelne Minute stolz sein.",
         'farewell:personal': "Vergiss den Fussball mal kurz. Ich bin einfach froh, dass ich dich kennenlernen durfte.",
         'checkin:q-life': "Und wie läuft's abseits des Platzes? Alles gut zu Hause?",
-        'checkin:q-club': "Wie lebst du dich beim Klub ein? Kommst du mit allen klar?",
+        'checkin:q-club': "Sag mal, für welchen Klub hast du als Kind geschwärmt? Wer war dein Verein?",
         'checkin:q-ambition': "Wohin soll das alles führen? Worauf zielen wir wirklich ab?",
         'checkin:q-room': "Mit wem hängst du dieser Tage in der Kabine ab?",
         'checkin:q-none': "Heute keine Agenda. Ich wollte nur sehen, wie's dir geht.",

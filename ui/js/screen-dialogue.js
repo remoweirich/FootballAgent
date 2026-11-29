@@ -14,6 +14,12 @@ const DialogueView = {
 
     show(scene, onDone) {
         if (!scene) { if (onDone) onDone(); return; }
+        // a chat opened while a pop-up chat is paused (a check-in from his card, say): the paused one is
+        // set aside and put back, still paused, when this one ends
+        if (this._suspended && this.scene) {
+            this._aside = { scene: this.scene, onDone: this.onDone, p: this.p, bubbles: this.bubbles, pendingChoices: this.pendingChoices };
+            this._suspended = false;
+        }
         this.scene = scene;
         this.onDone = onDone || function () { Router.refresh(); };
         this.p = GameState.getPlayer(scene.playerId);
@@ -46,6 +52,8 @@ const DialogueView = {
         clearTimeout(this._timer);
         const done = this.onDone; this.onDone = function () { };
         this.scene = null;
+        const aside = this._aside; this._aside = null;
+        if (aside) Object.assign(this, aside, { _suspended: true });   // the paused pop-up chat is back, still waiting
         done();
     },
 
@@ -133,13 +141,26 @@ const DialogueView = {
         });
     },
     leave() { this._close(); },
-    // tap the header to open this client's full profile. The scene's effects are already banked (every
-    // choice saves), so leaving the chat here is safe — the back button returns to the clients list.
-    viewPlayer() {
-        const id = this.scene && this.scene.playerId;
+    // Tap the header to open his player card (or his club). During the week's pop-up flow the chat is only
+    // PAUSED: it keeps its place, a "Back to your messages" bar returns to it, and the chats after it wait
+    // (Home._flowStep). A chat opened on its own (a check-in) simply ends, its effects already banked.
+    viewPlayer() { this._leaveTo('client/' + (this.scene && this.scene.playerId)); },
+    viewClub(id) { if (id) this._leaveTo('clubs/' + id); },
+    _leaveTo(route) {
+        if (!this.scene) return;
         clearTimeout(this._timer);
-        this.scene = null; this.onDone = function () { };
-        if (id != null && typeof Router !== 'undefined') Router.go('client/' + id);
+        if (typeof Home !== 'undefined' && Home._flowStep) {
+            if (this._land) this._land();   // a line he was typing is said, not lost
+            this._suspended = true;
+        } else { this.scene = null; this.onDone = function () { }; }
+        if (typeof Router !== 'undefined') Router.go(route);
+    },
+    // back into a paused chat, exactly where it was
+    resume() {
+        if (!this.scene || !this._suspended) return;
+        this._suspended = false;
+        this.p = GameState.getPlayer(this.scene.playerId) || this.p;
+        this._renderShell();
     },
 
     // ---------- rendering ----------
@@ -151,7 +172,7 @@ const DialogueView = {
                 <button class="icon-btn" onclick="DialogueView.leave()" aria-label="${I18n.t('common.close')}"><i class="ti ti-x" style="font-size:20px"></i></button>
                 <div class="dlg-who" onclick="DialogueView.viewPlayer()" role="button" title="${I18n.t('dialogue.viewProfile')}">
                     <div class="dlg-name">${UI.flag(p.nationality)} ${UI.esc(p.name)} <i class="ti ti-chevron-right dlg-namechev"></i></div>
-                    <div class="dlg-sub">${p.position} · ${club ? UI.esc(club.name) : I18n.t('dialogue.noClub')}</div>
+                    <div class="dlg-sub">${p.position} · ${club ? `<span class="dlg-club" onclick="event.stopPropagation();DialogueView.viewClub('${UI.jsArg(club.id)}')">${UI.esc(club.name)}</span>` : I18n.t('dialogue.noClub')}</div>
                 </div>
                 <div class="dlg-ava" onclick="DialogueView.viewPlayer()">${(p.name || '?').split(' ').map(w => w[0]).slice(0, 2).join('')}</div>
             </div>

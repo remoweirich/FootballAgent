@@ -191,6 +191,7 @@ const Sim = {
 
         // ---- transfer window just opened: complete moves agreed while it was shut ----
         if (!GameState.isTransferWindowOpen(prevWeek) && GameState.isTransferWindowOpen(week)) Agency.completePendingTransfers(events);
+        else Agency.completePendingTransfers(events, { freeOnly: true });
 
         // ---- transfer window just closed ----
         if (GameState.isTransferWindowOpen(prevWeek) && !GameState.isTransferWindowOpen(week)) {
@@ -315,7 +316,9 @@ const Sim = {
 
         // ---- inbox: new offers during window, sponsors anytime, expiry/persistence ----
         this._deliverPending(events);
+        // outside the windows only free agents hear from clubs: they can sign any week
         if (GameState.isTransferWindowOpen(week) || week >= 48) this._generateOffers(events);
+        else this._generateOffers(events, { freeOnly: true });
         this._listingExpiry(events);
         this._forcedMoves(events);   // stage-3 time/club: the player pushes his own move through (window only; guards inside)
         this._sponsorOffers(events);
@@ -525,7 +528,7 @@ const Sim = {
             // him out long enough for a playing-time complaint. It lists him itself rather than sit on him.
             if (Agency.frozenOut(p) && !p.transferListed && !pending) Agency.listFrozenOut(p, events);
             if (!p.moraleCase) {
-                const qualifying = ['club', 'time', 'wage', 'agent'].filter(d => p._badStreak[d] >= MORALE.CASE_OPEN_BAD_STREAK);
+                const qualifying = ['club', 'time', 'wage', 'agent'].filter(d => p._badStreak[d] >= MORALE.CASE_OPEN_BAD_STREAK && !this._moraleImproving(p, d));
                 if (qualifying.length) {
                     qualifying.sort((a, b) => p.morale[a] - p.morale[b]);
                     this._openMoraleCase(p, qualifying[0], events);
@@ -641,8 +644,15 @@ const Sim = {
         }
     },
 
+    // Improving = the player page's green arrow: up 2+ on four weeks ago. A complaint about a bar that is
+    // improving neither opens nor escalates that week (it is looked at again next week).
+    _moraleImproving(p, dim) {
+        const h = p._moraleHist && p._moraleHist[0];
+        return !!h && h[dim] != null && p.morale[dim] - h[dim] >= 2;
+    },
     _escalateMoraleCase(p, events) {
         const c = p.moraleCase; if (!c || c.stage >= 3) return;
+        if (this._moraleImproving(p, c.from || c.dim)) { c.promise = null; return; }   // a broken promise still cost you; the next stage waits
         c.stage += 1; c.sinceAbsWeek = GameState.absWeek(); c.promise = null;
         const club = Clubs.getClubById(p.clubId);
         if (c.stage === 2) {
@@ -752,7 +762,7 @@ const Sim = {
         });
     },
 
-    _generateOffers(events) {
+    _generateOffers(events, opts = {}) {
         const winKey = GameState.transferWindowKey ? GameState.transferWindowKey() : null;
         // Built ONCE for the whole pass. Since 1.0.22 the buyer pool is assembled before the roll
         // (form and honours need it to set the chance), so the per-club "already have a player
@@ -770,6 +780,8 @@ const Sim = {
             if (p.retiringThisSeason) return;   // announced his final season -> clubs stop chasing him (you can still tout him out)
             if (awayOnLoan(p)) return;   // out on loan -> no transfer interest until he's back (a spell with his own U21 / B team doesn't count)
             if (winKey && p._txWindow === winKey) return;   // just changed clubs this window -> no fresh approaches until next window
+            if (p.pendingTransfer) return;   // a move (or pre-contract) is agreed: nobody else gets to bid
+            if (opts.freeOnly && !Agency.isFreeAgent(p)) return;
             // free agents: clubs approach with contract offers (no transfer fee)
             if (Agency.isFreeAgent(p)) {
                 const pending = GameState.inbox.filter(m => m.kind === 'transfer' && m.offer.playerId === p.id).length;
@@ -1054,7 +1066,7 @@ const Sim = {
             const tries = p._clubRenewTries || 0;
             if (tries >= 3 && Rng.next() < 0.5) {
                 p._clubRenewGaveUp = true;
-                GameState.addMail({ playerId: p.id, kind: 'news', cat: 'general', subject: I18n.t('sim.clubGiveUpSubj', { name: p.name }), body: I18n.t('sim.clubGiveUpBody', { name: p.name, club: club.name }), ttl: 6 });
+                GameState.addMail({ playerId: p.id, kind: 'news', cat: 'general', subject: I18n.t('sim.clubGiveUpSubj', { name: p.name, club: club.name }), body: I18n.t('sim.clubGiveUpBody', { name: p.name, club: club.name }), ttl: 6 });
                 events.push({ type: 'offer', text: I18n.t('sim.clubGiveUpEvent', { name: p.name, club: club.name }) });
                 return;
             }

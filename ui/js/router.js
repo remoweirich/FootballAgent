@@ -296,7 +296,9 @@ const Router = {
         } else {
             chrome = `<div class="push-bar"><button class="push-bar__back" onclick="Router.back()" aria-label="${I18n.t('common.back')}"><i class="ti ti-chevron-left" style="font-size:24px"></i></button><span class="push-bar__title">${this.title(def, params)}</span>${this.settingsButton()}${this.financeStrip()}${this.inboxButton()}</div>`;
         }
-        app.innerHTML = `<div class="screen ${def.isMain ? '' : 'screen--push'}">${chrome}<div id="screenBody"></div></div>${def.isMain ? this.navHTML(name) : ''}<div id="sheetLayer"></div><div id="modalLayer"></div>`;
+        // while the week's pop-ups are unfinished (you stepped out to look at someone), a bar leads back to them
+        const flowBar = (typeof Home !== 'undefined' && Home._flowStep) ? `<button class="flow-return${def.isMain ? ' flow-return--nav' : ''}" onclick="Home.resumeFlow()"><i class="ti ti-message-circle"></i>${I18n.t('home.flowReturn')}</button>` : '';
+        app.innerHTML = `<div class="screen ${def.isMain ? '' : 'screen--push'}">${chrome}<div id="screenBody"></div></div>${def.isMain ? this.navHTML(name) : ''}${flowBar}<div id="sheetLayer"></div><div id="modalLayer"></div>`;
         def.render(document.getElementById('screenBody'), params || []);
     },
 

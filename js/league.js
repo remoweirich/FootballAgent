@@ -2661,7 +2661,7 @@ const League = {
                         if (deciders) {
                             r = this.playMatch(h, a, div, true);
                             this._applyLeagueResult(div, h, a, r);
-                            if (deciders.has(h) || deciders.has(a)) Attend.consider('title-decider', div, h, a, r, { minutes: 90 });
+                            if (deciders.has(h) || deciders.has(a)) Attend.consider('title-decider', div, h, a, r, { minutes: 90, onlyClubs: deciders });   // only a contender's clients are invited
                         } else r = this.playLeagueMatch(div, h, a);
                         rec.push([r.hg, r.ag]);
                     });
@@ -2857,7 +2857,7 @@ const League = {
             // away with his national team this week (a summer tournament running into the European qualifiers)
             if (p.agentId === 'me' && typeof Internationals !== 'undefined' && Internationals.clientAway && Internationals.clientAway(p)) return;
             if (p._cardSeason !== year) { p._cardSeason = year; p._yellowsSeason = 0; p._suspended = 0; }
-            if (p._suspended > 0) { p._suspended -= 1; return; }
+            if (p._suspended > 0) { p._suspended -= 1; p._banServedAbs = GameState.absWeek(); return; }
             available.push(p);
         });
         if (!available.length) return;

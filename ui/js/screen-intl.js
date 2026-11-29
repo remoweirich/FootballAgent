@@ -156,7 +156,12 @@ const IntlScreen = {
         const dot = c => `<span style="display:inline-block;width:4px;height:14px;border-radius:1px;background:${c}"></span>`;
         return `<div class="hint" style="margin-top:var(--space-2);display:flex;gap:14px;flex-wrap:wrap">${items.map(([c, l]) => `<span style="display:inline-flex;align-items:center;gap:5px">${c ? dot(c) : ''} ${l}</span>`).join('')}</div>`;
     },
+    // a final you're invited to watch: no score until you've seen it (Attend)
+    hidden(f) { return !!(f && f._attendId && typeof Attend !== 'undefined' && Attend.isHidden(f._attendId)); },
+    // a competition's winner banner is shown once its final is no longer hidden
+    shown(o) { return !(typeof Attend !== 'undefined' && Attend.intlHidden(o)); },
     score(f) {
+        if (this.hidden(f)) return `<span class="muted" style="font-size:var(--fs-xs)">${I18n.t('leagues.notPlayedYet')}</span>`;
         if (!f || f.hg == null) return `<span class="muted" style="font-size:var(--fs-xs)">${I18n.t('leagues.toCome')}</span>`;
         const tag = f.pens ? ` <span style="color:var(--danger);font-size:var(--fs-xs);white-space:nowrap">(${I18n.t('leagues.pens')} ${f.pens.h}–${f.pens.a})</span>`
             : f.et ? ` <span style="color:var(--danger);font-size:var(--fs-xs)">(${I18n.t('leagues.etTag')})</span>` : '';
@@ -164,7 +169,7 @@ const IntlScreen = {
     },
     match(f) {
         if (!f) return '';
-        const w = Internationals.winnerOf(f);
+        const w = this.hidden(f) ? null : Internationals.winnerOf(f);
         return `<div class="tie-block"><div class="fixture"><span class="fx-home ${w && w === f.h ? 'fx-win' : ''}">${this.nation(f.h)}</span><span class="fx-score">${this.score(f)}</span><span class="fx-away ${w && w === f.a ? 'fx-win' : ''}">${this.nation(f.a)}</span></div></div>`;
     },
     // two-legged tie: `lo` at home in leg 1, `hi` in leg 2; aggregate once decided
@@ -207,7 +212,7 @@ const IntlScreen = {
         let html = this.chips(['A', 'B', 'C'].map(k => [k, I18n.t('intl.leagueX', { x: k })]), L, 'IntlScreen.setNlLeague');
         if (!S.qf) return html + `<p class="hint">${I18n.t('intl.koDrawWeek', { w: INTL_CONFIG.ROUND_DRAW_WEEK })}</p>`;
         if (L === 'A') {
-            if (S.result) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_NL'), nation: this.nation(S.result.winner) })}</div>`;
+            if (S.result && IntlScreen.shown(S.finals)) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_NL'), nation: this.nation(S.result.winner) })}</div>`;
             html += this.nlBracket(S);
             if (S.finals && S.finals.third) html += `<div class="section-label" style="margin-top:var(--space-3)">${I18n.t('intl.third')}</div><div class="fcard">${this.match(S.finals.third)}</div>`;
         }
@@ -299,7 +304,7 @@ const IntlScreen = {
     tournament(S) {
         const T = S.tour, C = this.COL;
         let html = `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.tourInfo', { n: T.size, hosts: T.hosts.map(id => this.nation(id)).join(', ') || '–' })}</p>`;
-        if (T.winner) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: this.tourName(S), nation: this.nation(T.winner) })}</div>`;
+        if (T.winner && IntlScreen.shown(T)) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: this.tourName(S), nation: this.nation(T.winner) })}</div>`;
         html += this.bracket(T);
         const thirdsIn = new Set(T.thirds || []), nThirds = T.size === 48 ? 8 : T.size === 24 ? 4 : 0;
         const zone = (r, pos) => pos <= 2 ? C.green : (pos === 3 && nThirds) ? (thirdsIn.size ? (thirdsIn.has(r.id) ? C.green : '') : C.light) : '';

@@ -307,7 +307,7 @@ const DIALOGUE_IT = {
         'farewell:career': "Che carriera è stata. Dovresti essere fiero di ogni singolo minuto.",
         'farewell:personal': "Dimentica il calcio un secondo — sono solo contento di averti conosciuto.",
         'checkin:q-life': "Allora, come vanno le cose fuori dal campo? Tutto bene a casa?",
-        'checkin:q-club': "Come ti stai ambientando al club? Vai d'accordo con tutti?",
+        'checkin:q-club': "Dimmi una cosa: per che squadra tifavi da bambino? Qual era la tua squadra?",
         'checkin:q-ambition': "Dove vuoi arrivare con tutto questo? A cosa puntiamo davvero?",
         'checkin:q-room': "Con chi stai in spogliatoio ultimamente?",
         'checkin:q-none': "Nessun secondo fine oggi. Volevo solo vedere come stavi.",

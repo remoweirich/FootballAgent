@@ -42,7 +42,7 @@ Object.assign(IntlScreen, {
     afconView(S) {
         const Q = S.caf.afq, C = this.COL, T = Q.tour;
         let html = '';
-        if (T && T.winner) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_AFCON') + ' ' + (S.year + 1), nation: this.nation(T.winner) })}</div>`;
+        if (T && T.winner && IntlScreen.shown(T)) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_AFCON') + ' ' + (S.year + 1), nation: this.nation(T.winner) })}</div>`;
         html += `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.tourInfo', { n: 28, hosts: Q.hosts.map(id => this.nation(id)).join(', ') })}</p>`;
         if (T) {
             html += this.cafBracket(T);
@@ -85,7 +85,7 @@ Object.assign(IntlScreen, {
         const v = views.some(x => x[0] === this.state.anlView) ? this.state.anlView : (A.tour ? 'FINALS' : 'NORTH');
         let html = `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.anlHint')}</p>` + this.chips(views, v, 'IntlScreen.setAnlView');
         if (v === 'FINALS') {
-            if (A.tour && A.tour.winner) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_ANL'), nation: this.nation(A.tour.winner) })}</div>`;
+            if (A.tour && A.tour.winner && IntlScreen.shown(A.tour)) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_ANL'), nation: this.nation(A.tour.winner) })}</div>`;
             if (A.host) html += `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.anlVenue', { nation: this.nation(A.host) })}</p>`;
             if (A.tour) html += this.amBracket(A.tour) + this.amGroups(A.tour);
             const Q = A.qualified;

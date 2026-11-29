@@ -93,6 +93,44 @@ check('an event narrates piece by piece — its lines reveal one at a time', () 
     return count(partial) < count(full);
 });
 
+check('after the last line of an event the clock stands still 1.5s, THEN the result lands', () => {
+    LiveView.show(match({ hg: 1, ag: 0 }), () => {});
+    const multi = LiveView.timeline.events.find(e => (e.lines || []).length > 1);
+    if (!multi) return true;
+    let now = 1e9; const realNow = sb.Date.now; sb.Date.now = () => now;
+    try {
+        // put it on screen with every line but the last already read
+        LiveView.feed = [multi]; multi._shown = multi.lines.length - 1;
+        LiveView.s.reveal = { e: multi, nextAt: now }; LiveView.s.hold = null;
+        const before = LiveView.score.home + LiveView.score.away, d = LiveView.scoreDelta(multi);
+        LiveView._tick();                                   // the last line appears
+        const allShown = multi._shown === multi.lines.length, clock0 = LiveView.s.clock;
+        now += 1400; LiveView._tick();                       // still reading
+        const notYet = LiveView.s.reveal && LiveView.score.home + LiveView.score.away === before && LiveView.s.clock === clock0;
+        now += 200; LiveView._tick();                        // 1.6s on: it lands
+        const landed = !LiveView.s.reveal && LiveView.score.home + LiveView.score.away === before + d.home + d.away;
+        return allShown && notYet && landed;
+    } finally { sb.Date.now = realNow; }
+});
+
+check('Clients tab: by position, a substitute waits on the bench then shows ▲minute, full time shows 90\' and who was out', () => {
+    LiveView.show(match({ hg: 1, ag: 0, clients: [
+        { playerId: 'p1', name: 'Luca Meier', position: 'LW', styleRole: 'winger', squadRole: 'key', side: 'home', played: true, started: true, goals: 1, assists: 0, yellow: 0, red: 0, rating: 7.9 },
+        { playerId: 'p3', name: 'Noah Brunner', position: 'CM', styleRole: 'playmaker', squadRole: 'rotation', side: 'home', played: true, started: false, goals: 0, assists: 0, yellow: 0, red: 0, rating: 6.8 },
+        { playerId: 'p4', name: 'Tim Keeper', position: 'GK', styleRole: 'shot_stopper', squadRole: 'starter', side: 'home', played: true, started: true, goals: 0, assists: 0, yellow: 0, red: 0, rating: 7.0 },
+        { playerId: 'p2', name: 'Marco Keller', position: 'CB', styleRole: 'aerial_dominator', squadRole: 'starter', side: 'home', played: false, out: 'injured', goals: 0, assists: 0, yellow: 0, red: 0, rating: null },
+    ] }), () => {});
+    const on = (LiveView.timeline.subs.p3 || {}).on;
+    if (on == null) return false;
+    LiveView.s.clock = 1; const before = LiveView._clientsHTML();
+    LiveView.s.clock = on + 1; const after = LiveView._clientsHTML();
+    LiveView.skip(); const ft = LiveView._clientsHTML();
+    const order = ['Tim Keeper', 'Noah Brunner', 'Luca Meier'].map(n => ft.indexOf(n));
+    return /Noah Brunner <span class="lv-mins lv-mins--wait">On the bench/.test(before) && /Marco Keller is out \(injured\)/.test(before)
+        && after.includes(`▲</span>${on}'`) && /Luca Meier <span class="lv-mins lv-mins--full">90'/.test(ft)
+        && /Marco Keller did not feature \(injured\)/.test(ft) && order.every((v, i) => v >= 0 && (!i || v > order[i - 1]));
+});
+
 check('at full time the tabbed view survives — stats + full feed still browsable', () => {
     LiveView.show(match({ hg: 2, ag: 1 }), () => {});
     LiveView.skip();

@@ -21,9 +21,10 @@ const LIVE_SIM = {
     PENALTY_CLIENT_WIN_CHANCE: 0.4, // of those, how often an attending client earns it vs a random award
     CORNER_BASE: 2, CORNER_SPREAD: 6,   // corners per side: 2..7
     CORNER_EVENT_CHANCE: 0.22,      // chance a corner is narrated as a client event, not just a tick
-    CORNER_EVENT_MAX: 2,            // at most this many narrated corner events per match
-    CORNER_LINES_MAX: 1,            // ...plus at most this many PLAIN corner lines per side. The
-                                    // rest still count toward the stat, they just aren't written.
+    CORNER_EVENT_MAX: 1,            // at most this many narrated corner events per match
+    CORNER_LINES_MAX: 0,            // ...plus at most this many PLAIN corner lines per side (none since
+                                    // 1.0.41: a bare "Corner — Team" is about nobody you represent).
+                                    // Every corner still counts toward the stat, just unwritten.
     CORNER_FOLLOW_CHANCE: 0.25,     // chance a plain corner chains into a follow-up beat (header/shot, no goal)
     // ---- the countable side of a performance -------------------------------------------------
     // Goals, assists and cards belong to the engine and may never be invented here. Shots, saves
@@ -36,6 +37,13 @@ const LIVE_SIM = {
     MIN_TOUCHES_OTHER: 1,           // everyone else gets at least one shot, tackle or save
     SAVES_PER_GOAL_FACED: 1.6,      // a keeper's save count scales with how busy his goal was
     SAVES_BASE: 2, SAVES_SPREAD: 4, // ...on top of a plain 2-5
+    // ---- substitutions (who comes on and off is the live view's to show; the engine only knows who
+    // started). Chance a STARTER is taken off, by position, then the modifiers; a Star Player and a man
+    // sent off never are. A bench client who played comes on between ON_FROM and ON_TO (at half-time
+    // HALF_TIME of the time). Nobody leaves before, or arrives after, an event the result needs from him.
+    SUB_OFF: { ST: 0.45, LW: 0.45, RW: 0.45, CM: 0.35, CAM: 0.35, CDM: 0.20, LB: 0.20, RB: 0.20, CB: 0.08, GK: 0.0025 },
+    SUB_BOOKED: 0.15, SUB_LEAD2: 0.15, SUB_VETERAN: 0.10, SUB_VETERAN_AGE: 32, SUB_PER_GOAL: -0.15,
+    SUB_OFF_FROM: 60, SUB_OFF_TO: 88, SUB_ON_FROM: 55, SUB_ON_TO: 85, SUB_HALF_TIME: 0.2, SUB_MAX_PER_SIDE: 5,
     PLACEHOLDER_CLIENT: 'XY',
     PLACEHOLDER_TEAM: 'xy (player\'s team)',
     PLACEHOLDER_OPP: 'yx (opposition team)',
@@ -430,8 +438,10 @@ const LiveSim = {
     // client dropped to about five entries across ninety minutes, which reads as nothing happening.
     // The length was never the problem; what filled it was. This buys the same feed back in beats
     // that are actually about the player.
+    // Halved in 1.0.41 (14.5 feed entries a match on average was too many to read): 3-6 story beats,
+    // one more per extra client. Goals, cards and penalties come on top whenever the result needs them.
     eventBudget(nClients, rnd = Rng.next) {
-        return Math.min(12, Math.max(6, 4 + nClients * 2 + Math.floor(rnd() * 3)));
+        return Math.min(6, Math.max(3, 2 + nClients + Math.floor(rnd() * 2)));
     },
 
     // Distinct minutes, spread rather than clustered: the match is cut into n slots and one minute
@@ -695,9 +705,35 @@ const LiveSim = {
             pool.push(nm);
             return nm;
         };
-        for (const side of ['home', 'away'])
-            for (let i = 0; i < ledger.anon[side]; i++) {
+        // A goal past an attending client KEEPER is always one of the workbook's goal-against scenarios
+        // (a chain ending GOAL:O for his keeper type), paid for out of the scorers' unnamed goals. Fresh
+        // chains first, a repeat when his type has fewer scenarios than goals conceded.
+        const keeperChain = gk => {
+            const gkSide = gk.side, mates = clients.filter(x => x.side === gkSide).map(x => x.player);
+            const concede = t => t === 'GOAL:O';
+            // open only with a family that HAS a goal-against ending for his keeper type
+            const fams = this._concedeFamilies(this.roleCodeOf(gk.player));
+            const startFilter = p => p.keys.some(k => fams.has(k.fam));
+            for (const opts of [{ used, usedPieces }, { usedPieces }]) {
+                for (let tries = 0; tries < 8; tries++) {
+                    const ch = this.buildChain(gk.player, mates, { allow: concede, startFilter, rnd, ...opts });
+                    if (!ch) continue;
+                    const ev = this.resolveTags(ch);
+                    if (!this._spend(ev, gkSide, ledger)) continue;
+                    noteChain(ch);
+                    return { kind: 'chain', side: gkSide, need: null, client: gk.player, chain: ch, beatenKeeper: gk.player,
+                        lines: this.chainLines(ch, ctxFor(gkSide)), events: ev };
+                }
+            }
+            return null;
+        };
+        for (const side of ['home', 'away']) {
+            const owed = ledger.anon[side];
+            for (let i = 0; i < owed && ledger.anon[side] > 0; i++) {
                 const gk = keeperOf(side === 'home' ? 'away' : 'home');
+                const story = gk ? keeperChain(gk) : null;
+                if (story) { units.push([story]); continue; }   // the chain spent this goal from the ledger
+                ledger.anon[side] -= 1;
                 const scorer = scorerFor(side);
                 const ev = [{ tag: 'GOAL', player: null, anonymous: true, side: 'own' }];
                 let line;
@@ -715,6 +751,7 @@ const LiveSim = {
                 units.push([{ kind: 'goal', side, client: null, beatenKeeper: gk ? gk.player : null,
                     scorerName: scorer, lines: [build, line], events: ev }]);
             }
+        }
 
         // ---- corners: a live stat that ticks up, and now and then the cue for a corner event.
         // The count must match what the feed shows, so first flag every chain already built that is
@@ -809,6 +846,9 @@ const LiveSim = {
         };
         stampWindow(regUnits, 1, regMinutes);
         stampWindow(etUnits, regMinutes + 1, minutes);
+        // substitutions: windows on the pitch, his events moved inside them, and a feed line each
+        const subs = this._planSubs(regUnits, clients, sentOff, spec, rnd, nameOf);
+        out.push(...subs.events);
 
         // A sent-off client's dismissal must be his LAST appearance. He was already kept out of every
         // stream after his card, but his own goal or assist (scored before he walked) may have landed
@@ -836,9 +876,93 @@ const LiveSim = {
                 if (later) { const t = a.minute; a.minute = later.minute; later.minute = t; }   // swap: assist now trails a goal, minutes stay unique
             }
         }
-        out.sort((a, b) => a.minute - b.minute);
+        // a man coming on is announced before his first touch in that minute; a man going off after his last
+        const tie = e => e.kind === 'sub' ? (e.subOn ? -1 : 1) : 0;
+        out.sort((a, b) => a.minute - b.minute || tie(a) - tie(b));
         const clientStats = this._creditStats(out, clients, spec, rnd);
-        return { events: out, minutes, regulation: regMinutes, statAdjust, corners, clientStats };
+        return { events: out, minutes, regulation: regMinutes, statAdjust, corners, clientStats, subs: subs.windows };
+    },
+
+    // Who comes on and off, and when. Works on the stamped regulation units: a substitute's events are
+    // swapped onto minutes after he comes on, a player taken off has his moved before he goes (with units
+    // that feature no other substitute, so a swap never breaks someone else's window). When that cannot
+    // be done the change shifts, or does not happen: the result and every banked number stand as they are.
+    // Returns { windows: { playerId: { on, off } }, events: [feed lines] }.
+    _planSubs(units, clients, sentOff, spec, rnd, nameOf) {
+        const L = LIVE_SIM, windows = {}, events = [], reg = Math.min(spec.regulation || spec.minutes || 90, 90);
+        const has = (u, pl) => u.some(e => e.client === pl || e.beatenKeeper === pl || e.keeperSave === pl || (e.events || []).some(ev => ev.player === pl));
+        const minuteOf = u => u[0].minute;
+        const setMinute = (u, m) => u.forEach((e, k) => { e.minute = m + k; });
+        const pinned = new Set(sentOff);   // players whose events must not be moved by someone else's swap
+        const free = u => ![...pinned].some(pl => has(u, pl));
+        // move every unit of `pl` that fails `ok` onto a minute that passes it, swapping with a free unit
+        const fit = (pl, ok) => {
+            for (const u of units.filter(x => has(x, pl) && !ok(minuteOf(x)))) {
+                const swap = units.find(f => f !== u && f.length === u.length && ok(minuteOf(f)) && free(f) && !has(f, pl));
+                if (!swap) return false;
+                const m = minuteOf(u); setMinute(u, minuteOf(swap)); setMinute(swap, m);
+            }
+            return true;
+        };
+        const lineFor = (on, c) => {
+            const k = 1 + Math.floor(rnd() * 3);
+            const en = on ? ['{name} comes on for {team}.', '{name} is sent on for {team}.', 'On comes {name} for {team}.'][k - 1]
+                : ['{name} makes way, to warm applause.', '{name} is replaced and heads for the bench.', 'Off comes {name}, his work done.'][k - 1];
+            return this._t((on ? 'ls.subOn' : 'ls.subOff') + k, { name: c.player.name, team: nameOf(c.side) }, en);
+        };
+        const count = { home: 0, away: 0 };
+        const span = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+        // a change takes a minute of its own (no two events in one minute): the nearest free one that
+        // still keeps all his events on the right side of it
+        const taken = () => { const t = new Set(events.map(e => e.minute)); units.forEach(u => u.forEach(e => t.add(e.minute))); return t; };
+        const freeMinute = (want, ok) => {
+            const t = taken();
+            for (let d = 0; d < reg; d++) for (const m of [want - d, want + d]) if (m >= 1 && m <= reg && !t.has(m) && ok(m)) return m;
+            return null;
+        };
+        const mine = pl => units.filter(u => has(u, pl));
+        // bench clients who played: they come on
+        for (const c of clients.filter(c => c.started === false)) {
+            if (count[c.side] >= L.SUB_MAX_PER_SIDE) continue;
+            let on = rnd() < L.SUB_HALF_TIME ? 46 : span(L.SUB_ON_FROM, L.SUB_ON_TO);
+            if (!fit(c.player, m => m > on)) {
+                // some of his events would not move: he came on earlier, just before the first of them
+                const first = Math.min(...units.filter(u => has(u, c.player)).map(minuteOf));
+                on = Math.max(1, Math.min(on, first - 1));
+            }
+            const first = Math.min(reg + 1, ...mine(c.player).map(minuteOf));
+            on = freeMinute(on, m => m < first);
+            if (on == null) continue;   // no room for the change: he simply played the match
+            pinned.add(c.player); count[c.side]++;
+            windows[c.player.id] = { on, off: null };
+            events.push({ kind: 'sub', subOn: true, side: c.side, client: c.player, minute: on, events: [], lines: [lineFor(true, c)] });
+        }
+        // starters: some are taken off
+        const diff = side => side === 'home' ? (spec.hg || 0) - (spec.ag || 0) : (spec.ag || 0) - (spec.hg || 0);
+        for (const c of clients.filter(c => c.started !== false)) {
+            if (c.squadRole === 'key' || sentOff.has(c.player) || c.red || count[c.side] >= L.SUB_MAX_PER_SIDE) continue;
+            let p = L.SUB_OFF[c.player.position] != null ? L.SUB_OFF[c.player.position] : 0.25;
+            if (c.player.position !== 'GK') {
+                if (c.yellow) p += L.SUB_BOOKED;
+                if (diff(c.side) >= 2) p += L.SUB_LEAD2;
+                if ((c.player.age || 0) >= L.SUB_VETERAN_AGE) p += L.SUB_VETERAN;
+                p += L.SUB_PER_GOAL * (c.goals || 0);
+            }
+            if (rnd() >= Math.max(0, p)) continue;
+            let off = span(L.SUB_OFF_FROM, L.SUB_OFF_TO);
+            if (!fit(c.player, m => m < off)) {
+                const last = Math.max(...units.filter(u => has(u, c.player)).map(u => minuteOf(u) + u.length - 1));
+                off = last + 1;
+                if (off > reg - 1) continue;   // too late to be worth it: he plays on
+            }
+            const last = Math.max(0, ...mine(c.player).map(u => minuteOf(u) + u.length - 1));
+            off = freeMinute(off, m => m > last && m < reg);
+            if (off == null) continue;
+            pinned.add(c.player); count[c.side]++;
+            windows[c.player.id] = { on: null, off };
+            events.push({ kind: 'sub', subOn: false, side: c.side, client: c.player, minute: off, events: [], lines: [lineFor(false, c)] });
+        }
+        return { windows, events };
     },
 
     // ---- the countable side of a performance -------------------------------------------------
@@ -943,6 +1067,12 @@ const LiveSim = {
     _goalBuildUp(team, rnd) {
         const i = Math.floor(rnd() * this.GOAL_BUILDUP_LINES.length);
         return this._t('ls.goalBuild' + (i + 1), { team }, this.GOAL_BUILDUP_LINES[i]);
+    },
+    // the families with a goal-against ending (GOAL:O) written for this keeper type, memoised
+    _concedeFamilies(code) {
+        const memo = this._concedeMemo || (this._concedeMemo = {});
+        if (!memo[code]) memo[code] = new Set(this.init().end.filter(p => p.tags === 'GOAL:O' && p.codes.has(code)).flatMap(p => p.keys.map(k => k.fam)));
+        return memo[code];
     },
     _keeperBuildUp(keeper, team, rnd) {
         const i = Math.floor(rnd() * this.KEEPER_BUILDUP_LINES.length);

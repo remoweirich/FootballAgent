@@ -30,6 +30,24 @@ const Achievements = {
     // a release doesn't leave a durable mark on the player, so keep a simple lifetime counter
     noteRelease() { this.state().releases++; this.refresh(); },
 
+    // A former client earns you nothing more: what he achieved WHILE he was with you is frozen the first
+    // time he is seen outside the agency (any way out: released, walked out, retired). Weekly refresh, so
+    // at most a week late; an ex-client from an older save is frozen from now on.
+    _record(p) {
+        if (p.agentId === 'me') return this._live(p);
+        if (!p._achSnap) p._achSnap = this._live(p);
+        return p._achSnap;
+    },
+    _live(p) {
+        let apps = 0, caps = 0, ig = 0, maxFee = 0;
+        if (typeof careerByClub === 'function') careerByClub(p).forEach(c => { if (!c.youth) apps += (c.agg && c.agg.apps) || 0; });
+        Object.values(p.intlStats || {}).forEach(s => Object.values(s).forEach(c => { caps += c.apps || 0; ig += c.goals || 0; }));
+        ((p.history && p.history.fees) || []).forEach(f => { if (f && f.value) maxFee = Math.max(maxFee, f.value); });
+        return { apps, caps, ig, maxFee, retired: !!p.retired, year: GameState.seasonStartYear,
+            trophies: (p.trophies || []).map(t => ({ year: t.year, compId: t.compId, clubId: t.clubId })),
+            intlTrophies: (p.intlTrophies || []).map(t => ({ comp: t.comp })) };
+    },
+
     // ---- metric snapshot from the current game state ----
     ctx() {
         const A = GameState.agency || {}, players = GameState.players || [];
@@ -56,17 +74,14 @@ const Achievements = {
         const INTL_CONT = { INTL_EURO: 1, INTL_COPA: 1, INTL_GOLD: 1, INTL_AFCON: 1, INTL_AC: 1, INTL_ONC: 1 };
         const INTL_NL = { INTL_NL: 1, INTL_CNL: 1, INTL_AFCNL: 1, INTL_ANL: 1 };
         clients.forEach(p => {
-            let apps = 0;
-            if (typeof careerByClub === 'function') careerByClub(p).forEach(c => { if (!c.youth) apps += (c.agg && c.agg.apps) || 0; });
-            g.maxApps = Math.max(g.maxApps, apps);
-            const trophies = p.trophies || [];
+            const r = this._record(p);   // a former client counts only up to the day he left
+            g.maxApps = Math.max(g.maxApps, r.apps);
+            const trophies = r.trophies;
             g.maxTitles = Math.max(g.maxTitles, trophies.length);
-            if (p.retired) g.anyRetired = true;
-            let caps = 0, ig = 0;
-            Object.values(p.intlStats || {}).forEach(s => Object.values(s).forEach(c => { caps += c.apps || 0; ig += c.goals || 0; }));
-            g.maxCaps = Math.max(g.maxCaps, caps); g.maxIntlGoals = Math.max(g.maxIntlGoals, ig);
-            (p.intlTrophies || []).forEach(t => { if (t.comp === 'INTL_WC') g.intlWC = true; if (INTL_CONT[t.comp]) g.intlCont = true; if (INTL_NL[t.comp]) g.intlNL = true; });
-            ((p.history && p.history.fees) || []).forEach(f => { if (f && f.value) g.maxFee = Math.max(g.maxFee, f.value); });
+            if (r.retired) g.anyRetired = true;
+            g.maxCaps = Math.max(g.maxCaps, r.caps); g.maxIntlGoals = Math.max(g.maxIntlGoals, r.ig);
+            r.intlTrophies.forEach(t => { if (t.comp === 'INTL_WC') g.intlWC = true; if (INTL_CONT[t.comp]) g.intlCont = true; if (INTL_NL[t.comp]) g.intlNL = true; });
+            g.maxFee = Math.max(g.maxFee, r.maxFee);
             trophies.forEach(t => {
                 const comp = (typeof COMPETITIONS !== 'undefined') ? COMPETITIONS[t.compId] : null;
                 if (!comp) return;
@@ -186,9 +201,10 @@ const Achievements = {
         // the event itself — the trophy (year·comp·club) and the club's season move (club·year).
         const trophySet = new Set(), promoSet = new Set(), relegSet = new Set();
         clients.forEach(p => {
-            (p.trophies || []).forEach(t => trophySet.add(t.year + '|' + t.compId + '|' + (t.clubId || '')));
+            const r = this._record(p);   // a former client: only his seasons with you
+            r.trophies.forEach(t => trophySet.add(t.year + '|' + t.compId + '|' + (t.clubId || '')));
             Object.keys(p.stats || {}).forEach(yKey => {
-                const Y = +yKey; if (isNaN(Y)) return;
+                const Y = +yKey; if (isNaN(Y) || (p.agentId !== 'me' && Y > r.year)) return;
                 const clubs = new Set(Object.values(p.stats[Y] || {}).filter(st => st && !st.youth && st.clubId).map(st => st.clubId));
                 clubs.forEach(cid => {
                     const hist = CH[cid]; if (!hist) return;

@@ -130,6 +130,9 @@ Object.assign(Internationals, {
     // GK -> DEF -> MID -> ATT then by squad role, and the nation's fixtures in that window
     CU_LINE: { GK: 0, CB: 1, LB: 1, RB: 1, CDM: 2, CM: 2, CAM: 2, LW: 3, RW: 3, ST: 3 },
     CU_ROLE: ['star', 'starter', 'rotation', 'reserve'],
+    CU_POS_ORDER: ['GK', 'LB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'ST', 'RW'],
+    _cuTier(role) { return role === 'star' || role === 'starter' ? 0 : 1; },
+    _cuPos(pos) { const i = this.CU_POS_ORDER.indexOf(pos); return i < 0 ? 99 : i; },
     // Call-ups are only recorded while a player is your client, so when he becomes one we estimate
     // once whether he had been capped before: 24 or older and already good enough for at least a
     // rotation place in his country's squad. A player you sign young, or before he was good enough,
@@ -155,7 +158,9 @@ Object.assign(Internationals, {
                 // called up meanwhile, was clearly not an international
                 if (p._intlPrior == null) p._intlPrior = p._signedAbs != null && GameState.absWeek() - p._signedAbs < this.CU_PRIOR_RECENT_WEEKS ? this.estimatePriorCaps(p) : false;
                 return { id: p.id, name: p.name, pos: p.position, role: e.role, caps, isNew: !(wasCalled || {})[p.id] && !caps && !p._intlPrior };
-            }).filter(Boolean).sort((a, b) => line(a.pos) - line(b.pos) || this.CU_ROLE.indexOf(a.role) - this.CU_ROLE.indexOf(b.role) || b.caps - a.caps);
+            // the likely XI first (star players and starters), then rotation and reserves; each group by position
+            }).filter(Boolean).sort((a, b) => this._cuTier(a.role) - this._cuTier(b.role) || this._cuPos(a.pos) - this._cuPos(b.pos)
+                || this.CU_ROLE.indexOf(a.role) - this.CU_ROLE.indexOf(b.role) || b.caps - a.caps);
             let fixtures = [];
             try { fixtures = (this.nationSchedule ? this.nationSchedule(nid) : []).filter(f => keys.has(f.L)).slice(0, 6).map(f => ({ comp: f.comp, week: f.week, opp: f.opp, venue: f.venue, year: this.TOUR_COMPS[f.comp] ? f.season + 1 : null })); } catch (e) { fixtures = []; }
             return { nid, players, fixtures };
@@ -234,14 +239,24 @@ Object.assign(Internationals, {
         this._logResult(fx, season);
         const squads = this._squadsFor(season, fx.w);
         if (!squads) return;
-        [[fx.h, fx.hg, fx.ag], [fx.a, fx.ag, fx.hg]].forEach(([nid, gf, ga]) => { if (squads[nid]) this._clientsPlay(nid, squads[nid], fx, season, gf, ga); });
+        const appear = {};
+        [[fx.h, fx.hg, fx.ag], [fx.a, fx.ag, fx.hg]].forEach(([nid, gf, ga]) => { if (squads[nid]) appear[nid] = this._clientsPlay(nid, squads[nid], fx, season, gf, ga); });
+        // a final with your clients in either squad can be watched live, like a club final (js/attend.js)
+        if (fx.st === 'final' && this.WATCHABLE_FINALS[fx.c] && typeof Attend !== 'undefined') {
+            const m = Attend.considerIntl(fx, squads, appear, season);
+            if (m) {
+                fx._attendId = m.id; this._heldFinal = m.id;
+                const I = this.state(), e = I.res && I.res[I.res.length - 1];
+                if (e && e[1] === fx.h && e[2] === fx.a) { while (e.length < 10) e.push(0); e[10] = m.id; }   // the nation page hides it too
+            }
+        }
     },
     _clientsPlay(nid, sq, fx, season, gf, ga) {
         const C = INTL_CONFIG, comp = fx.c === 'INTL_WC' && fx.st === 'ic' ? 'INTL_WCPO' : (fx.c || 'INTL_FRIENDLY');
         const squadMembers = sq.list.map(e => ({ e, p: GameState.getPlayer(e.id) })).filter(m => m.p && !m.p.injury && !m.p.retired && m.p.agentId === 'me');
         // a red card in an international: he serves the ban at his nation's next match (with the squad, not playing)
         const banned = new Set();
-        squadMembers.forEach(m => { if ((m.p._intlBan || 0) > 0) { banned.add(m.p.id); m.p._intlBan -= 1; } });
+        squadMembers.forEach(m => { if ((m.p._intlBan || 0) > 0) { banned.add(m.p.id); m.p._intlBan -= 1; m.p._banServedAbs = GameState.absWeek(); } });
         const members = squadMembers.filter(m => !banned.has(m.p.id));
         const appear = [];
         // goalkeepers: one keeper plays; client keepers take their share of the slot in role order
@@ -267,7 +282,7 @@ Object.assign(Internationals, {
         const t = this._absKey(season, fx.w);
         if (!I.away || I.away.t !== t) I.away = { t, ids: [] };
         squadMembers.forEach(m => { if (!I.away.ids.includes(m.p.id)) I.away.ids.push(m.p.id); });
-        if (!appear.length) return;
+        if (!appear.length) return appear;
         // goals and assists: the clients on the pitch against the virtual rest of the XI
         const posW = { ST: 1.0, LW: 0.8, RW: 0.8, CAM: 0.7, CM: 0.4, CDM: 0.2, LB: 0.15, RB: 0.15, CB: 0.12, GK: 0.0 };
         const posWA = { ST: 1.0, LW: 0.95, RW: 0.95, CAM: 1.0, CM: 0.55, CDM: 0.3, LB: 0.4, RB: 0.4, CB: 0.12, GK: 0.015 };
@@ -314,6 +329,7 @@ Object.assign(Internationals, {
             while (e.length < 9) e.push(0);
             e[9] = (e[9] || []).concat(appear.map(a => [a.p.id, nid === fx.h ? 1 : 0, a.g, a.a, Math.round(a.rating * 10), a.card || 0, a.full ? 1 : 0]));
         }
+        return appear;
     },
     // The clients who start have to make a real XI: the call-up limits (CALLUP_XI_POS / _GROUP /
     // _OUTFIELD) and room left for at least 3 defenders, 2 midfielders and 1 attacker. Picked in role
@@ -367,17 +383,21 @@ Object.assign(Internationals, {
     venueOf(n, home) { return n === 1 ? 'N' : n === 2 ? (home ? 'A' : 'H') : (home ? 'H' : 'A'); },
     // tournaments get their year in labels ("EURO 2048"): played at the end of season S, so S + 1
     TOUR_COMPS: { INTL_EURO: 1, INTL_WC: 1, INTL_COPA: 1, INTL_GOLD: 1, INTL_AFCON: 1, INTL_AC: 1, INTL_ONC: 1 },
+    // finals you can be invited to: the tournaments, the nations-league finals and the Finalissima (a qualifying
+    // round's last match is called a final too, but it is no final to attend)
+    WATCHABLE_FINALS: { INTL_EURO: 1, INTL_WC: 1, INTL_COPA: 1, INTL_GOLD: 1, INTL_AFCON: 1, INTL_AC: 1, INTL_ONC: 1,
+        INTL_NL: 1, INTL_CNL: 1, INTL_AFCNL: 1, INTL_ANL: 1, INTL_FINALISSIMA: 1 },
     // a nation's matches, newest first: { L, season, week, opp, gf, ga, comp, stage, venue: 'H'|'A'|'N', tag }
     nationResults(nid) {
         const I = this.state(), list = (I && Array.isArray(I.res)) ? I.res.slice().sort((a, b) => a[0] - b[0]) : [], out = [];
         for (let k = list.length - 1; k >= 0; k--) {
-            const [L, h, a, hg, ag, cc, st, n, tg, cl] = list[k];
+            const [L, h, a, hg, ag, cc, st, n, tg, cl, att] = list[k];
             if (h !== nid && a !== nid) continue;
             const home = h === nid, season = Math.floor((L - 3) / 52), wk = L - season * 52;
             const pens = typeof tg === 'string' && tg !== 'e' ? tg.split('-') : null;
             const tag = pens ? 'p' + (home ? pens[0] + '-' + pens[1] : pens[1] + '-' + pens[0]) : tg === 'e' ? 'e' : '';
             const clients = (cl || []).filter(c => c[1] === (home ? 1 : 0)).map(([id, side, g, as, r, card, full]) => ({ id, g, a: as, rating: r / 10, card, full: !!full }));
-            out.push({ L, season, week: wk > 52 ? wk - 52 : wk, opp: home ? a : h, gf: home ? hg : ag, ga: home ? ag : hg, comp: this._compOf(cc), stage: st || '', venue: this.venueOf(n, home), tag, clients });
+            out.push({ L, season, week: wk > 52 ? wk - 52 : wk, opp: home ? a : h, gf: home ? hg : ag, ga: home ? ag : hg, comp: this._compOf(cc), stage: st || '', venue: this.venueOf(n, home), tag, clients, attendId: att || null });
         }
         return out;
     },

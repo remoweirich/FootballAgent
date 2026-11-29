@@ -235,7 +235,7 @@ const Dialogue = {
         'farewell:career': "What a career it's been. You should be proud of every single minute.",
         'farewell:personal': "Forget the football a second — I'm just glad I got to know you.",
         'checkin:q-life': "So how are things away from the pitch? Everything good at home?",
-        'checkin:q-club': "How are you settling in at the club? Getting on with everyone?",
+        'checkin:q-club': "Tell me something: which club did you support as a kid? Who was your team?",
         'checkin:q-ambition': "Where do you want all this to go? What are we really aiming for?",
         'checkin:q-room': "Who do you knock about with in the dressing room these days?",
         'checkin:q-none': "No agenda today. I just wanted to see how you're doing.",
@@ -665,16 +665,24 @@ const Dialogue = {
         const homeDiv = this.BIG5_COUNTRY[this._homeCountryOf(p)];
         const curDiv = (Clubs.getClubById(effectiveClubId(p)) || {}).division;
         const played = this._divsPlayed(p);
-        const opts = this.LEAGUE_IDS.filter(d => d !== homeDiv && d !== curDiv && !played.has(d));
-        const pool = opts.length ? opts : this.LEAGUE_IDS;
+        // a big league abroad he has never played in; failing that, one he has never played in at all (his
+        // home league counts then), and only when he has played in every one of them, any
+        const fresh = this.LEAGUE_IDS.filter(d => !played.has(d));
+        const opts = fresh.filter(d => d !== homeDiv && d !== curDiv);
+        const pool = opts.length ? opts : fresh.filter(d => d !== curDiv).length ? fresh.filter(d => d !== curDiv) : fresh.length ? fresh : this.LEAGUE_IDS;
         let r = Rng.next() * pool.reduce((s, d) => s + (this.LEAGUE_PULL[d] || 1), 0);
         for (const d of pool) { r -= (this.LEAGUE_PULL[d] || 1); if (r <= 0) return d; }
         return pool[0];
     },
     // the specific club he dreams of. A capable talent aims at a foreign giant (or his boyhood club);
     // a modest one keeps it realistic: a top-flight side back home ("play for Thun someday"). Never a rival.
+    // A dream club must be one he can actually join: a club in the game's leagues (stock or a created
+    // country), never a youth side and never a European-cup club from a nation without a league. Those
+    // can still be his boyhood club; they just can't be the dream.
+    _playableClub(id) { const c = id && Clubs.getClubById(id); return !!c && this._senior(c) && !!(COUNTRY_DIVS[c.country]); },
     _rollDreamClub(p, favClubId) {
         const home = this._homeCountryOf(p);
+        if (!this._playableClub(favClubId)) favClubId = null;
         if (p.ability >= 60) {
             if (favClubId && favClubId !== effectiveClubId(p) && !this._isPresumedRival(favClubId, p) && Rng.next() < 0.3) return favClubId;
             const giants = Clubs.allClubs.filter(c => c.country !== home && c.tier === 1 && c.reputation >= 80 && this._senior(c) && c.id !== effectiveClubId(p) && !this._playedAtClub(p, c.id));
@@ -729,6 +737,10 @@ const Dialogue = {
             // ambition and made foreign-heritage players "settle in" on domestic moves.
             if (!p.facts.home) { p.facts.home = this._homeCountryOf(p); this._seedLangs(p, p.facts.home); }
             this._repairFavClub(p);
+            // an older save's dream club he can never join (a European-cup club with no league here): a new dream
+            const a = p.facts.ambition;
+            if (a.type === 'dreamclub' && !a.fulfilled && a.clubId && !this._playableClub(a.clubId))
+                p.facts.ambition = { ...this._rollAmbition(p, p.facts.favClub.clubId), discovered: false, fulfilled: false };
             return p.facts;
         }
         const home = this._homeCountryOf(p);

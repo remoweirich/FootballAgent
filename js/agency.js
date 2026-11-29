@@ -1622,6 +1622,24 @@ const Agency = {
             body: I18n.t('ag.mail.frozenListBody', { club: club.name, name: p.name, role: roleLabel(p.squadRole, p.age, p.position) }), ttl: 6 });
         if (events) events.push({ type: 'morale', text: I18n.t('ag.log.frozenList', { club: club.name, name: p.name }) });
     },
+    // How much of his club's league football he actually played: { apps, possible }. This season once
+    // the club has played LIST_GAMETIME_MIN league games, otherwise last season (whole-season estimate
+    // from the division's size). null when there is too little to judge.
+    LIST_GAMETIME_MIN: 20,
+    // share of the possible games -> the club agrees to list him at least this often
+    LIST_GAMETIME_FLOOR: [[0.10, 1], [0.20, 0.7], [0.30, 0.4]],
+    gameTimeShare(p) {
+        const club = Clubs.getClubById(p.clubId); if (!club) return null;
+        const y = GameState.seasonStartYear, isLeague = cid => (COMPETITIONS[cid] || {}).type === 'league';
+        const apps = yr => seasonStints(p, yr).reduce((n, st) => (st.youth || st.loan || st.clubId !== club.id) ? n
+            : n + Object.entries(st.comps).reduce((m, [cid, c]) => m + (isLeague(cid) ? (c.apps || 0) : 0), 0), 0);
+        const row = ((GameState.league && GameState.league.tables && GameState.league.tables[club.division]) || []).find(r => r.clubId === club.id);
+        if (row && row.P >= this.LIST_GAMETIME_MIN) return { apps: apps(y), possible: row.P };
+        const h = ((GameState.clubHistory || {})[club.id] || []).find(e => e.year === y - 1 && isLeague(e.division));
+        if (!h) return null;
+        const possible = Math.max(0, (Clubs.getClubsByDivision(h.division).length - 1) * 2);
+        return possible >= this.LIST_GAMETIME_MIN ? { apps: apps(y - 1), possible } : null;
+    },
     // ask the club to transfer-list your player; they may agree (more offers) or keep him
     requestTransferListing(p) {
         if (!this.isClient(p)) return { ok: false, message: I18n.t('ag.notClient') };
@@ -1642,6 +1660,9 @@ const Agency = {
         if (['youth', 'fringe'].includes(p.squadRole)) chance = Math.max(chance, 0.9);
         chance = Math.max(0.05, Math.min(0.95, chance));
         if (this.frozenOut(p)) chance = 1;   // they won't play him, so they can't claim he's too important to sell
+        // ...nor can they rate a man they barely pick: at 10% of the games or fewer they always list him
+        const gt = this.gameTimeShare(p);
+        if (gt) { const share = gt.apps / gt.possible, f = this.LIST_GAMETIME_FLOOR.find(([s]) => share <= s); if (f) chance = Math.max(chance, f[1]); }
         if (Rng.next() < chance) {
             this.setTransferListed(p, true);
             p._txOffersFrom = GameState.absWeek() + 1;
@@ -1797,10 +1818,13 @@ const Agency = {
         // club and the switch completes the week the next window opens (so the per-window and
         // two-clubs-a-season limits, which are about actual moves, don't bind at agreement)
         const windowOpen = GameState.isTransferWindowOpen();
+        // a free agent is bound to no window: he joins the moment terms are agreed (a player under
+        // contract agreeing a pre-contract still waits for the window)
+        const wasFree = this.isFreeAgent(p), movesNow = windowOpen || wasFree;
 
         // at most one actual transfer per transfer window
         const winKey = GameState.transferWindowKey ? GameState.transferWindowKey() : null;
-        if (windowOpen && winKey && p._txWindow === winKey)
+        if (movesNow && winKey && p._txWindow === winKey)
             return { ok: false, message: I18n.t('ag.tr.windowUsed', { name: p.name }) };
 
         // max two senior clubs per season
@@ -1808,7 +1832,7 @@ const Agency = {
         const seniorSet = new Set();
         Object.values(p.stats[yr] || {}).forEach(st => { if (!st.youth && !isReserveClub(st.clubId)) seniorSet.add(st.clubId); });
         if (p.clubId && !isReserveClub(p.clubId)) seniorSet.add(p.clubId);
-        if (windowOpen && !o.internal && !isReserveClub(toClub.id) && !seniorSet.has(toClub.id) && seniorSet.size >= 2)
+        if (movesNow && !o.internal && !isReserveClub(toClub.id) && !seniorSet.has(toClub.id) && seniorSet.size >= 2)
             return { ok: false, message: I18n.t('ag.tr.twoClubs', { name: p.name }) };
 
         // clubs won't commit long term to an ageing player unless he clearly outclasses the squad
@@ -1824,7 +1848,6 @@ const Agency = {
         if (reqBonus > okBonus)
             return { ok: false, message: I18n.t('ag.tr.bonusTooHigh', { club: toClub.name, bonus: UI.money(reqBonus), name: p.name, ok: UI.money(okBonus) }) };
 
-        const wasFree = this.isFreeAgent(p);
         const pkg = {
             toClubId: toClub.id, fromClubId: o.fromClubId || p.clubId || null,
             wage: agreedWage, role: role || null, term, bonus: reqBonus,
@@ -1852,7 +1875,7 @@ const Agency = {
         // contract-renewal proposal from the club he's leaving (that deal is moot the moment he's agreed to go)
         GameState.inbox = GameState.inbox.filter(m => !(['transfer', 'loan', 'renewal'].includes(m.kind) && m.offer && m.offer.playerId === p.id));
 
-        if (!windowOpen) {
+        if (!movesNow) {
             // agreed outside a window: park the package, complete it when the window opens
             p.pendingTransfer = pkg;
             p.joiningClubId = toClub.id;   // shows the "Joining X" tag in the UI
@@ -1945,10 +1968,13 @@ const Agency = {
     },
 
     // called by Sim.advanceWeek the week a transfer window opens
-    completePendingTransfers(events) {
+    // opts.freeOnly: just the moves of free agents (run every week: they were never bound to a window;
+    // a save from before that rule may hold one parked until the next window)
+    completePendingTransfers(events, opts = {}) {
         GameState.players.forEach(p => {
             if (!p.pendingTransfer) return;
             const pkg = p.pendingTransfer;
+            if (opts.freeOnly && !(pkg.wasFree && this.isFreeAgent(p))) return;
             if (p.archived) { delete p.pendingTransfer; delete p.joiningClubId; return; }   // retired before it completed
             const toClub = Clubs.getClubById(pkg.toClubId);
             const r = this._finalizeTransfer(p, pkg);

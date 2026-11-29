@@ -327,7 +327,15 @@ button { font-family: inherit; }
 .frow.ch-row-up { background: var(--move-up-row); }
 .frow.ch-row-down { background: var(--move-down-row); }
 .ch-league { color: var(--text); }
-.ch-tr { color: var(--gold); margin-right: 6px; text-decoration: none; }
+/* a trophy pill: kind by shape + colour, name by the competition's abbreviation */
+.ch-tr { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; margin-right: 5px; border-radius: 5px; border: 1px solid; font-size: var(--fs-xs); font-weight: var(--weight-semibold); white-space: nowrap; line-height: 1.5; }
+.ch-tr svg { width: 12px; height: 12px; flex: none; }
+.ch-tr--league { color: var(--gold); background: var(--gold-tint); border-color: var(--gold-border); }
+.ch-tr--cup { color: var(--trophy-cup); background: var(--trophy-cup-tint); border-color: var(--trophy-cup-border); }
+.ch-tr--ucl { color: var(--trophy-ucl); background: var(--trophy-ucl-tint); border-color: var(--trophy-ucl-border); }
+.ch-tr--uel { color: var(--trophy-uel); background: var(--trophy-uel-tint); border-color: var(--trophy-uel-border); }
+.ch-tr--uecl { color: var(--trophy-uecl); background: var(--trophy-uecl-tint); border-color: var(--trophy-uecl-border); }
+.frow__v a:has(.ch-tr) { text-decoration: none; }
 /* 1000+ career games: four-digit totals need wider number columns (the season rows keep theirs) */
 .ht-row.ht-row--wide { grid-template-columns: 38px minmax(0, 1fr) 36px 28px 26px 22px 18px 32px; }
 .pt-row.pt-row--wide { grid-template-columns: minmax(0, 1fr) 36px 28px 26px 22px 18px 32px; }
@@ -439,3 +447,9 @@ button { font-family: inherit; }
 .flex-row { display: flex; align-items: center; gap: var(--space-3); }
 .spacer { flex: 1; }
 .right { text-align: right; }
+
+/* the week's pop-ups are unfinished: a bar on every screen leads back to them (Home._flowStep) */
+.flow-return { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; border-radius: var(--radius-md); border: 1px solid var(--accent-border); background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: var(--weight-semibold); box-shadow: 0 6px 20px rgba(0,0,0,.35); cursor: pointer; }
+.flow-return--nav { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+.flow-return .ti { font-size: 18px; }
+.dlg-club { text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }

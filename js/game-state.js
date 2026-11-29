@@ -358,6 +358,12 @@ const GameState = {
             this._runMigrations(d);
             this._applyClubNames();   // overlay mid-save name additions (Settings > Import names — e.g. real-names pack)
             this._applyCompNames();   // overlay mid-save competition-name additions (real-names pack), on top of any db overlay
+            // 1.0.40 and older wrote "{club} end contract talks with ..." without the club: name it now (his club)
+            (this.inbox || []).forEach(m => {
+                if (!m || typeof m.subject !== 'string' || m.subject.indexOf('{club}') < 0) return;
+                const pl = m.playerId && this.getPlayer(m.playerId), c = pl && Clubs.getClubById(pl.clubId);
+                if (c) m.subject = m.subject.split('{club}').join(c.name);
+            });
             this._applyClubLogos();   // overlay mid-save logo additions on top of the db (Settings > Import logos)
             // the save holds only the players the user can see; rebuild the anonymous background
             // squads around them (a near no-op for old saves that still carry full squads)

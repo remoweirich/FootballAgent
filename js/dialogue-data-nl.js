@@ -307,7 +307,7 @@ const DIALOGUE_NL = {
         'farewell:career': "Wat een carrière was het. Je mag trots zijn op elke minuut.",
         'farewell:personal': "Vergeet het voetbal even — ik ben simpelweg blij dat ik je heb gekend.",
         'checkin:q-life': "Zeg, hoe gaat het buiten het veld? Alles goed thuis?",
-        'checkin:q-club': "Hoe bevalt het bij de club? Kun je met iedereen opschieten?",
+        'checkin:q-club': "Zeg eens, voor welke club was jij als kind? Wat was jouw club?",
         'checkin:q-ambition': "Waar wil je hiermee naartoe? Waar gaan we echt voor?",
         'checkin:q-room': "Met wie trek je op in de kleedkamer de laatste tijd?",
         'checkin:q-none': "Geen bijbedoelingen vandaag. Ik wilde alleen weten hoe het met je gaat.",

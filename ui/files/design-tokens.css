@@ -82,6 +82,11 @@
   /* ---- Club history: a season that ended in promotion / relegation (box + faint row tint) ---- */
   --move-up-tint:   rgba(52,211,153,.12);  --move-up-border:   rgba(52,211,153,.45);  --move-up-row:   rgba(52,211,153,.06);
   --move-down-tint: rgba(240,89,106,.12);  --move-down-border: rgba(240,89,106,.45);  --move-down-row: rgba(240,89,106,.06);
+  /* ---- Trophy pills (club season list): league = gold; cup, and the three European cups by colour ---- */
+  --trophy-cup: #C9D1DB;  --trophy-cup-tint: rgba(201,209,219,.10);  --trophy-cup-border: rgba(201,209,219,.32);
+  --trophy-ucl: #8FB4FF;  --trophy-ucl-tint: rgba(143,180,255,.13);  --trophy-ucl-border: rgba(143,180,255,.40);
+  --trophy-uel: #F4A261;  --trophy-uel-tint: rgba(244,162,97,.13);   --trophy-uel-border: rgba(244,162,97,.40);
+  --trophy-uecl: #5EDCB4; --trophy-uecl-tint: rgba(94,220,180,.12);  --trophy-uecl-border: rgba(94,220,180,.40);
 
   /* ---- Spacing scale ---- */
   --space-1: 4px;
@@ -214,4 +219,8 @@
   --zone-po-down: #EE7B7B;
   --move-up-tint:   rgba(14,159,114,.12);  --move-up-border:   rgba(14,159,114,.50);  --move-up-row:   rgba(14,159,114,.07);
   --move-down-tint: rgba(226,58,78,.10);   --move-down-border: rgba(226,58,78,.45);   --move-down-row: rgba(226,58,78,.06);
+  --trophy-cup: #5B6573;  --trophy-cup-tint: rgba(91,101,115,.10);   --trophy-cup-border: rgba(91,101,115,.32);
+  --trophy-ucl: #2F5FC4;  --trophy-ucl-tint: rgba(47,95,196,.10);    --trophy-ucl-border: rgba(47,95,196,.36);
+  --trophy-uel: #B8601C;  --trophy-uel-tint: rgba(184,96,28,.10);    --trophy-uel-border: rgba(184,96,28,.36);
+  --trophy-uecl: #0E8F6C; --trophy-uecl-tint: rgba(14,143,108,.10);  --trophy-uecl-border: rgba(14,143,108,.36);
 }

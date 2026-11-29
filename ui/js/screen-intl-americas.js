@@ -85,7 +85,7 @@ Object.assign(IntlScreen, {
     copaView(S) {
         const P = S.am.copa, C = this.COL;
         let html = '';
-        if (P.tour && P.tour.winner) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_COPA') + ' ' + (S.year + 1), nation: this.nation(P.tour.winner) })}</div>`;
+        if (P.tour && P.tour.winner && IntlScreen.shown(P.tour)) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_COPA') + ' ' + (S.year + 1), nation: this.nation(P.tour.winner) })}</div>`;
         html += `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.tourInfo', { n: 16, hosts: P.hosts.map(id => this.nation(id)).join(', ') })}</p>`;
         if (P.tour) html += this.amBracket(P.tour) + this.amGroups(P.tour);
         const G = this.am() && this.am().lastGold;
@@ -104,7 +104,7 @@ Object.assign(IntlScreen, {
         const L = ['A', 'B', 'C'].includes(this.state.nlLeague) ? this.state.nlLeague : 'A';
         let html = this.chips(['A', 'B', 'C'].map(k => [k, I18n.t('intl.leagueX', { x: k })]), L, 'IntlScreen.setNlLeague');
         const X = N[L];
-        if (X.winner) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_CNL') + ' · ' + I18n.t('intl.leagueX', { x: L }), nation: this.nation(X.winner) })}</div>`;
+        if (X.winner && IntlScreen.shown(X)) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_CNL') + ' · ' + I18n.t('intl.leagueX', { x: L }), nation: this.nation(X.winner) })}</div>`;
         // knockouts first once they exist
         if (L === 'A') {
             html += `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.qfSeeds', { list: N.seeds.map(id => this.nation(id)).join(', ') })}</p>`;
@@ -149,7 +149,7 @@ Object.assign(IntlScreen, {
     goldView(S) {
         const G = S.am.gold;
         let html = '';
-        if (G.tour && G.tour.winner) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_GOLD') + ' ' + (S.year + 1), nation: this.nation(G.tour.winner) })}</div>`;
+        if (G.tour && G.tour.winner && IntlScreen.shown(G.tour)) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_GOLD') + ' ' + (S.year + 1), nation: this.nation(G.tour.winner) })}</div>`;
         if (G.tour) html += `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.tourInfo', { n: 16, hosts: G.tour.hosts.map(id => this.nation(id)).join(', ') || '–' })}</p>` + this.amBracket(G.tour) + this.amGroups(G.tour);
         if (G.prelims) html += `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('intl.prelims')} <span class="muted" style="font-weight:400">· ${I18n.t('intl.weeks', { a: 36, b: 37 })}</span></div><div class="fcard">${G.prelims.map(t => this.twoLeg(t)).join('')}</div>`;
         else html += `<p class="hint">${I18n.t('intl.koDrawWeek', { w: INTL_CONFIG.ROUND_DRAW_WEEK })}</p>`;

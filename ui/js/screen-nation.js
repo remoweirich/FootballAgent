@@ -119,15 +119,17 @@ const NationScreen = {
         if (up.length) html += `<div class="section-label">${I18n.t('nat.upcoming')}</div><div class="fcard">${up.map(r => `<div class="frow" style="gap:8px"><span class="frow__k" style="min-width:0">${meta(r)}<br>${IntlScreen.nation(r.opp)}</span><span class="frow__v muted" style="white-space:nowrap">${I18n.t('leagues.toCome')}</span></div>`).join('')}</div>`;
         let lastSeason = null;
         list.forEach(r => {
+            // a final you're invited to watch keeps its result (and your clients' part in it) hidden
+            const hidden = r.attendId && typeof Attend !== 'undefined' && Attend.isHidden(r.attendId);
             if (r.season !== lastSeason) { html += `${lastSeason == null ? '' : '</div>'}<div class="section-label" style="margin-top:var(--space-3)">${GameState.seasonLabelFor(r.season)}</div><div class="fcard">`; lastSeason = r.season; }
             const res = r.gf > r.ga ? 'W' : r.gf < r.ga ? 'L' : (r.tag && r.tag[0] === 'p' ? (+r.tag.slice(1).split('-')[0] > +r.tag.split('-')[1] ? 'W' : 'L') : 'D');
             const col = res === 'W' ? 'var(--success, #16A34A)' : res === 'L' ? 'var(--danger)' : 'var(--text-secondary)';
             const tag = r.tag ? (r.tag[0] === 'p' ? ` <span class="muted" style="font-size:var(--fs-xs)">(${I18n.t('leagues.pens')} ${r.tag.slice(1).replace('-', '–')})</span>` : ` <span class="muted" style="font-size:var(--fs-xs)">(${I18n.t('leagues.etTag')})</span>`) : '';
-            const cl = r.clients && r.clients.length;
+            const cl = !hidden && r.clients && r.clients.length;
             const who = cl ? `<div style="font-size:var(--fs-xs);color:var(--info-text);margin-top:2px"><i class="ti ti-shirt" style="font-size:12px"></i> ${r.clients.map(c => UI.esc((GameState.getPlayer(c.id) || {}).name || '')).join(', ')}</div>` : '';
             const open = cl ? ` onclick="NationScreen.openMatch('${UI.esc(nid)}',${r.L},'${UI.esc(r.opp)}')" style="gap:8px;cursor:pointer"` : ' style="gap:8px"';
             html += `<div class="frow"${open}><span class="frow__k" style="min-width:0">${meta(r)}<br>${IntlScreen.nation(r.opp)}${who}</span>
-                <span class="frow__v" style="color:${col};font-weight:var(--weight-semibold);white-space:nowrap">${r.gf}–${r.ga}${tag}${cl ? ' <i class="ti ti-chevron-right" style="color:var(--text-chevron)"></i>' : ''}</span></div>`;
+                <span class="frow__v" style="color:${hidden ? 'var(--text-faint)' : col};font-weight:var(--weight-semibold);white-space:nowrap">${hidden ? I18n.t('leagues.notPlayedYet') : r.gf + '–' + r.ga + tag}${cl ? ' <i class="ti ti-chevron-right" style="color:var(--text-chevron)"></i>' : ''}</span></div>`;
         });
         if (list.length) html += '</div>';
         return html + `<p class="hint">${I18n.t('nat.matchesHint')}</p>`;
