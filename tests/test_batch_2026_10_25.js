@@ -261,7 +261,7 @@ const tbl = JSON.parse(run(`
     st.sort = 'cs'; ClientHistory.render(el); var bySort = head(el.innerHTML);
     st.sort = 'apps'; st.pos = 'GK'; ClientHistory.render(el); var byPos = head(el.innerHTML);
     Object.assign(st, JSON.parse(keep));
-    ClubScreen.state.mode = 'all'; var c = { innerHTML: '' }; ClubScreen.render(c, club.id);
+    ClubScreen.state.mode = 'all'; ClubScreen.state.tab = 'clients'; var c = { innerHTML: '' }; ClubScreen.render(c, club.id);
     return JSON.stringify({ dflt: dflt, bySort: bySort, byPos: byPos, club: c.innerHTML });`));
 const csH = '>' + run(`return I18n.t('common.csShort')`) + '<', gH = '>' + run(`return I18n.t('common.goalsShort')`) + '<';
 check('the history table shows goals by default, clean sheets only when sorted by them or filtered to keepers', tbl.dflt.includes(gH) && !tbl.dflt.includes(csH) && tbl.bySort.includes(csH) && tbl.byPos.includes(csH));

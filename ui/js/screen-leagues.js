@@ -30,7 +30,7 @@ const LeaguesScreen = {
             else if (!tabs.some(([k]) => k === this.state.tab)) this.state.tab = this.euCurrentDefault();
         } else {
             const cups = (COUNTRY_CUPS[country] || []).map(([k]) => [k, compName(this.CUP_KEY_COMP[k]) || k]);
-            tabs = [['tables', I18n.t('leagues.tables')], ...cups, ['po', I18n.t('leagues.playoffs')]];
+            tabs = [['tables', I18n.t('leagues.tables')], ...cups];   // play-offs live inside each division (Table · Fixtures · Play-offs · Stats)
             if (!tabs.some(([k]) => k === this.state.tab)) this.state.tab = 'tables';
         }
         const countryOpts = order.map(c => `<option value="${c}" ${country === c ? 'selected' : ''}>${c === 'Europe' ? '🇪🇺 ' + I18n.t('leagues.europe') : c === 'International' ? '🌍 ' + I18n.t('intl.country') : ((UI.flagEmoji && UI.flagEmoji(c)) ? UI.flagEmoji(c) + ' ' : '') + c}</option>`).join('');
@@ -48,7 +48,7 @@ const LeaguesScreen = {
     setDivision(d) { this.state.division = d; this.state.leagueMd = null; this.renderSection(); },
     setLeagueView(v) { this.state.leagueView = v; this.state.leagueMd = null; this.renderSection(); },
     setLeagueMd(n) { this.state.leagueMd = n; this.renderSection(); },
-    setCupView(v) { this.state.cupView = v; this.renderSection(); },
+    setCupView(v, key) { (this.state.cupViews = this.state.cupViews || {})[key || this.state.tab] = v; this.renderSection(); },
     setEuComp(k) { this.state.euComp = k; Router.refresh(); },   // phases are synchronised across comps, so keep the current tab
     setEuMd(n) { this.state.euMd = n; this.renderSection(); },
     // deep-link into this screen for a domestic division (used from the club page's competition link)
@@ -81,27 +81,46 @@ const LeaguesScreen = {
         } else if (tab === 'tables') {
             const divs = COUNTRY_DIVS[country];
             if (!divs.includes(this.state.division)) this.state.division = divs[0];
-            const fixturesView = this.state.leagueView === 'fixtures';
-            const toggle = `<div class="tab-bar" style="margin-bottom:var(--space-3)"><button class="tab ${!fixturesView ? 'is-active' : ''}" onclick="LeaguesScreen.setLeagueView('table')">${I18n.t('leagues.tableTab')}</button><button class="tab ${fixturesView ? 'is-active' : ''}" onclick="LeaguesScreen.setLeagueView('fixtures')">${I18n.t('leagues.fixturesTab')}</button></div>`;
+            const div = this.state.division;
+            // Table · Fixtures · Play-offs (when this division has any) · Stats
+            const hasPo = this.divPlayoffBlocks(div).length > 0;
+            let view = ['fixtures', 'stats', 'po'].includes(this.state.leagueView) ? this.state.leagueView : 'table';
+            if (view === 'po' && !hasPo) view = 'table';
+            const vt = (k, label) => `<button class="tab ${view === k ? 'is-active' : ''}" onclick="LeaguesScreen.setLeagueView('${k}')">${label}</button>`;
+            const toggle = `<div class="tab-bar" style="margin-bottom:var(--space-3);overflow-x:auto;white-space:nowrap">${vt('table', I18n.t('leagues.tableTab'))}${vt('fixtures', I18n.t('leagues.fixturesTab'))}${hasPo ? vt('po', I18n.t('leagues.playoffs')) : ''}${vt('stats', I18n.t('leagues.statsTab'))}</div>`;
             body.innerHTML = `<select class="select-input" style="margin-bottom:var(--space-4)" onchange="LeaguesScreen.setDivision(this.value)">
-                ${divs.map(d => `<option value="${d}" ${this.state.division === d ? 'selected' : ''}>${COMPETITIONS[d].name}</option>`).join('')}</select>
+                ${divs.map(d => `<option value="${d}" ${div === d ? 'selected' : ''}>${COMPETITIONS[d].name}</option>`).join('')}</select>
                 ${toggle}
-                <div id="lgStandings">${fixturesView ? this.leagueFixtures(this.state.division) : this.standingsTable(this.state.division)}</div>${this.compHistLink(this.state.division)}`;
-        } else if (tab === 'po') {
-            body.innerHTML = this.playoffs(country);
+                <div id="lgStandings">${view === 'fixtures' ? this.leagueFixtures(div) : view === 'stats' ? this.leagueStats(div) : view === 'po' ? this.divPlayoffs(div) : this.standingsTable(div)}</div>${this.compHistLink(div)}`;
         } else {
             const key = tab, label = compName(this.CUP_KEY_COMP[tab]) || tab;
             const comp = GameState.league && GameState.league[key];
             const C = comp || (GameState.lastSeasonReport && GameState.lastSeasonReport[key]);
-            // the bracket becomes available once a knockout round of 16/8/4 teams (8/4/2 ties) has been drawn
+            // phases as tabs: a cup with a group phase opens with it (Group stage), then Rounds (every
+            // knockout tie, first round to final), then Bracket (Round of 16 to final, once drawn). The
+            // tab follows the live phase until you pick one yourself.
+            const hasGroups = !!(C && C.groups);
             const bracketable = !!(C && C.results && C.results.some(r => [8, 4, 2].includes((r.ties || []).length)));
-            const bracketView = bracketable && this.state.cupView === 'bracket';
-            const toggle = bracketable ? `<div class="tab-bar" style="margin-bottom:var(--space-3)"><button class="tab ${!bracketView ? 'is-active' : ''}" onclick="LeaguesScreen.setCupView('rounds')">${I18n.t('leagues.cupRoundsTab')}</button><button class="tab ${bracketView ? 'is-active' : ''}" onclick="LeaguesScreen.setCupView('bracket')">${I18n.t('leagues.bracketTab')}</button></div>` : '';
-            const bodyHtml = bracketView ? this.cupBracket(C) : ((comp && comp.groups) ? this.groupCup(key, label) : this.knockoutCup(key, label));
+            const views = [];
+            if (hasGroups) views.push(['groups', I18n.t('leagues.groupStageTab')]);
+            views.push(['rounds', I18n.t('leagues.cupRoundsTab')]);
+            if (bracketable) views.push(['bracket', I18n.t('leagues.bracketTab')]);
+            const picked = (this.state.cupViews || {})[key];
+            const live = hasGroups && !(C.results && C.results.length) ? 'groups' : 'rounds';   // the groups until a knockout round is played
+            const view = views.some(v => v[0] === picked) ? picked : live;
+            const toggle = views.length > 1 ? `<div class="tab-bar" style="margin-bottom:var(--space-3)">${views.map(([k, l]) => `<button class="tab ${view === k ? 'is-active' : ''}" onclick="LeaguesScreen.setCupView('${k}','${key}')">${l}</button>`).join('')}</div>` : '';
+            this._bracketComp = this.CUP_KEY_COMP[key];   // the bracket's client counts look its ties up in this cup
+            const bodyHtml = view === 'bracket' ? this.cupBracket(C)
+                : view === 'groups' ? this.groupStage(key, label)
+                : hasGroups ? this.groupCupRounds(key, label) : this.knockoutCup(key, label);
             body.innerHTML = this.compHistLink(this.CUP_KEY_COMP[key], true) + toggle + bodyHtml;
         }
     },
 
+    // the small accent number beside a club in a table: how many of your clients play there (a loan
+    // counts where he plays). The international tables use the same pill for a national team.
+    countPill(n) { return n ? ` <span class="pill pill--accent" style="padding:1px 6px">${n}</span>` : ''; },
+    clientsAtClub(clubId) { return GameState.players.filter(p => p.agentId === 'me' && (p.onLoanAt || p.clubId) === clubId).length; },
     ZONE_MAP: { 'zone-promote': 'zone-promote', 'zone-relegate': 'zone-relegate', 'zone-playoff': 'zone-po-up', 'zone-releg-up': 'zone-po-up', 'zone-releg-down': 'zone-po-down' },
     standingsTable(div) {
         if (!GameState.league || !GameState.league.tables[div]) return `<p class="muted">${I18n.t('leagues.noTable')}</p>`;
@@ -139,7 +158,7 @@ const LeaguesScreen = {
         }
         const body = rows.map((r, i) => {
             const c = Clubs.getClubById(r.clubId);
-            const myCount = GameState.players.filter(p => p.agentId === 'me' && (p.onLoanAt || p.clubId) === r.clubId).length;
+            const myCount = this.clientsAtClub(r.clubId);
             let zoneKey = '';
             if (hidden) zoneKey = '';   // don't colour promotion/relegation from the (hidden) final round
             else if (country === 'Germany') zoneKey = { 'zone-relegate': 'zone-relegate', 'zone-releg-down': 'zone-releg-down' }[this._raw(country, div, i, n, 'german')] || this._raw(country, div, i, n, 'german');
@@ -156,7 +175,7 @@ const LeaguesScreen = {
             // European place shown as a colour strip on the leading edge (left of the position number), like promo/relegation
             const firstTd = euInfo ? `<td style="border-left-color:${euInfo.color}">${i + 1}</td>` : `<td>${i + 1}</td>`;
             return `<tr class="${zoneCls}" onclick="location.hash='${Router.link('clubs', r.clubId).slice(1)}'" style="cursor:pointer">
-                ${firstTd}<td class="club-cell">${UI.crest(c)}${c ? c.name : r.clubId}${myCount ? ` <span class="pill pill--accent" style="padding:1px 6px">${myCount}</span>` : ''}${champ === r.clubId ? ' 🏆' : ''}</td>
+                ${firstTd}<td class="club-cell">${UI.crest(c)}${c ? c.name : r.clubId}${this.countPill(myCount)}${champ === r.clubId ? ' 🏆' : ''}</td>
                 <td class="num">${r.P}</td><td class="num">${r.GF - r.GA > 0 ? '+' : ''}${r.GF - r.GA}</td><td class="num" style="color:var(--text)">${r.Pts}</td></tr>`;
         }).join('');
         return `${note}<div style="overflow-x:auto"><table class="standings"><thead><tr><th>#</th><th>${I18n.t('nego.club')}</th><th class="num">P</th><th class="num">GD</th><th class="num">Pts</th></tr></thead><tbody>${body}</tbody></table></div>
@@ -214,25 +233,37 @@ const LeaguesScreen = {
     // on the return-leg row itself — the scores are right there to add up if you want
     // to. Every tie (bye, single-match, or two-leg) is wrapped in .tie-block so
     // different fixtures in the same round get a clear separator between them.
-    tie(t) {
+    // One fixture row: your clients' count at each edge (MatchView), the two sides and the score in
+    // between. o: { m: the match for MatchView.badges, home, away, score, hCls, aCls, scoreCls, label }
+    fxRow(o) {
+        const x = MatchView.info(o.m), lab = o.label != null;
+        // a match your clients played in: the score itself opens the match sheet too
+        const score = x.open
+            ? `<button type="button" class="fx-score fx-score--tap${o.scoreCls ? ' ' + o.scoreCls : ''}" onclick="event.stopPropagation();event.preventDefault();MatchView.open(${x.open.i},'${x.open.side}')" aria-label="${MatchView.esc(I18n.t('mv.openAria', { n: x.open.n }))}">${o.score}</button>`
+            : `<span class="fx-score${o.scoreCls ? ' ' + o.scoreCls : ''}">${o.score}</span>`;
+        return `<div class="fixture${lab ? ' fixture--labeled' : ''}">${lab ? `<span class="fx-label">${o.label}</span>` : ''}${x.left}<span class="fx-home ${o.hCls || ''}">${o.home}</span>${score}<span class="fx-away ${o.aCls || ''}">${o.away}</span>${x.right}</div>`;
+    },
+    // comp / label / week: what the match sheet says the game was (comp also narrows the client lookup)
+    tie(t, comp, label, week) {
         if (!t) return '';
         const lk = id => `<a href="${Router.link('clubs', id)}" style="color:inherit">${UI.clubName(id)}</a>`;
+        const mm = (h, a, hg, ag, extra) => Object.assign({ h, a, hg, ag, comp, label, week }, extra || {});
         // "Attend the Final": a final you're invited to but haven't watched keeps its result hidden
         // so the Competitions tab can't spoil it (see Attend / the inbox overview).
         if (t._attendId && typeof Attend !== 'undefined' && Attend.isHidden(t._attendId))
-            return `<div class="tie-block"><div class="fixture"><span class="fx-home">${lk(t.h)}</span><span class="fx-score muted" style="font-size:var(--fs-xs)">${I18n.t('leagues.notPlayedYet')}</span><span class="fx-away">${lk(t.a)}</span></div></div>`;
-        if (t.bye) return `<div class="tie-block"><div class="fixture"><span class="fx-home fx-win">${lk(t.h)}</span><span class="fx-score muted">${I18n.t('leagues.bye')}</span><span class="fx-away"></span></div></div>`;
+            return `<div class="tie-block">${this.fxRow({ m: null, home: lk(t.h), away: lk(t.a), score: `<span style="font-size:var(--fs-xs)">${I18n.t('leagues.notPlayedYet')}</span>`, scoreCls: 'muted' })}</div>`;
+        if (t.bye) return `<div class="tie-block">${this.fxRow({ m: null, home: lk(t.h), hCls: 'fx-win', away: '', score: I18n.t('leagues.bye'), scoreCls: 'muted' })}</div>`;
         if (t.leg1) {
             const l1 = t.leg1, l2 = t.leg2;
             // decided on penalties (level on aggregate): show the definitive shootout score in red
             const penTag = t.pens ? ` <span style="color:var(--danger);font-size:9.5px;white-space:nowrap">(${I18n.t('leagues.pens')} ${League.penFixPair(t.pens.a, t.pens.b).join('–')})</span>` : '';
             const leg = (label, l, highlight) => {
                 const hw = highlight && t.winner === l.h, aw = highlight && t.winner === l.a;
-                return `<div class="fixture fixture--labeled"><span class="fx-label">${label}${highlight ? penTag : ''}</span><span class="fx-home ${hw ? 'fx-adv' : ''}">${lk(l.h)}</span><span class="fx-score">${l.hg}–${l.ag}</span><span class="fx-away ${aw ? 'fx-adv' : ''}">${lk(l.a)}</span></div>`;
+                return this.fxRow({ m: mm(l.h, l.a, l.hg, l.ag), label: label + (highlight ? penTag : ''), home: lk(l.h), hCls: hw ? 'fx-adv' : '', score: `${l.hg}–${l.ag}`, away: lk(l.a), aCls: aw ? 'fx-adv' : '' });
             };
             // a European knockout tie can be mid-round: leg 1 played, leg 2 still to come
             if (!l2) {
-                const pending = `<div class="fixture fixture--labeled"><span class="fx-label">${I18n.t('leagues.leg2')}</span><span class="fx-home muted">${lk(l1.a)}</span><span class="fx-score muted">${I18n.t('leagues.toCome')}</span><span class="fx-away muted">${lk(l1.h)}</span></div>`;
+                const pending = this.fxRow({ m: mm(l1.a, l1.h, null, null), label: I18n.t('leagues.leg2'), home: lk(l1.a), hCls: 'muted', score: I18n.t('leagues.toCome'), scoreCls: 'muted', away: lk(l1.h), aCls: 'muted' });
                 return `<div class="tie-block">${leg(I18n.t('leagues.leg1'), l1, false)}${pending}</div>`;
             }
             return `<div class="tie-block">${leg(I18n.t('leagues.leg1'), l1, false)}${leg(I18n.t('leagues.leg2'), l2, true)}</div>`;
@@ -242,7 +273,8 @@ const LeaguesScreen = {
         // — both in red, next to the result (the score already includes any ET goals)
         const penTag = t.pens ? ` <span style="color:var(--danger);font-size:var(--fs-xs);white-space:nowrap">(${I18n.t('leagues.pens')} ${League.penFixPair(t.pens.h, t.pens.a).join('–')})</span>`
             : t.et ? ` <span style="color:var(--danger);font-size:var(--fs-xs);white-space:nowrap">(${I18n.t('leagues.etTag')})</span>` : '';
-        return `<div class="tie-block"><div class="fixture"><span class="fx-home ${hw ? 'fx-win' : ''}">${lk(t.h)}</span><span class="fx-score">${t.hg}–${t.ag}${penTag}</span><span class="fx-away ${aw ? 'fx-win' : ''}">${lk(t.a)}</span></div></div>`;
+        const plainPen = t.pens ? ` (${I18n.t('leagues.pens')} ${League.penFixPair(t.pens.h, t.pens.a).join('–')})` : t.et ? ` (${I18n.t('leagues.etTag')})` : '';
+        return `<div class="tie-block">${this.fxRow({ m: mm(t.h, t.a, t.hg, t.ag, { scoreText: `${t.hg}–${t.ag}${plainPen}` }), home: lk(t.h), hCls: hw ? 'fx-win' : '', score: `${t.hg}–${t.ag}${penTag}`, away: lk(t.a), aCls: aw ? 'fx-win' : '' })}</div>`;
     },
     cupBlurb(key) {
         const k = 'leagues.cupBlurb.' + key;
@@ -254,23 +286,33 @@ const LeaguesScreen = {
         const blurb = this.cupBlurb(key);
         if (!C || !C.results || !C.results.length) return `${blurb}<p class="hint">${I18n.t('leagues.notKickedOff', { label })}</p>`;
         const winner = (C.winner && !(typeof Attend !== 'undefined' && Attend.cupWinnerHidden(C))) ? `<div class="result ok" style="text-align:center">${I18n.t('leagues.winnerLine', { club: UI.clubName(C.winner) })}</div>` : '';
-        const rounds = C.results.slice().reverse().map(r => `<div class="section-label">${r.roundKey ? I18n.t(r.roundKey) : r.round} <span class="muted" style="font-weight:400">· ${I18n.t('leagues.wkShort')} ${r.week}</span></div><div class="fcard">${r.ties.map(t => this.tie(t)).join('')}</div>`).join('');
+        const rounds = C.results.slice().reverse().map(r => `<div class="section-label">${r.roundKey ? I18n.t(r.roundKey) : r.round} <span class="muted" style="font-weight:400">· ${I18n.t('leagues.wkShort')} ${r.week}</span></div><div class="fcard">${r.ties.map(t => this.tie(t, this.CUP_KEY_COMP[key], label, r.week)).join('')}</div>`).join('');
         return `${blurb}${winner}${rounds}`;
     },
-    groupCup(key, label) {
-        const K = (GameState.league && GameState.league[key]) || (GameState.lastSeasonReport && GameState.lastSeasonReport[key]);
+    _cupObj(key) { return (GameState.league && GameState.league[key]) || (GameState.lastSeasonReport && GameState.lastSeasonReport[key]) || null; },
+    // a group-phase cup's first tab: the group tables (qualifiers in green, your clients counted beside each club)
+    groupStage(key, label) {
+        const K = this._cupObj(key);
         const blurb = this.cupBlurb(key);
         if (!K || !K.groups) return `${blurb}<p class="hint">${I18n.t('leagues.notStarted', { label })}</p>`;
         const qual = key === 'llc' ? 2 : 1;   // how many per group are highlighted as qualifiers
-        const winner = (K.winner && !(typeof Attend !== 'undefined' && Attend.cupWinnerHidden(K))) ? `<div class="result ok" style="text-align:center">${I18n.t('leagues.winnerLine', { club: UI.clubName(K.winner) })}</div>` : '';
         const groups = K.groups.map((g, i) => {
             const t = League._kSort(g.table);
-            const rows = t.map((r, j) => `<div class="frow" style="${j < qual ? 'color:var(--state-good)' : ''}"><span class="frow__k">${UI.clubName(r.clubId)}</span><span class="frow__v">${r.P}p · ${r.GF - r.GA > 0 ? '+' : ''}${r.GF - r.GA} · ${r.Pts}pts</span></div>`).join('');
+            const rows = t.map((r, j) => `<a href="${Router.link('clubs', r.clubId)}" class="frow" style="cursor:pointer;${j < qual && K.groupDone ? 'color:var(--state-good)' : ''}"><span class="frow__k">${UI.clubName(r.clubId)}${this.countPill(this.clientsAtClub(r.clubId))}</span><span class="frow__v">${r.P}p · ${r.GF - r.GA > 0 ? '+' : ''}${r.GF - r.GA} · ${r.Pts}pts</span></a>`).join('');
             return `<div class="fcard" style="padding:8px 12px"><div class="frow__k" style="font-weight:var(--weight-semibold);color:var(--text);padding:4px 0">${I18n.t('leagues.groupN', { n: i + 1 })}</div>${rows}</div>`;
         }).join('');
-        const ko = (K.results || []).slice().reverse().map(r => `<div class="section-label">${r.round} <span class="muted" style="font-weight:400">· ${I18n.t('leagues.wkShort')} ${r.week}</span></div><div class="fcard">${r.ties.map(t => this.tie(t)).join('')}</div>`).join('');
-        return `${blurb}${winner}<div class="section-label">${I18n.t('leagues.groupStage')}</div>${groups}${ko ? `<div class="section-label" style="margin-top:var(--space-5)">${I18n.t('leagues.knockout')}</div>${ko}` : ''}`;
+        return `${blurb}<div class="section-label">${I18n.t('leagues.groupStage')}</div>${groups}`;
     },
+    // its second tab: every knockout round (newest first, like every other cup), and the winner
+    groupCupRounds(key, label) {
+        const K = this._cupObj(key);
+        if (!K) return `<p class="hint">${I18n.t('leagues.notStarted', { label })}</p>`;
+        const winner = (K.winner && !(typeof Attend !== 'undefined' && Attend.cupWinnerHidden(K))) ? `<div class="result ok" style="text-align:center">${I18n.t('leagues.winnerLine', { club: UI.clubName(K.winner) })}</div>` : '';
+        const ko = (K.results || []).slice().reverse().map(r => `<div class="section-label">${r.roundKey ? I18n.t(r.roundKey) : r.round} <span class="muted" style="font-weight:400">· ${I18n.t('leagues.wkShort')} ${r.week}</span></div><div class="fcard">${r.ties.map(t => this.tie(t, this.CUP_KEY_COMP[key], label, r.week)).join('')}</div>`).join('');
+        return ko ? winner + ko : `<p class="hint">${I18n.t('leagues.koAfterGroups')}</p>`;
+    },
+    // (kept for callers expecting the old one-page view: group tables, then the knockout rounds)
+    groupCup(key, label) { return this.groupStage(key, label) + this.groupCupRounds(key, label); },
 
     // ---- per-league fixtures, one matchday at a time (dropdown top-right) ----
     // Domestic leagues keep only the fixture schedule and the aggregate table (individual match
@@ -291,15 +333,123 @@ const LeaguesScreen = {
             <select class="select-input" style="width:auto" onchange="LeaguesScreen.setLeagueMd(+this.value)">${opts}</select></div>`;
         const lk = id => `<a href="${Router.link('clubs', id)}" style="color:inherit">${UI.clubName(id)}</a>`;
         const res = (!finalHidden && L.results && L.results[div] && L.results[div][md - 1]) || null;   // this season's stored scores, if any (withheld while the final round is a hidden decider)
+        const week = League.mdWeek ? League.mdWeek(total, md - 1) : null, label = compName(div);
         const fx = (s[md - 1] || []).map(([h, a], i) => {
             const sc = res && res[i];
             if (sc) {
                 const hw = sc[0] > sc[1], aw = sc[1] > sc[0];
-                return `<div class="fixture"><span class="fx-home ${hw ? 'fx-win' : ''}">${lk(h)}</span><span class="fx-score">${sc[0]}–${sc[1]}</span><span class="fx-away ${aw ? 'fx-win' : ''}">${lk(a)}</span></div>`;
+                return this.fxRow({ m: { h, a, hg: sc[0], ag: sc[1], comp: div, label, week }, home: lk(h), hCls: hw ? 'fx-win' : '', score: `${sc[0]}–${sc[1]}`, away: lk(a), aCls: aw ? 'fx-win' : '' });
             }
-            return `<div class="fixture"><span class="fx-home">${lk(h)}</span><span class="fx-score muted">${I18n.t('livesim.vs')}</span><span class="fx-away">${lk(a)}</span></div>`;
+            return this.fxRow({ m: { h, a, hg: null, ag: null }, home: lk(h), score: I18n.t('livesim.vs'), scoreCls: 'muted', away: lk(a) });
         }).join('');
         return note + header + `<div class="fcard">${fx || `<p class="hint">${I18n.t('leagues.noFixtures')}</p>`}</div>`;
+    },
+    // ---- this season's stats of your clients in one league (dropdown top right picks the stat) ----
+    // Only league games count. A client who played for two clubs in this division this season has his
+    // numbers summed, with both clubs shown (the one he is at now first). Clean sheets list keepers only.
+    STAT_VIEWS: {
+        goals: [['apps', 'goals'], 'goals'],
+        assists: [['apps', 'assists'], 'assists'],
+        cs: [['apps', 'cs'], 'cs'],
+        avg: [['apps', 'avg'], 'avg'],
+        discipline: [['apps', 'yellow', 'red', 'disc'], 'disc'],
+    },
+    statRows(div) {
+        const year = GameState.seasonStartYear;
+        return Agency.clients().map(p => {
+            const a = blankComp(), clubs = [];
+            seasonStints(p, year).forEach(st => {
+                const c = st.comps[div]; if (!c || !c.apps) return;
+                addComp(a, c);
+                if (!clubs.includes(st.clubId)) clubs.push(st.clubId);
+            });
+            if (!a.apps) return null;
+            a.avg = a.ratingSum / a.apps;
+            // the club he plays for now goes first, the rest newest first (stints are in time order)
+            const now = p.onLoanAt || p.clubId;
+            clubs.reverse().sort((x, y) => (y === now) - (x === now));
+            return { p, apps: a.apps, goals: a.goals, assists: a.assists, cs: a.cs || 0, yellow: a.yellow, red: a.red, avg: a.avg, clubs };
+        }).filter(Boolean);
+    },
+    leagueStats(div) {
+        // while the final round is held back for a final you're invited to, its goals would give it away
+        if (typeof Attend !== 'undefined' && Attend.leagueRoundHidden(div)) return `<p class="hint"><i class="ti ti-ticket"></i> ${I18n.t('leagues.finalHidden')}</p>`;
+        const st = this.state.lgStat = this.state.lgStat || { stat: 'goals', col: 'goals', dir: 'desc' };
+        if (!this.STAT_VIEWS[st.stat]) { st.stat = 'goals'; st.col = 'goals'; st.dir = 'desc'; }
+        const v = this.STAT_VIEWS[st.stat];
+        let rows = this.statRows(div);
+        if (st.stat === 'cs') rows = rows.filter(r => r.p.position === 'GK');
+        rows = GridTable.sort(rows, v[0], st);
+        const opts = Object.keys(this.STAT_VIEWS).map(k => `<option value="${k}" ${st.stat === k ? 'selected' : ''}>${I18n.t('leagues.stat.' + k)}</option>`).join('');
+        const header = `<div class="flex-row" style="justify-content:space-between;align-items:center;margin-bottom:var(--space-3)">
+            <div class="section-label" style="margin:0">${I18n.t('leagues.stat.' + st.stat)} <span class="muted" style="font-weight:400">· ${GameState.seasonLabel()}</span></div>
+            <select class="select-input" style="width:auto" onchange="LeaguesScreen.setLgStat(this.value)">${opts}</select></div>`;
+        if (!rows.length) return header + `<p class="hint">${I18n.t(st.stat === 'cs' ? 'leagues.stat.noKeepers' : 'leagues.stat.none')}</p>`;
+        const clubLinks = r => `<span class="gt-clubs">${r.clubs.map(id => `<a href="${Router.link('clubs', id)}" onclick="event.stopPropagation()">${UI.crest(Clubs.getClubById(id) || { name: UI.clubName(id), colors: { primary: '#5A626D' } })}${UI.esc(UI.clubShort(id))}</a>`).join('')}</span>`;
+        return header + GridTable.html({ rows, cols: v[0], st, onSort: 'LeaguesScreen.sortLgStat', sub: clubLinks,
+            link: () => null })
+            + `<p class="hint" style="margin-top:var(--space-3)">${I18n.t(st.stat === 'discipline' ? 'leagues.stat.discHint' : 'leagues.stat.hint')}</p>`;
+    },
+    setLgStat(k) { const v = this.STAT_VIEWS[k]; this.state.lgStat = { stat: k, col: v ? v[1] : 'goals', dir: 'desc' }; this.renderSection(); },
+    sortLgStat(col) { GridTable.nextSort(this.state.lgStat, col); this.renderSection(); },
+
+    // ---- bracket boxes: both sides of a tie, the winner in green, each with its goals ----
+    // A club's goals in a tie (both legs for a two-legged one), or null when not played / hidden.
+    tieGoals(t, id) {
+        if (!t || t.bye || !id) return null;
+        if (t._attendId && typeof Attend !== 'undefined' && Attend.isHidden(t._attendId)) return null;
+        if (t.leg1) {
+            let g = 0;
+            [t.leg1, t.leg2].forEach(l => { if (!l) return; if (l.h === id) g += l.hg; else if (l.a === id) g += l.ag; });
+            return g;
+        }
+        if (t.hg == null) return null;
+        return t.h === id ? t.hg : t.a === id ? t.ag : null;
+    },
+    // a club's shootout score: single matches store { h, a }, two-legged ties { a, b } by t.a / t.b
+    tiePens(t, id) {
+        if (!t || !t.pens || this.tieGoals(t, id) == null) return null;
+        const P = t.pens;
+        if (P.h != null) return t.h === id ? P.h : P.a;
+        return t.a === id ? P.a : P.b;
+    },
+    // Your clients in a bracket box: before each club, how many of yours played for it in the tie (gold;
+    // both legs of a two-legged tie counted once each) or, for a tie still to come, how many are at the
+    // club (dashed). A box with one of your clubs gets a gold outline, and a played one opens the match
+    // sheet (the second leg of a two-legged tie, else the first). Comp: the competition being shown.
+    _bracketClients(t, aid, bid, comp) {
+        const out = { [aid]: 0, [bid]: 0, played: false, open: null };
+        if (!t || t.bye) { [aid, bid].forEach(id => { if (id) out[id] = this.clientsAtClub(id); }); return out; }
+        if (t._attendId && typeof Attend !== 'undefined' && Attend.isHidden(t._attendId)) return out;
+        const legs = t.leg1 ? [t.leg1, t.leg2].filter(Boolean) : (t.hg != null ? [t] : []);
+        if (!legs.length) { [aid, bid].forEach(id => { if (id) out[id] = this.clientsAtClub(id); }); return out; }
+        out.played = true;
+        const seen = { [aid]: new Set(), [bid]: new Set() };
+        legs.forEach(l => {
+            const e = MatchView.clubEntry(l.h, l.a, l.hg, l.ag, comp); if (!e) return;
+            e.clients.forEach(c => { const club = c.side === 'home' ? l.h : l.a; if (seen[club]) seen[club].add(c.id); });
+            out.open = { h: l.h, a: l.a, hg: l.hg, ag: l.ag, comp, label: comp ? compName(comp) : '', entry: e };
+        });
+        out[aid] = seen[aid].size; out[bid] = seen[bid].size;
+        return out;
+    },
+    bracketBox(t, aid, bid, winId, ph, comp) {
+        comp = comp || this._bracketComp;
+        const hidden = t && t._attendId && typeof Attend !== 'undefined' && Attend.isHidden(t._attendId);
+        const cl = this._bracketClients(t, aid, bid, comp);
+        const chip = id => { const n = id ? cl[id] : 0; return n ? `<span class="br-cnt ${cl.played ? 'br-cnt--on' : 'br-cnt--soon'}">${n}</span>` : '<span class="br-cnt"></span>'; };
+        const side = id => {
+            const win = !hidden && id && winId && id === winId, g = this.tieGoals(t, id), p = this.tiePens(t, id);
+            const txt = id ? UI.clubName(id) : (ph || I18n.t('leagues.tbd'));
+            return `<span class="br-side${win ? ' br-win' : ''}${id ? '' : ' br-tbd'}">${chip(id)}<span class="br-name">${txt}</span>${g != null ? `<span class="br-g">${g}${p != null ? `<small> (${p})</small>` : ''}</span>` : ''}</span>`;
+        };
+        const mine = (aid && cl[aid]) || (bid && cl[bid]);
+        const inner = `${side(aid)}<span class="br-sep"></span>${side(bid)}`;
+        if (cl.open && mine) {
+            const i = MatchView._reg1(cl.open), sideOpen = cl.open.h === aid ? (cl[aid] ? 'home' : 'away') : (cl[aid] ? 'away' : 'home');
+            return `<button type="button" class="br-box br-mine br-tap" onclick="MatchView.open(${i},'${sideOpen}')">${inner}</button>`;
+        }
+        return `<div class="br-box${mine ? ' br-mine' : ''}">${inner}</div>`;
     },
     // ---- national-cup bracket (Round of 16 → final), mirroring the European bracket ----
     // Only kicks in once the field has narrowed to 16/8/4 (8/4/2 ties); each column is the round's
@@ -311,18 +461,14 @@ const LeaguesScreen = {
         const start = byN[8] ? 8 : byN[4] ? 4 : byN[2] ? 2 : 0;
         if (!start) return `<p class="hint">${I18n.t('leagues.cupBracketLater')}</p>`;
         const pair = t => t.bye ? [t.h, null, t.h] : t.leg1 ? [t.leg1.h, t.leg1.a, t.winner] : [t.h, t.a, t.winner];
-        const side = (id, winId) => {
-            const win = id && winId && id === winId;
-            const txt = id ? UI.clubName(id) : I18n.t('leagues.tbd');
-            return `<div style="padding:6px 9px;font-size:var(--fs-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${win ? 'font-weight:var(--weight-semibold);color:#16A34A' : (id ? '' : 'color:var(--text-secondary)')}">${txt}</div>`;
-        };
-        const box = (aid, bid, winId) => `<div style="border:1px solid rgba(128,128,128,.28);border-radius:8px;overflow:hidden;background:rgba(128,128,128,.06)">${side(aid, winId)}<div style="border-top:1px solid rgba(128,128,128,.28)"></div>${side(bid, winId)}</div>`;
+        // each club with its goals (both legs added up for a two-legged tie) and, after a shootout, its penalties
+        const box = t => { const [a, b, w] = pair(t); return this.bracketBox(t, a, b, w); };
         const col = (title, cells) => `<div style="display:flex;flex-direction:column;min-width:150px;flex:none"><div style="font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:var(--tracking-caps);color:var(--text-secondary);text-align:center;margin-bottom:8px">${title}</div><div style="display:flex;flex-direction:column;justify-content:space-around;gap:8px;flex:1;min-height:470px">${cells}</div></div>`;
         const labelKey = { 8: 'r16Tab', 4: 'qfTab', 2: 'sfTab', 1: 'final' };
         const cols = [];
         for (let n = start; n >= 1; n = n / 2) {
             const r = byN[n];
-            const cells = r ? r.ties.map(t => box(...pair(t))).join('') : Array.from({ length: n }, () => box(null, null, null)).join('');
+            const cells = r ? r.ties.map(t => box(t)).join('') : Array.from({ length: n }, () => this.bracketBox(null, null, null, null)).join('');
             cols.push(col(I18n.t('leagues.' + labelKey[n]), cells));
         }
         return `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('leagues.everyPath')}</p>
@@ -335,128 +481,111 @@ const LeaguesScreen = {
         const nm = id => `<a href="${Router.link('clubs', id)}" style="color:inherit">${UI.clubName(id)}</a>`;
         const l1 = t.leg1, l2 = t.leg2;
         const pens = t.pens ? ` <span style="color:var(--danger);font-size:var(--fs-xs);white-space:nowrap">(${I18n.t('leagues.pens')} ${League.penFixPair(t.pens.a, t.pens.b).join('–')})</span>` : '';
-        const leg = (label, l) => `<div class="fixture fixture--labeled"><span class="fx-label">${label}</span><span class="fx-home">${nm(l.h)}</span><span class="fx-score">${l.hg}–${l.ag}</span><span class="fx-away">${nm(l.a)}</span></div>`;
+        const pl = I18n.t('leagues.playoffs');
+        const leg = (label, l) => this.fxRow({ m: { h: l.h, a: l.a, hg: l.hg, ag: l.ag, label: pl, week: 46 }, label, home: nm(l.h), score: `${l.hg}–${l.ag}`, away: nm(l.a) });
         // an unwatched invited decider: keep leg 2, the aggregate and the winner hidden
         if (t._attendId && typeof Attend !== 'undefined' && Attend.isHidden(t._attendId))
-            return `${leg(I18n.t('leagues.leg1'), l1)}<div class="fixture fixture--labeled"><span class="fx-label">${I18n.t('leagues.leg2')}</span><span class="fx-home">${nm(l2.h)}</span><span class="fx-score muted" style="font-size:var(--fs-xs)">${I18n.t('leagues.notPlayedYet')}</span><span class="fx-away">${nm(l2.a)}</span></div>`;
+            return `${leg(I18n.t('leagues.leg1'), l1)}${this.fxRow({ m: null, label: I18n.t('leagues.leg2'), home: nm(l2.h), score: `<span style="font-size:var(--fs-xs)">${I18n.t('leagues.notPlayedYet')}</span>`, scoreCls: 'muted', away: nm(l2.a) })}`;
         return `${leg(I18n.t('leagues.leg1'), l1)}${leg(I18n.t('leagues.leg2'), l2)}
             <div class="frow"><span class="frow__k">${I18n.t('leagues.aggregate')}</span><span class="frow__v">${UI.clubName(t.a)} ${t.aggA}–${t.aggB} ${UI.clubName(t.b)}${pens}</span></div>
             <div class="frow"><span class="frow__k">${I18n.t('leagues.winnerLabel')}</span><span class="frow__v" style="color:var(--state-good)">🏆 ${UI.clubName(t.winner)}</span></div>`;
     },
-    playoffs(country) {
+    // Every play-off of a country as a block tagged with the divisions it involves: a promotion
+    // play-off belongs to its own division, a relegation play-off / barrage / play-out to both
+    // divisions it connects. { divs, ready (played or drawn), html }
+    playoffBlocks(country) {
+        const L = GameState.league || {}, out = [];
+        const add = (divs, ready, html) => out.push({ divs, ready: !!ready, html });
+        const sec = t => `<div class="section-label">${t}</div>`;
+        const hd = t => `<div class="frow__k" style="padding:6px 0;font-weight:var(--weight-semibold);color:var(--text)">${t}</div>`;
+        const notYet = `<p class="hint">${I18n.t('leagues.notYet46')}</p>`;
+        const hiddenFinal = f => typeof Attend !== 'undefined' && Attend.poFinalHidden(f);
+        const promoted = po => po.winner && !hiddenFinal(po.final) ? `<div class="frow"><span class="frow__k">${I18n.t('leagues.promoted')}</span><span class="frow__v" style="color:var(--state-good)">🏆 ${UI.clubName(po.winner)}</span></div>` : '';
+        const P = L.playoffs || {};
+        const promoTitle = div => I18n.t('leagues.promoPlayoff', { comp: COMPETITIONS[div].name });
         if (country === 'Germany') {
-            const G = GameState.league && GameState.league.germanReleg;
-            if (!G) return `<p class="hint">${I18n.t('leagues.relegDecided46')}</p>`;
-            return `<div class="section-label">${compName('BUNDES')} / ${compName('2BUNDES')}</div><div class="fcard">${this.relegTie(G.top)}</div>
-                <div class="section-label">${compName('2BUNDES')} / ${compName('3LIGA')}</div><div class="fcard">${this.relegTie(G.bottom)}</div>`;
-        }
-        if (country === 'Spain') {
-            const P = GameState.league && GameState.league.playoffs;
-            return ['LaLiga2', 'PrimeraSup', 'PrimeraInf', 'Segunda'].map(div => {
-                const po = P && P[div];
-                const title = `${I18n.t('leagues.promoPlayoff', { comp: COMPETITIONS[div].name })}`;
-                if (!po) return `<div class="section-label">${title}</div><p class="hint">${I18n.t('leagues.notYet46')}</p>`;
-                return `<div class="section-label">${title}</div><div class="fcard"><div class="frow__k" style="padding:6px 0;font-weight:var(--weight-semibold);color:var(--text)">${I18n.t('leagues.semis')}</div>${(po.sf || []).map(t => this.tie2Leg(t)).join('')}<div class="frow__k" style="padding:6px 0;font-weight:var(--weight-semibold);color:var(--text)">${I18n.t('leagues.final')}</div>${this.tie2Leg(po.final)}${po.winner && !(typeof Attend !== 'undefined' && Attend.poFinalHidden(po.final)) ? `<div class="frow"><span class="frow__k">${I18n.t('leagues.promoted')}</span><span class="frow__v" style="color:var(--state-good)">🏆 ${UI.clubName(po.winner)}</span></div>` : ''}</div>`;
-            }).join('');
-        }
-        if (country === 'Switzerland') {
-            const bar = GameState.league && GameState.league.swissBarrage;
-            const barBlock = !bar
-                ? `<div class="section-label">Barrage</div><p class="hint">${I18n.t('leagues.notYet46')}</p>`
-                : `<div class="section-label">Barrage — Super League / Challenge League</div><div class="fcard">${this.relegTie(bar.top)}</div>
-                   <div class="section-label">Barrage — Challenge League / Promotion League</div><div class="fcard">${this.relegTie(bar.bottom)}</div>`;
-            const P = GameState.league && GameState.league.playoffs;
-            const poBlock = ['1.LigaCH', '2.LigaCH'].map(div => {
-                const po = P && P[div];
-                const title = `${I18n.t('leagues.promoPlayoff', { comp: COMPETITIONS[div].name })}`;
-                if (!po) return `<div class="section-label">${title}</div><p class="hint">${I18n.t('leagues.notYet46')}</p>`;
-                return `<div class="section-label">${title}</div><div class="fcard"><div class="frow__k" style="padding:6px 0;font-weight:var(--weight-semibold);color:var(--text)">${I18n.t('leagues.semis')}</div>${(po.sf || []).map(t => this.tie2Leg(t)).join('')}<div class="frow__k" style="padding:6px 0;font-weight:var(--weight-semibold);color:var(--text)">${I18n.t('leagues.final')}</div>${this.tie2Leg(po.final)}${po.winner && !(typeof Attend !== 'undefined' && Attend.poFinalHidden(po.final)) ? `<div class="frow"><span class="frow__k">${I18n.t('leagues.promoted')}</span><span class="frow__v" style="color:var(--state-good)">🏆 ${UI.clubName(po.winner)}</span></div>` : ''}</div>`;
-            }).join('');
-            return barBlock + poBlock;
-        }
-        if (country === 'France') {
-            const P = GameState.league && GameState.league.playoffs;
-            const bar = GameState.league && GameState.league.frenchBarrage;
-            const hd = t => `<div class="frow__k" style="padding:6px 0;font-weight:var(--weight-semibold);color:var(--text)">${t}</div>`;
-            const brackets = ['Ligue2', 'Ligue3', 'Ligue4', 'Ligue5'].map(div => {
-                const po = P && P[div];
-                const title = `${I18n.t('leagues.promoPlayoff', { comp: COMPETITIONS[div].name })}`;
-                if (!po) return `<div class="section-label">${title}</div><p class="hint">${I18n.t('leagues.notYet46')}</p>`;
-                return `<div class="section-label">${title}</div><div class="fcard">${hd(I18n.t('leagues.round1'))}${this.tie(po.g1)}${hd(I18n.t('leagues.round2barrage'))}${this.tie(po.g2)}${po.winner ? `<div class="frow"><span class="frow__k">${I18n.t('leagues.intoBarrage')}</span><span class="frow__v" style="color:var(--info-text)">${UI.clubName(po.winner)}</span></div>` : ''}</div>`;
-            }).join('');
-            const BAR = [['L1L2', `${compName('Ligue1')} / ${compName('Ligue2')}`], ['L2L3', `${compName('Ligue2')} / ${compName('Ligue3')}`], ['L3L4', `${compName('Ligue3')} / ${compName('Ligue4')}`], ['L4L5', `${compName('Ligue4')} / ${compName('Ligue5')}`]];
-            const barrages = BAR.map(([k, label]) => {
+            const G = L.germanReleg;
+            add(['BUNDES', '2BUNDES'], G, sec(`${compName('BUNDES')} / ${compName('2BUNDES')}`) + (G ? `<div class="fcard">${this.relegTie(G.top)}</div>` : notYet));
+            add(['2BUNDES', '3LIGA'], G, sec(`${compName('2BUNDES')} / ${compName('3LIGA')}`) + (G ? `<div class="fcard">${this.relegTie(G.bottom)}</div>` : notYet));
+        } else if (country === 'Spain') {
+            ['LaLiga2', 'PrimeraSup', 'PrimeraInf', 'Segunda'].forEach(div => {
+                const po = P[div];
+                add([div], po, sec(promoTitle(div)) + (po ? `<div class="fcard">${hd(I18n.t('leagues.semis'))}${(po.sf || []).map(t => this.tie2Leg(t)).join('')}${hd(I18n.t('leagues.final'))}${this.tie2Leg(po.final)}${promoted(po)}</div>` : notYet));
+            });
+        } else if (country === 'Switzerland') {
+            const bar = L.swissBarrage;
+            add(['SuperLeagueCH', 'ChallengeLeague'], bar, sec('Barrage — Super League / Challenge League') + (bar ? `<div class="fcard">${this.relegTie(bar.top)}</div>` : notYet));
+            add(['ChallengeLeague', 'PromotionLeague'], bar, sec('Barrage — Challenge League / Promotion League') + (bar ? `<div class="fcard">${this.relegTie(bar.bottom)}</div>` : notYet));
+            ['1.LigaCH', '2.LigaCH'].forEach(div => {
+                const po = P[div];
+                add([div], po, sec(promoTitle(div)) + (po ? `<div class="fcard">${hd(I18n.t('leagues.semis'))}${(po.sf || []).map(t => this.tie2Leg(t)).join('')}${hd(I18n.t('leagues.final'))}${this.tie2Leg(po.final)}${promoted(po)}</div>` : notYet));
+            });
+        } else if (country === 'France') {
+            const bar = L.frenchBarrage;
+            ['Ligue2', 'Ligue3', 'Ligue4', 'Ligue5'].forEach(div => {
+                const po = P[div];
+                add([div], po, sec(promoTitle(div)) + (po ? `<div class="fcard">${hd(I18n.t('leagues.round1'))}${this.tie(po.g1)}${hd(I18n.t('leagues.round2barrage'))}${this.tie(po.g2)}${po.winner ? `<div class="frow"><span class="frow__k">${I18n.t('leagues.intoBarrage')}</span><span class="frow__v" style="color:var(--info-text)">${UI.clubName(po.winner)}</span></div>` : ''}</div>` : notYet));
+            });
+            [['L1L2', 'Ligue1', 'Ligue2'], ['L2L3', 'Ligue2', 'Ligue3'], ['L3L4', 'Ligue3', 'Ligue4'], ['L4L5', 'Ligue4', 'Ligue5']].forEach(([k, up, down]) => {
                 const t = bar && bar[k];
-                if (!t) return `<div class="section-label">${I18n.t('leagues.barrageLabel', { comp: label })}</div><p class="hint">${I18n.t('leagues.notYet46')}</p>`;
-                return `<div class="section-label">${I18n.t('leagues.barrageLabel', { comp: label })}</div><div class="fcard">${this.relegTie(t)}<p class="hint">${I18n.t('leagues.winnerHigherDiv')}</p></div>`;
-            }).join('');
-            return brackets + barrages;
-        }
-        if (country === 'Italy') {
-            const P = GameState.league && GameState.league.playoffs;
-            const pout = GameState.league && GameState.league.italianPlayout;
-            const promo = ['SerieB', 'SerieC', 'SerieD'].map(div => {
-                const po = P && P[div];
-                const title = `${I18n.t('leagues.promoPlayoff', { comp: COMPETITIONS[div].name })}`;
-                if (!po) return `<div class="section-label">${title}</div><p class="hint">${I18n.t('leagues.notYet46')}</p>`;
-                const hd = t => `<div class="frow__k" style="padding:6px 0;font-weight:var(--weight-semibold);color:var(--text)">${t}</div>`;
-                const qf = po.qf ? `${hd(I18n.t('leagues.qualifiers'))}${po.qf.map(t => this.tie(t)).join('')}` : '';
-                return `<div class="section-label">${title}</div><div class="fcard">${qf}${hd(I18n.t('leagues.semis'))}${(po.sf || []).map(t => this.tie(t)).join('')}${hd(I18n.t('leagues.final'))}${this.tie(po.final)}${po.winner && !(typeof Attend !== 'undefined' && Attend.poFinalHidden(po.final)) ? `<div class="frow"><span class="frow__k">${I18n.t('leagues.promoted')}</span><span class="frow__v" style="color:var(--state-good)">🏆 ${UI.clubName(po.winner)}</span></div>` : ''}</div>`;
-            }).join('');
-            const playout = ['SerieB', 'SerieC'].map(div => {
+                add([up, down], t, sec(I18n.t('leagues.barrageLabel', { comp: `${compName(up)} / ${compName(down)}` })) + (t ? `<div class="fcard">${this.relegTie(t)}<p class="hint">${I18n.t('leagues.winnerHigherDiv')}</p></div>` : notYet));
+            });
+        } else if (country === 'Italy') {
+            const pout = L.italianPlayout;
+            ['SerieB', 'SerieC', 'SerieD'].forEach(div => {
+                const po = P[div];
+                const qf = po && po.qf ? `${hd(I18n.t('leagues.qualifiers'))}${po.qf.map(t => this.tie(t)).join('')}` : '';
+                add([div], po, sec(promoTitle(div)) + (po ? `<div class="fcard">${qf}${hd(I18n.t('leagues.semis'))}${(po.sf || []).map(t => this.tie(t)).join('')}${hd(I18n.t('leagues.final'))}${this.tie(po.final)}${promoted(po)}</div>` : notYet));
+            });
+            ['SerieB', 'SerieC'].forEach(div => {
                 const po = pout && pout[div];
-                const title = `${I18n.t('leagues.relegPlayout', { comp: COMPETITIONS[div].name })}`;
-                if (!po) return `<div class="section-label">${title}</div><p class="hint">${I18n.t('leagues.notYet46')}</p>`;
-                return `<div class="section-label">${title}</div><div class="fcard">${this.relegTie(po.tie)}<div class="frow"><span class="frow__k">${I18n.t('leagues.relegated')}</span><span class="frow__v" style="color:var(--state-bad)">▼ ${UI.clubName(po.relegated)}</span></div></div>`;
-            }).join('');
-            return promo + playout;
+                add([div], po, sec(I18n.t('leagues.relegPlayout', { comp: COMPETITIONS[div].name })) + (po ? `<div class="fcard">${this.relegTie(po.tie)}<div class="frow"><span class="frow__k">${I18n.t('leagues.relegated')}</span><span class="frow__v" style="color:var(--state-bad)">▼ ${UI.clubName(po.relegated)}</span></div></div>` : notYet));
+            });
+        } else if (country === 'Portugal' || country === 'Belgium') {
+            const pt = country === 'Portugal', PO = pt ? L.ptPlayoffs : L.bePlayoffs;
+            const D = pt ? ['LigaPortugal', 'LigaPortugal2', 'Liga3', 'Liga4'] : ['JupilerProLeague', 'ChallengerProLeague', 'BelgianDivision1', 'BelgianDivision2'];
+            const k = pt ? 'pt' : 'be';
+            const block = (label, tie, note) => sec(label) + (tie ? `<div class="fcard">${this.relegTie(tie)}${note ? `<p class="hint">${note}</p>` : ''}</div>` : notYet);
+            add([D[0], D[1]], PO, block(I18n.t(`leagues.${k}.${pt ? 'lpLabel' : 'proLabel'}`), PO && (pt ? PO.lpPlayoff : PO.proPlayoff), I18n.t(`leagues.${k}.${pt ? 'lpNote' : 'proNote'}`)));
+            add([D[1], D[2]], PO, block(I18n.t(`leagues.${k}.${pt ? 'lp2Label' : 'cplLabel'}`), PO && (pt ? PO.lp2Playoff : PO.cplPlayoff), I18n.t(`leagues.${k}.${pt ? 'lp2Note' : 'cplNote'}`)));
+            const p3 = PO && (pt ? PO.liga3PO : PO.d1PO);
+            const l3 = sec(I18n.t(pt ? 'leagues.pt.l3Label' : 'leagues.be.d1Label')) + (p3
+                ? `<div class="fcard">${hd(I18n.t(`leagues.${k}.sfA`))}${this.relegTie(p3.sfA)}${hd(I18n.t(`leagues.${k}.sfB`))}${this.relegTie(p3.sfB)}${hd(I18n.t(`leagues.${k}.final`))}${this.relegTie(p3.final)}${hiddenFinal(p3.final) ? '' : `<div class="frow"><span class="frow__k">${I18n.t(pt ? 'leagues.pt.intoLiga3' : 'leagues.be.intoD1')}</span><span class="frow__v" style="color:var(--state-good)">🏆 ${UI.clubName(p3.winner)}</span></div>`}</div>`
+                : `<p class="hint">${I18n.t('leagues.pt.l3Decided')}</p>`);
+            add([D[2], D[3]], p3, l3);
+        } else {
+            (COUNTRY_DIVS[country] || []).slice(1).forEach(div => {
+                const po = P[div];
+                const elim = po && po.elim ? `${hd(I18n.t('leagues.eliminators'))}${po.elim.map(t => this.tie(t)).join('')}` : '';
+                add([div], po, sec(promoTitle(div)) + (po ? `<div class="fcard">${elim}${hd(I18n.t('leagues.semis'))}${(po.sf || []).map(t => this.tie(t)).join('')}${hd(I18n.t('leagues.final'))}${this.tie(po.final)}${promoted(po)}</div>` : notYet));
+            });
         }
-        if (country === 'Portugal') {
-            const PO = GameState.league && GameState.league.ptPlayoffs;
-            if (!PO) return `<p class="hint">${I18n.t('leagues.promRelegDecided46')}</p>`;
-            const hd = t => `<div class="frow__k" style="padding:6px 0;font-weight:var(--weight-semibold);color:var(--text)">${t}</div>`;
-            const block = (label, tie, note) => `<div class="section-label">${label}</div><div class="fcard">${this.relegTie(tie)}${note ? `<p class="hint">${note}</p>` : ''}</div>`;
-            const lp = block(I18n.t('leagues.pt.lpLabel'), PO.lpPlayoff, I18n.t('leagues.pt.lpNote'));
-            const lp2 = block(I18n.t('leagues.pt.lp2Label'), PO.lp2Playoff, I18n.t('leagues.pt.lp2Note'));
-            let l3 = `<div class="section-label">${I18n.t('leagues.pt.l3Label')}</div><p class="hint">${I18n.t('leagues.pt.l3Decided')}</p>`;
-            if (PO.liga3PO) {
-                const p = PO.liga3PO;
-                l3 = `<div class="section-label">${I18n.t('leagues.pt.l3Label')}</div><div class="fcard">${hd(I18n.t('leagues.pt.sfA'))}${this.relegTie(p.sfA)}${hd(I18n.t('leagues.pt.sfB'))}${this.relegTie(p.sfB)}${hd(I18n.t('leagues.pt.final'))}${this.relegTie(p.final)}${typeof Attend !== 'undefined' && Attend.poFinalHidden(p.final) ? '' : `<div class="frow"><span class="frow__k">${I18n.t('leagues.pt.intoLiga3')}</span><span class="frow__v" style="color:var(--state-good)">🏆 ${UI.clubName(p.winner)}</span></div>`}</div>`;
-            }
-            return lp + lp2 + l3;
-        }
-        if (country === 'Belgium') {
-            const PO = GameState.league && GameState.league.bePlayoffs;
-            if (!PO) return `<p class="hint">${I18n.t('leagues.promRelegDecided46')}</p>`;
-            const hd = t => `<div class="frow__k" style="padding:6px 0;font-weight:var(--weight-semibold);color:var(--text)">${t}</div>`;
-            const block = (label, tie, note) => `<div class="section-label">${label}</div><div class="fcard">${this.relegTie(tie)}${note ? `<p class="hint">${note}</p>` : ''}</div>`;
-            const pro = block(I18n.t('leagues.be.proLabel'), PO.proPlayoff, I18n.t('leagues.be.proNote'));
-            const cpl = block(I18n.t('leagues.be.cplLabel'), PO.cplPlayoff, I18n.t('leagues.be.cplNote'));
-            let d1 = `<div class="section-label">${I18n.t('leagues.be.d1Label')}</div><p class="hint">${I18n.t('leagues.pt.l3Decided')}</p>`;
-            if (PO.d1PO) {
-                const p = PO.d1PO;
-                d1 = `<div class="section-label">${I18n.t('leagues.be.d1Label')}</div><div class="fcard">${hd(I18n.t('leagues.be.sfA'))}${this.relegTie(p.sfA)}${hd(I18n.t('leagues.be.sfB'))}${this.relegTie(p.sfB)}${hd(I18n.t('leagues.be.final'))}${this.relegTie(p.final)}${typeof Attend !== 'undefined' && Attend.poFinalHidden(p.final) ? '' : `<div class="frow"><span class="frow__k">${I18n.t('leagues.be.intoD1')}</span><span class="frow__v" style="color:var(--state-good)">🏆 ${UI.clubName(p.winner)}</span></div>`}</div>`;
-            }
-            return pro + cpl + d1;
-        }
-        const P = GameState.league && GameState.league.playoffs;
-        const divs = (COUNTRY_DIVS[country] || []).slice(1);
-        return divs.map(div => {
-            const po = P && P[div];
-            const title = `${I18n.t('leagues.promoPlayoff', { comp: COMPETITIONS[div].name })}`;
-            if (!po) return `<div class="section-label">${title}</div><p class="hint">${I18n.t('leagues.notYet46')}</p>`;
-            const elim = po.elim ? `<div class="frow__k" style="padding:6px 0;font-weight:var(--weight-semibold);color:var(--text)">${I18n.t('leagues.eliminators')}</div>${po.elim.map(t => this.tie(t)).join('')}` : '';
-            return `<div class="section-label">${title}</div><div class="fcard">${elim}<div class="frow__k" style="padding:6px 0;font-weight:var(--weight-semibold);color:var(--text)">${I18n.t('leagues.semis')}</div>${(po.sf || []).map(t => this.tie(t)).join('')}<div class="frow__k" style="padding:6px 0;font-weight:var(--weight-semibold);color:var(--text)">${I18n.t('leagues.final')}</div>${this.tie(po.final)}${po.winner && !(typeof Attend !== 'undefined' && Attend.poFinalHidden(po.final)) ? `<div class="frow"><span class="frow__k">${I18n.t('leagues.promoted')}</span><span class="frow__v" style="color:var(--state-good)">🏆 ${UI.clubName(po.winner)}</span></div>` : ''}</div>`;
-        }).join('');
+        return out;
     },
+    // A division's play-offs: every block it is part of. The top flight only takes part in relegation
+    // play-offs, so it shows them as soon as they are set: once its league season is over (or they have
+    // been played); lower divisions show theirs all season, as "decided in week 46" until then.
+    divPlayoffBlocks(div) {
+        const country = divCountry(div), top = (COUNTRY_DIVS[country] || [])[0] === div;
+        const L = GameState.league, S = L && L.schedule && L.schedule[div];
+        const seasonOver = !!(S && S.length && L.mdIndex && L.mdIndex[div] >= S.length);
+        return this.playoffBlocks(country).filter(b => b.divs.includes(div) && (!top || b.ready || seasonOver));
+    },
+    divPlayoffs(div) {
+        const list = this.divPlayoffBlocks(div);
+        return list.length ? list.map(b => b.html).join('') : `<p class="hint">${I18n.t('leagues.noPlayoffs')}</p>`;
+    },
+    // every play-off of a country on one page (kept for older callers)
+    playoffs(country) { return this.playoffBlocks(country).map(b => b.html).join(''); },
     tie2Leg(t) {
         if (!t) return '';
         const nm = id => `<a href="${Router.link('clubs', id)}" style="color:inherit">${UI.clubName(id)}</a>`;
         const l1 = t.leg1, l2 = t.leg2;
-        const leg = (label, l) => `<div class="fixture fixture--labeled"><span class="fx-label">${label}</span><span class="fx-home">${nm(l.h)}</span><span class="fx-score">${l.hg}–${l.ag}</span><span class="fx-away">${nm(l.a)}</span></div>`;
+        const pl = I18n.t('leagues.playoffs');
+        const leg = (label, l) => this.fxRow({ m: { h: l.h, a: l.a, hg: l.hg, ag: l.ag, label: pl, week: 46 }, label, home: nm(l.h), score: `${l.hg}–${l.ag}`, away: nm(l.a) });
         // an unwatched invited play-off decider: leg 1 already happened, but keep leg 2 + aggregate hidden
         if (t._attendId && typeof Attend !== 'undefined' && Attend.isHidden(t._attendId)) {
-            return `${leg(I18n.t('leagues.leg1'), l1)}<div class="fixture fixture--labeled"><span class="fx-label">${I18n.t('leagues.leg2')}</span><span class="fx-home">${nm(l2.h)}</span><span class="fx-score muted" style="font-size:var(--fs-xs)">${I18n.t('leagues.notPlayedYet')}</span><span class="fx-away">${nm(l2.a)}</span></div>`;
+            return `${leg(I18n.t('leagues.leg1'), l1)}${this.fxRow({ m: null, label: I18n.t('leagues.leg2'), home: nm(l2.h), score: `<span style="font-size:var(--fs-xs)">${I18n.t('leagues.notPlayedYet')}</span>`, scoreCls: 'muted', away: nm(l2.a) })}`;
         }
         const pens = t.pens ? ` <span style="color:var(--danger);font-size:var(--fs-xs);white-space:nowrap">(${I18n.t('leagues.pens')} ${League.penFixPair(t.pens.a, t.pens.b).join('–')})</span>` : '';
         return `${leg(I18n.t('leagues.leg1'), l1)}${leg(I18n.t('leagues.leg2'), l2)}<div class="frow"><span class="frow__k">Aggregate</span><span class="frow__v">${UI.clubName(t.a)} ${t.aggA}–${t.aggB} ${UI.clubName(t.b)}${pens}</span></div>`;
@@ -485,6 +614,7 @@ const LeaguesScreen = {
         }
         let comp = this.state.euComp; if (!ed.comps[comp]) comp = 'UCL';
         const c = ed.comps[comp];
+        this._euComp = comp;   // the stage renderers' ties open MatchView with it
         const live = GameState.league && GameState.league.europe;
         const seasonNote = live ? '' : `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('leagues.lastSeasonComps')}</p>`;
         const dd = `<select class="select-input" style="margin-bottom:var(--space-3)" onchange="LeaguesScreen.setEuComp(this.value)">${['UCL', 'UEL', 'UECL'].map(k => `<option value="${k}" ${comp === k ? 'selected' : ''}>${compName(k)}</option>`).join('')}</select>`;
@@ -540,30 +670,28 @@ const LeaguesScreen = {
     euRound(c, key, label, wk) {
         const r = c.ko && c.ko[key];
         if (!r) return `<p class="hint">${I18n.t('leagues.drawnWk', { label, wk })}</p>`;
-        return `<div class="section-label">${label} <span class="muted" style="font-weight:400">${I18n.t('leagues.legsWk', { wk, wk1: wk + 1 })}</span></div><div class="fcard">${r.ties.map(t => this.tie(t)).join('')}</div>`;
+        return `<div class="section-label">${label} <span class="muted" style="font-weight:400">${I18n.t('leagues.legsWk', { wk, wk1: wk + 1 })}</span></div><div class="fcard">${r.ties.map(t => this.tie(t, this._euComp, compName(this._euComp), wk)).join('')}</div>`;
     },
     euFinalView(c) {
         const f = c.ko && c.ko.final;
         const finalWk = this._euCal('final', 47);
         if (!f) return `<p class="hint">${I18n.t('leagues.finalNeutral', { wk: finalWk })}</p>`;
-        return `<div class="section-label">${I18n.t('leagues.final')} <span class="muted" style="font-weight:400">${I18n.t('leagues.finalNeutralLabel', { wk: finalWk })}</span></div><div class="fcard">${this.tie({ h: f.a, a: f.b, hg: f.ag, ag: f.bg, winner: f.winner, pens: f.pens, et: f.et, _attendId: f._attendId })}</div>`;
+        return `<div class="section-label">${I18n.t('leagues.final')} <span class="muted" style="font-weight:400">${I18n.t('leagues.finalNeutralLabel', { wk: finalWk })}</span></div><div class="fcard">${this.tie({ h: f.a, a: f.b, hg: f.ag, ag: f.bg, winner: f.winner, pens: f.pens, et: f.et, _attendId: f._attendId }, this._euComp, compName(this._euComp), finalWk)}</div>`;
     },
     // horizontal bracket from the Round of 16 to the final — every club's path, scroll to follow it
     euBracketTree(c) {
         if (!c.ko || !c.ko.r16) return `<p class="hint">${I18n.t('leagues.bracketDrawn')}</p>`;
         const w = (r, i) => r && r.winners ? r.winners[i] : null;
         const r16 = c.ko.r16, qf = c.ko.qf, sf = c.ko.sf, fin = c.ko.final;
-        const side = (id, ph, winId) => {
-            const win = id && winId && id === winId;
-            const txt = id ? UI.clubName(id) : ph;
-            return `<div style="padding:6px 9px;font-size:var(--fs-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${win ? 'font-weight:var(--weight-semibold);color:#16A34A' : (id ? '' : 'color:var(--text-secondary)')}">${txt}</div>`;
-        };
-        const box = (aid, bid, winId, aPh, bPh) => `<div style="border:1px solid rgba(128,128,128,.28);border-radius:8px;overflow:hidden;background:rgba(128,128,128,.06)">${side(aid, aPh, winId)}<div style="border-top:1px solid rgba(128,128,128,.28)"></div>${side(bid, bPh, winId)}</div>`;
+        // the round's tie for a box (QF/SF ties are drawn in bracket order), with its legs for the scores
+        const tieAt = (r, i) => (r && r.ties && r.ties[i]) || null;
+        const box = (t, aid, bid, winId, ph) => this.bracketBox(t, aid, bid, winId, ph, this._euComp);
         const col = (title, cells) => `<div style="display:flex;flex-direction:column;min-width:148px;flex:none"><div style="font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:var(--tracking-caps);color:var(--text-secondary);text-align:center;margin-bottom:8px">${title}</div><div style="display:flex;flex-direction:column;justify-content:space-around;gap:8px;flex:1;min-height:470px">${cells}</div></div>`;
-        const cR16 = r16.ties.map(t => box(t.a, t.b, t.winner)).join('');
-        const cQF = [0, 1, 2, 3].map(i => box(w(r16, 2 * i), w(r16, 2 * i + 1), qf && qf.winners ? qf.winners[i] : null, I18n.t('leagues.r16winner'), I18n.t('leagues.r16winner'))).join('');
-        const cSF = [0, 1].map(i => box(qf ? w(qf, 2 * i) : null, qf ? w(qf, 2 * i + 1) : null, sf && sf.winners ? sf.winners[i] : null, I18n.t('leagues.qfwinner'), I18n.t('leagues.qfwinner'))).join('');
-        const cF = box(sf ? w(sf, 0) : null, sf ? w(sf, 1) : null, fin ? fin.winner : null, I18n.t('leagues.sfwinner'), I18n.t('leagues.sfwinner'));
+        const cR16 = r16.ties.map(t => box(t, t.a, t.b, t.winner)).join('');
+        const cQF = [0, 1, 2, 3].map(i => box(tieAt(qf, i), w(r16, 2 * i), w(r16, 2 * i + 1), qf && qf.winners ? qf.winners[i] : null, I18n.t('leagues.r16winner'))).join('');
+        const cSF = [0, 1].map(i => box(tieAt(sf, i), qf ? w(qf, 2 * i) : null, qf ? w(qf, 2 * i + 1) : null, sf && sf.winners ? sf.winners[i] : null, I18n.t('leagues.qfwinner'))).join('');
+        const finT = fin ? { h: fin.a, a: fin.b, hg: fin.ag, ag: fin.bg, pens: fin.pens, _attendId: fin._attendId } : null;
+        const cF = box(finT, sf ? w(sf, 0) : null, sf ? w(sf, 1) : null, fin ? fin.winner : null, I18n.t('leagues.sfwinner'));
         return `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('leagues.everyPath')}</p>
             <div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><div style="display:flex;gap:14px;min-width:max-content;padding:2px 2px 6px">${col(I18n.t('leagues.r16Tab'), cR16)}${col(I18n.t('leagues.qfTab'), cQF)}${col(I18n.t('leagues.sfTab'), cSF)}${col(I18n.t('leagues.final'), cF)}</div></div>`;
     },
@@ -571,7 +699,7 @@ const LeaguesScreen = {
         const real = Clubs.getClubById(id);
         const crest = UI.crest(real || { name: UI.clubName(id), colors: { primary: '#5A626D' } });
         const assoc = (typeof Europe !== 'undefined') ? Europe.assocOf(id) : '';
-        return `${crest}<span>${UI.clubName(id)}</span>${assoc ? ` <span class="muted" style="font-size:10px">${assoc}</span>` : ''}`;
+        return `${crest}<span>${UI.clubName(id)}</span>${assoc ? ` <span class="muted" style="font-size:10px">${assoc}</span>` : ''}${this.countPill(this.clientsAtClub(id))}`;
     },
     euTable(c) {
         const cmp = (a, b) => b.Pts - a.Pts || (b.GF - b.GA) - (a.GF - a.GA) || b.GF - a.GF || b.GFa - a.GFa || b.W - a.W || b.Wa - a.Wa || Europe.repOf(b.clubId) - Europe.repOf(a.clubId);
@@ -607,9 +735,8 @@ const LeaguesScreen = {
         const list = played ? (c.mdResults[md - 1] || { matches: [] }).matches.map(x => [x.h, x.a, x.hg, x.ag]) : (c.schedule[md - 1] || []).map(([h, a]) => [h, a, null, null]);
         const lk = id => `<a href="${Router.link('clubs', id)}" style="color:inherit">${UI.clubName(id)}</a>`;
         const fx = list.map(([h, a, hg, ag]) => {
-            const score = hg == null ? `<span class="fx-score muted">${I18n.t('livesim.vs')}</span>` : `<span class="fx-score">${hg}–${ag}</span>`;
             const hw = hg != null && hg > ag, aw = hg != null && ag > hg;
-            return `<div class="fixture"><span class="fx-home ${hw ? 'fx-win' : ''}">${lk(h)}</span>${score}<span class="fx-away ${aw ? 'fx-win' : ''}">${lk(a)}</span></div>`;
+            return this.fxRow({ m: { h, a, hg, ag, comp: this._euComp, label: compName(this._euComp), week: wk }, home: lk(h), hCls: hw ? 'fx-win' : '', score: hg == null ? I18n.t('livesim.vs') : `${hg}–${ag}`, scoreCls: hg == null ? 'muted' : '', away: lk(a), aCls: aw ? 'fx-win' : '' });
         }).join('');
         return header + `<div class="fcard">${fx || `<p class="hint">${I18n.t('leagues.noFixtures')}</p>`}</div>`;
     },
@@ -618,7 +745,7 @@ const LeaguesScreen = {
     },
     euQualifying(c) {
         if (!c.qual || !c.qual.rounds.length) return '';
-        return c.qual.rounds.map(r => `<div class="section-label" style="margin-top:var(--space-3)">${I18n.t('leagues.roundN', { n: r.round })} <span class="muted" style="font-weight:400">· ${I18n.t('leagues.wkShort')} ${r.week}</span></div><div class="fcard">${r.ties.map(t => this.tie(t)).join('')}${(r.byes || []).map(b => `<div class="tie-block"><div class="fixture"><span class="fx-home fx-win">${UI.clubName(b)}</span><span class="fx-score muted">${I18n.t('leagues.bye')}</span><span class="fx-away"></span></div></div>`).join('')}</div>`).join('');
+        return c.qual.rounds.map(r => `<div class="section-label" style="margin-top:var(--space-3)">${I18n.t('leagues.roundN', { n: r.round })} <span class="muted" style="font-weight:400">· ${I18n.t('leagues.wkShort')} ${r.week}</span></div><div class="fcard">${r.ties.map(t => this.tie(t, this._euComp, compName(this._euComp), r.week)).join('')}${(r.byes || []).map(b => `<div class="tie-block">${this.fxRow({ m: null, home: UI.clubName(b), hCls: 'fx-win', away: '', score: I18n.t('leagues.bye'), scoreCls: 'muted' })}</div>`).join('')}</div>`).join('');
     }
 };
 Router.register('leagues', { isMain: true, title: () => I18n.t('nav.leagues'), render(el) { LeaguesScreen.render(el); } });
@@ -630,22 +757,33 @@ Router.register('leagues', { isMain: true, title: () => I18n.t('nav.leagues'), r
 // ============================================================
 const CompHistory = {
     state: {},   // per-competition UI state
-    SORTS: [['apps', 'Games'], ['goals', 'Goals'], ['assists', 'Assists'], ['cs', 'Clean sheets'], ['avg', 'Avg rating'], ['titles', 'Trophies'], ['yellow', 'Yellow cards'], ['red', 'Red cards'], ['name', 'Name (A–Z)']],
-    ctx(compId) { if (!this.state[compId]) this.state[compId] = { tab: 'winners', sort: 'apps', dir: 'desc' }; return this.state[compId]; },
+    // the Clients tab's views (picked top right) and the column each sorts by; the table is the same as
+    // Client History's (GridTable), with the competition's own numbers
+    SORTS: [['apps', 'Games'], ['goals', 'Goals'], ['assists', 'Assists'], ['cs', 'Clean sheets'], ['avg', 'Avg rating'], ['titles', 'Titles'], ['discipline', 'Discipline']],
+    VIEWS: {
+        apps: [['apps', 'gcs', 'assists', 'seasons', 'avg'], 'apps'],
+        goals: [['apps', 'goals', 'gpg', 'gapg', 'avg'], 'goals'],
+        assists: [['apps', 'assists', 'apg', 'gapg', 'avg'], 'assists'],
+        cs: [['apps', 'cs', 'gpcs', 'assists', 'avg'], 'cs'],
+        avg: [['apps', 'gcs', 'assists', 'yellow', 'red', 'avg'], 'avg'],
+        titles: [['seasons', 'apps', 'titles', 'avg'], 'titles'],
+        discipline: [['apps', 'yellow', 'red', 'disc'], 'disc'],
+    },
+    ctx(compId) { if (!this.state[compId]) this.state[compId] = { tab: 'winners', sort: 'apps', col: 'apps', dir: 'desc', pos: 'all' }; return this.state[compId]; },
 
     render(el, compId) {
         const comp = COMPETITIONS[compId];
         if (!comp) { el.innerHTML = `<div class="empty"><div class="empty__title">${I18n.t('leagues.unknownComp')}</div></div>`; return; }
         const ctx = this.ctx(compId);
-        if (!['winners', 'players'].includes(ctx.tab)) ctx.tab = 'winners';
+        if (!['winners', 'players', 'records'].includes(ctx.tab)) ctx.tab = 'winners';
         const isCont = comp.type === 'cont', isIntl = comp.type === 'intl';
         const icon = (isCont && typeof europeTrophyIcon === 'function' && europeTrophyIcon(compId)) || `<i class="ti ${isIntl ? 'ti-world' : 'ti-trophy'}" style="color:var(--gold);font-size:20px"></i>`;
-        const tabs = [['winners', I18n.t('leagues.winnersTab')], ['players', I18n.t('nav.clients')]];
+        const tabs = [['winners', I18n.t('leagues.winnersTab')], ['players', I18n.t('nav.clients')], ['records', I18n.t('records.title')]];
         el.innerHTML = `
         <div class="flex-row" style="gap:8px;margin-bottom:var(--space-2)">${icon}<span style="font-size:var(--fs-2xl);font-weight:var(--weight-semibold)">${UI.esc(comp.name)}</span></div>
         <p class="hint" style="margin-bottom:var(--space-4)">${this.subtitle(comp.type)}</p>
         <div class="tab-bar tab-bar--sticky" style="margin-bottom:var(--space-4)">${tabs.map(([k, l]) => `<button class="tab ${ctx.tab === k ? 'is-active' : ''}" onclick="CompHistory.setTab('${compId}','${k}')">${l}</button>`).join('')}</div>
-        <div id="comphistBody">${ctx.tab === 'winners' ? (isIntl ? this.intlWinnersHTML(compId) : this.winnersHTML(compId)) : this.playersHTML(compId)}</div>`;
+        <div id="comphistBody">${ctx.tab === 'winners' ? (isIntl ? this.intlWinnersHTML(compId) : this.winnersHTML(compId)) : ctx.tab === 'records' ? this.recordsHTML(compId) : this.playersHTML(compId)}</div>`;
     },
     setTab(compId, t) { this.ctx(compId).tab = t; Router.refresh(); },
     subtitle(type) {
@@ -712,61 +850,248 @@ const CompHistory = {
     },
 
     // ---- clients who featured ----
-    playerRows(compId) {
-        // international: what each client did in it for his country, and the times he won it
-        if ((COMPETITIONS[compId] || {}).type === 'intl') {
-            return GameState.players.filter(p => p.everClient && p.intlStats).map(p => {
+    // One player's record in this competition, season by season: [{ year, label, agg }] (agg has avg).
+    // International competitions read his international record; the rest his club seasons.
+    seasonsIn(p, compId) {
+        const intl = (COMPETITIONS[compId] || {}).type === 'intl', out = [];
+        // a tournament reads by its year ("2031"), everything else by its season ("2030/31")
+        const tour = intl && typeof Internationals !== 'undefined' && Internationals.TOUR_COMPS && Internationals.TOUR_COMPS[compId];
+        const label = y => tour ? String(y + 1) : GameState.seasonLabelFor(y);
+        if (intl) {
+            Object.keys(p.intlStats || {}).forEach(y => { const c = p.intlStats[y][compId]; if (c && c.apps) { const a = addComp(blankComp(), c); a.avg = a.ratingSum / a.apps; out.push({ year: +y, label: label(+y), agg: a }); } });
+        } else {
+            Object.keys(p.stats || {}).forEach(y => {
                 const a = blankComp();
-                Object.values(p.intlStats).forEach(s => { if (s[compId]) addComp(a, s[compId]); });
-                if (!a.apps) return null;
-                a.avg = a.apps ? a.ratingSum / a.apps : 0;
-                return { p, name: p.name, apps: a.apps, goals: a.goals, assists: a.assists, cs: a.cs || 0, yellow: a.yellow, red: a.red, avg: a.avg, titles: (p.intlTrophies || []).filter(t => t.comp === compId).length };
-            }).filter(Boolean);
+                seasonStints(p, +y).forEach(st => { if (st.comps[compId]) addComp(a, st.comps[compId]); });
+                if (a.apps) { a.avg = a.ratingSum / a.apps; out.push({ year: +y, label: label(+y), agg: a }); }
+            });
         }
+        return out.sort((x, y) => x.year - y.year);
+    },
+    playerRows(compId) {
+        const intl = (COMPETITIONS[compId] || {}).type === 'intl';
         return GameState.players.filter(p => p.everClient).map(p => {
-            const m = careerByComp(p).find(x => x.compId === compId);
-            if (!m || !m.agg.apps) return null;
-            const a = m.agg;
-            return { p, name: p.name, apps: a.apps, goals: a.goals, assists: a.assists, cs: a.cs || 0, yellow: a.yellow, red: a.red, avg: a.avg, titles: (p.trophies || []).filter(t => t.compId === compId).length };
+            const seasons = this.seasonsIn(p, compId);
+            if (!seasons.length) return null;
+            const a = blankComp(); seasons.forEach(s => addComp(a, s.agg));
+            a.avg = a.apps ? a.ratingSum / a.apps : 0;
+            // international: the times he won it with his country; club competitions: with his club
+            const titles = intl ? (p.intlTrophies || []).filter(t => t.comp === compId).length : (p.trophies || []).filter(t => t.compId === compId).length;
+            const status = p.archived ? (p.retired ? I18n.t('clienthist.status.retired') : I18n.t('clienthist.status.archived')) : (p.agentId === 'me' ? I18n.t('clienthist.status.active') : I18n.t('clienthist.status.exClient'));
+            return { p, name: p.name, apps: a.apps, goals: a.goals, assists: a.assists, cs: a.cs || 0, yellow: a.yellow, red: a.red, avg: a.avg, titles, seasons: seasons.length, seasonList: seasons, status };
         }).filter(Boolean);
     },
+    view(ctx) { return this.VIEWS[ctx.sort] ? ctx.sort : 'apps'; },
     sortedPlayers(compId) {
-        const ctx = this.ctx(compId), dir = ctx.dir === 'asc' ? 1 : -1, rows = this.playerRows(compId);
-        if (ctx.sort === 'name') return rows.sort((a, b) => a.name.localeCompare(b.name) * dir);
-        return rows.sort((a, b) => ((a[ctx.sort] || 0) - (b[ctx.sort] || 0)) * dir);
+        const ctx = this.ctx(compId), v = this.VIEWS[this.view(ctx)];
+        if (!ctx.col) ctx.col = v[1];
+        return GridTable.sort(this.playerRows(compId), v[0], ctx);
     },
     playersHTML(compId) {
-        const ctx = this.ctx(compId), rows = this.sortedPlayers(compId);
-        const sortBtn = `<button class="gbtn" onclick="CompHistory.pickSort('${compId}')"><i class="ti ti-arrows-sort"></i>${I18n.t('leagues.sort.' + ctx.sort)}<i class="ti ti-chevron-down" style="color:var(--text-faint)"></i></button>`;
-        return `<div class="flex-row" style="justify-content:flex-end;margin-bottom:var(--space-3)">${sortBtn}</div><div id="comphistPlayers">${this.playerListHTML(rows, ctx)}</div>`;
+        const ctx = this.ctx(compId);
+        const viewBtn = `<button class="gbtn" onclick="CompHistory.pickSort('${compId}')"><i class="ti ti-adjustments"></i>${I18n.t('clienthist.sort.' + this.view(ctx))}<i class="ti ti-chevron-down" style="color:var(--text-faint)"></i></button>`;
+        return `<div class="flex-row" style="justify-content:flex-end;margin-bottom:var(--space-3)">${viewBtn}</div><div id="comphistPlayers">${this.playerListHTML(this.sortedPlayers(compId), ctx, compId)}</div>`;
     },
-    playerListHTML(rows, ctx) {
+    playerListHTML(rows, ctx, compId) {
         if (!rows.length) return `<div class="empty"><div class="empty__icon"><i class="ti ti-users"></i></div><div class="empty__title">${I18n.t('leagues.noClientsComp')}</div><div class="empty__hint">${I18n.t('leagues.noClientsCompSub')}</div></div>`;
-        const disc = ['yellow', 'red'].includes(ctx.sort);
-        return rows.map(r => {
-            const gk = r.p.position === 'GK';
-            const line = disc ? `<span class="card-chip card-chip--yellow"></span>${r.yellow} <span class="card-chip card-chip--red"></span>${r.red}` : `${gk ? r.cs + ' ' + I18n.t('common.csShort') : r.goals + ' ' + I18n.t('common.goalsShort')} · ${r.assists} ${I18n.t('common.assistsShort')}`;
-            return `<a href="${Router.link('client', r.p.id)}" class="list-row" style="cursor:pointer">
-                <div style="flex:1;min-width:0"><div class="row-title">${UI.flag(r.p.nationality)} ${UI.esc(r.p.name)}</div><div class="row-sub">${UI.posChip(r.p.position)} · ${r.apps} ${I18n.t('common.appsShort')}${r.titles ? ` · <span style="white-space:nowrap"><i class="ti ti-trophy" style="font-size:11px;color:var(--gold)"></i> ${r.titles}</span>` : ''}</div></div>
-                <div style="text-align:right;font-size:var(--fs-sm);color:var(--text-muted)">${line}<br>${UI.ratingText(r.avg)}</div></a>`;
-        }).join('');
+        return GridTable.html({ rows, cols: this.VIEWS[this.view(ctx)][0], st: ctx, onSort: `CompHistory.sortBy.bind(CompHistory,'${compId}')`,
+            sub: r => PlayerTable.statusPill(r.status, r.p.agentId === 'me') });
     },
-    // same "stays open" sort picker used elsewhere (ClientHistory.pickSort)
+    _redrawPlayers(compId) { const list = document.getElementById('comphistPlayers'); if (list) list.innerHTML = this.playerListHTML(this.sortedPlayers(compId), this.ctx(compId), compId); },
+    sortBy(compId, col) { GridTable.nextSort(this.ctx(compId), col); this._redrawPlayers(compId); },
+    // same "stays open" view picker as Client History
     pickSort(compId) {
-        Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${I18n.t('clients.sortTitle')}</div>
+        Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${I18n.t('clienthist.viewTitle')}</div>
             <div id="sortPickerBody">${this.sortPickerRows(compId)}</div>
             <button class="btn btn--ghost" style="width:100%;margin-top:var(--space-3)" onclick="Router.closeSheet()">${I18n.t('common.done')}</button>`);
     },
     sortPickerRows(compId) {
-        const ctx = this.ctx(compId);
-        return this.SORTS.map(([id, label]) => `<button class="list-row" style="width:100%;background:none;border:0;cursor:pointer;text-align:left" onclick="CompHistory.setSort('${compId}','${id}')"><span style="flex:1;color:var(--text)">${I18n.t('leagues.sort.' + id)}</span>${ctx.sort === id ? `<i class="ti ${ctx.dir === 'asc' ? 'ti-sort-ascending' : 'ti-sort-descending'}" style="color:var(--accent)"></i>` : ''}</button>`).join('');
+        const ctx = this.ctx(compId), v = this.view(ctx);
+        return this.SORTS.map(([id]) => `<button class="list-row" style="width:100%;background:none;border:0;cursor:pointer;text-align:left" onclick="CompHistory.setSort('${compId}','${id}')"><span style="flex:1;color:var(--text)">${I18n.t('clienthist.sort.' + id)}</span>${v === id ? `<i class="ti ${ctx.dir === 'asc' ? 'ti-sort-ascending' : 'ti-sort-descending'}" style="color:var(--accent)"></i>` : ''}</button>`).join('');
     },
     setSort(compId, id) {
         const ctx = this.ctx(compId);
         if (ctx.sort === id) ctx.dir = ctx.dir === 'asc' ? 'desc' : 'asc';
-        else { ctx.sort = id; ctx.dir = id === 'name' ? 'asc' : 'desc'; }
+        else { ctx.sort = id; ctx.col = this.VIEWS[id] ? this.VIEWS[id][1] : 'apps'; ctx.dir = 'desc'; }
         const body = document.getElementById('sortPickerBody'); if (body) body.innerHTML = this.sortPickerRows(compId);
-        const list = document.getElementById('comphistPlayers'); if (list) list.innerHTML = this.playerListHTML(this.sortedPlayers(compId), ctx);
+        this._redrawPlayers(compId);
+    },
+
+    // ---- records: the best marks your clients set in this competition ----
+    // An average needs enough games behind it: a league season of 15 (a career of 30), a cup or
+    // tournament season of 4 (a career of 8).
+    recordsHTML(compId) {
+        const rows = this.playerRows(compId);
+        if (!rows.length) return RecordKit.listHTML([]);
+        const K = RecordKit, num = v => K.num(v), players = rows.map(r => r.p), byP = new Map(rows.map(r => [r.p, r]));
+        const type = (COMPETITIONS[compId] || {}).type, league = type === 'league';
+        const minSeason = league ? 15 : 4, minCareer = league ? 30 : 8;
+        const mk = (label, fn, fmt, opts) => K.mk(players, label, fn, fmt || num, opts);
+        const S = sec => ({ sec });
+        const total = key => p => { const r = byP.get(p); return r && r[key] > 0 ? { val: r[key], extra: key === 'apps' ? null : K.inGames(r.apps) } : null; };
+        const season = key => p => {
+            let best = null; (byP.get(p).seasonList || []).forEach(s => { if (s.agg[key] > 0 && (!best || s.agg[key] > best.agg[key])) best = s; });
+            return best ? { val: best.agg[key], extra: best.label + ' · ' + K.inGames(best.agg.apps) } : null;
+        };
+        // the different clubs he has played this competition for (a national team is always one: not for internationals)
+        const clubs = p => {
+            if (type === 'intl') return null;
+            const set = new Set();
+            Object.keys(p.stats || {}).forEach(y => seasonStints(p, +y).forEach(st => { const c = st.comps[compId]; if (c && c.apps) set.add(st.clubId); }));
+            return set.size > 1 ? { val: set.size, extra: K.inGames(byP.get(p).apps) } : null;
+        };
+        const minNote = n => ` <span class="muted" style="text-transform:none">(${I18n.t('records.minGames', { n })})</span>`;
+        return `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('leagues.recordsHint')}</p>` + K.listHTML([
+            mk(I18n.t('records.mostApps'), total('apps'), null, { hero: true }),
+            mk(I18n.t('records.mostGoals'), total('goals'), null, S('totals')),
+            mk(I18n.t('records.mostAssists'), total('assists'), null, S('totals')),
+            mk(I18n.t('records.mostCS'), total('cs'), null, S('totals')),
+            mk(I18n.t('records.mostTitlesComp'), total('titles'), null, S('totals')),
+            mk(I18n.t('records.mostSeasons'), p => { const r = byP.get(p); return r.seasons > 0 ? { val: r.seasons, extra: K.inGames(r.apps) } : null; }, null, S('totals')),
+            mk(I18n.t('records.mostTeamsComp'), clubs, null, S('totals')),
+            mk(I18n.t('records.mostGoalsSeason'), season('goals'), null, S('season')),
+            mk(I18n.t('records.mostAssistsSeason'), season('assists'), null, S('season')),
+            mk(I18n.t('records.mostCsSeason'), season('cs'), null, S('season')),
+            mk(I18n.t('records.highestAvg') + minNote(minSeason), p => {
+                let best = null; (byP.get(p).seasonList || []).forEach(s => { if (s.agg.apps >= minSeason && (!best || s.agg.avg > best.agg.avg)) best = s; });
+                return best ? { val: Math.round(best.agg.avg * 100) / 100, extra: best.label + ' · ' + K.inGames(best.agg.apps) } : null;
+            }, v => v.toFixed(2), S('season')),
+            mk(I18n.t('records.highestAvgCareer') + minNote(minCareer), p => { const r = byP.get(p); return r.apps >= minCareer ? { val: Math.round(r.avg * 100) / 100, extra: K.inGames(r.apps) } : null; }, v => v.toFixed(2), S('rating')),
+            mk(I18n.t('records.mostYellow'), total('yellow'), null, S('discipline')),
+            mk(I18n.t('records.mostRed'), total('red'), null, S('discipline')),
+        ]);
     }
 };
 Router.register('comphist', { isMain: false, parent: 'leagues', title: params => (COMPETITIONS[params[0]] || {}).name || I18n.t('leagues.competition'), render(el, params) { CompHistory.render(el, params[0]); } });
+
+// ============================================================
+//  MatchView — your clients in one match. Every fixture list (league matchdays, cup and play-off ties,
+//  Europe, international competitions, a club's or a nation's fixtures) shows at each edge how many of
+//  your clients played for that side; tapping the number opens a sheet with what they did, and a
+//  sliding switch flips between the two teams. A match still to come shows, greyed, how many of your
+//  clients are at each club (nothing to open yet).
+// ============================================================
+const MatchView = {
+    _reg: [],
+    // the call-ups' position order, used by every match view (the sheet, the live match's Clients tab)
+    POS_ORDER: ['GK', 'LB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'ST', 'RW'],
+    posRank(pos) { const i = this.POS_ORDER.indexOf(pos); return i < 0 ? 99 : i; },
+    esc(v) { return (typeof UI !== 'undefined' && UI.esc) ? UI.esc(v) : String(v == null ? '' : v); },
+    _reg1(m) { if (this._reg.length > 5000) this._reg = []; this._reg.push(m); return this._reg.length - 1; },
+    // A club match's logged entry (League.matchLog). The competition is preferred when known; otherwise
+    // the pairing is looked up across competitions and the score decides between a league game and a
+    // cup tie between the same two clubs at the same ground.
+    _idx: null, _idxN: -1,
+    // A club match's logged entry (League.matchLog). A game is told apart by its score and, where the view
+    // knows it, its week: the same two clubs can meet at the same ground more than once a season, so an
+    // entry whose score differs from the one shown is never used (it is another game), and when several
+    // games fit, the week decides; with no week to go by, only a single fitting game counts. The
+    // competition, when known, narrows the search; otherwise every competition is searched.
+    clubEntry(h, a, hg, ag, comp, week) {
+        if (typeof League === 'undefined' || !League.matchLogAll) return null;
+        const log = (GameState.league && GameState.league.matchLog) || {}, keys = Object.keys(log);
+        if (keys.length !== this._idxN || this._idxLog !== log) {   // (re)build the pairing index: "home|away" -> competitions
+            this._idx = {}; this._idxN = keys.length; this._idxLog = log;
+            keys.forEach(k => { const [c, hh, aa] = k.split('|'); const ix = hh + '|' + aa; (this._idx[ix] = this._idx[ix] || new Set()).add(c); });
+        }
+        const comps = comp ? [comp] : [...(this._idx[h + '|' + a] || [])];
+        let cands = [];
+        comps.forEach(c => { cands = cands.concat(League.matchLogAll(c, h, a)); });
+        if (hg != null) cands = cands.filter(e => e.hg === hg && e.ag === ag);
+        if (!cands.length) return null;
+        if (week != null) { const w = cands.filter(e => e.week === week); if (w.length) return w[0]; }
+        return cands.length === 1 ? cands[0] : null;
+    },
+    // An international match from the shared results list: by the pairing and its week (and season when known)
+    intlEntry(h, a, week, season) {
+        const I = (typeof Internationals !== 'undefined' && Internationals.state) ? Internationals.state() : null;
+        if (!I || !Array.isArray(I.res)) return null;
+        let best = null;
+        I.res.forEach(e => {
+            if (e[1] !== h || e[2] !== a) return;
+            const L = e[0], s = Math.floor((L - 3) / 52); let wk = L - s * 52; if (wk > 52) wk -= 52;
+            if (week != null && wk !== week) return;
+            if (season != null && s !== season && !(wk <= 2 && s === season + 1)) return;
+            if (!best || L > best[0]) best = e;
+        });
+        if (!best) return null;
+        return { week, hg: best[3], ag: best[4], clients: (best[9] || []).map(([id, side, g, as, r, card, full]) => ({ id, side: side ? 'home' : 'away', g, a: as, rating: r / 10, card, full: !!full })) };
+    },
+    // A fixture row's client markers: { left, right } edge badges, and `open` (what tapping the score
+    // does) when your clients played: the home side's sheet when you have clients on both sides, else the
+    // side you have clients on. A badge opens its own side. m: { h, a, hg, ag (null = not played), comp,
+    // intl, week, season, hidden, label, scoreText }
+    info(m) {
+        const empty = '<span class="fx-cnt"></span>';
+        if (!m || m.hidden || !m.h || !m.a) return { left: empty, right: empty, open: null };
+        if (m.hg == null) {   // still to come: who is at each club (international squads: nothing to show yet)
+            if (m.intl) return { left: empty, right: empty, open: null };
+            const n = id => (typeof LeaguesScreen !== 'undefined' ? LeaguesScreen.clientsAtClub(id) : 0);
+            const b = k => k ? `<span class="fx-cnt fx-cnt--soon" title="${MatchView.esc(I18n.t('mv.atClub'))}">${k}</span>` : empty;
+            return { left: b(n(m.h)), right: b(n(m.a)), open: null };
+        }
+        const e = m.intl ? this.intlEntry(m.h, m.a, m.week, m.season) : this.clubEntry(m.h, m.a, m.hg, m.ag, m.comp, m.week);
+        if (!e || !e.clients.length) return { left: empty, right: empty, open: null };
+        const i = this._reg1(Object.assign({}, m, { entry: e }));
+        const nH = e.clients.filter(c => c.side === 'home').length, nA = e.clients.length - nH;
+        const b = (side, k) => k ? `<button class="fx-cnt fx-cnt--on" onclick="event.stopPropagation();event.preventDefault();MatchView.open(${i},'${side}')" aria-label="${MatchView.esc(I18n.t('mv.openAria', { n: k }))}">${k}</button>` : empty;
+        return { left: b('home', nH), right: b('away', nA), open: { i, side: nH ? 'home' : 'away', n: nH + nA } };
+    },
+    badges(m) { const x = this.info(m); return [x.left, x.right]; },
+    // how many of your clients played in it (either side), 0 when none or unknown
+    count(m) {
+        if (!m || m.hidden || m.hg == null) return 0;
+        const e = m.intl ? this.intlEntry(m.h, m.a, m.week, m.season) : this.clubEntry(m.h, m.a, m.hg, m.ag, m.comp, m.week);
+        return e ? e.clients.length : 0;
+    },
+    open(i, side) {
+        const m = this._reg[i]; if (!m) return;
+        this._cur = { m, side };
+        Router.sheet(`<div class="sheet__handle"></div><div id="mvBody">${this.sheetHTML()}</div>
+            <button class="btn btn--ghost" style="width:100%;margin-top:var(--space-3)" onclick="Router.closeSheet()">${I18n.t('common.done')}</button>`);
+    },
+    name(m, side) {
+        const id = side === 'home' ? m.h : m.a;
+        if (m.intl) return (typeof Internationals !== 'undefined' && Internationals.name) ? Internationals.name(id) : id;
+        return UI.clubName(id);
+    },
+    sheetHTML() {
+        const { m, side } = this._cur, e = m.entry;
+        const nH = e.clients.filter(c => c.side === 'home').length, nA = e.clients.filter(c => c.side === 'away').length;
+        const score = m.scoreText || `${m.hg}–${m.ag}`;
+        const meta = [m.label || (m.comp ? compName(m.comp) : ''), m.week ? I18n.t('leagues.wkShort') + ' ' + m.week : ''].filter(Boolean).join(' · ');
+        return `<div class="sheet__title" style="text-align:center">${MatchView.esc(this.name(m, 'home'))} ${score} ${MatchView.esc(this.name(m, 'away'))}</div>
+            ${meta ? `<p class="hint" style="margin:0 0 var(--space-3);text-align:center">${meta}</p>` : ''}
+            <div class="section-label" style="margin-top:0">${I18n.t('nat.yourClientsGame')}</div>
+            <div class="mv-switch${side === 'away' ? ' is-away' : ''}" id="mvSwitch"><span class="mv-knob"></span>
+                <button onclick="MatchView.setSide('home')"><span class="mv-team">${MatchView.esc(this.name(m, 'home'))}</span><b class="mv-n">${nH}</b></button>
+                <button onclick="MatchView.setSide('away')"><span class="mv-team">${MatchView.esc(this.name(m, 'away'))}</span><b class="mv-n">${nA}</b></button></div>
+            <div id="mvList">${this.listHTML()}</div>`;
+    },
+    setSide(side) {
+        if (!this._cur) return;
+        this._cur.side = side;
+        const sw = document.getElementById('mvSwitch'); if (sw) sw.classList.toggle('is-away', side === 'away');   // the knob slides
+        const list = document.getElementById('mvList'); if (list) list.innerHTML = this.listHTML();
+    },
+    listHTML() {
+        const { m, side } = this._cur, e = m.entry;
+        const conceded = side === 'home' ? e.ag : e.hg;
+        const card = c => c.card === 2 ? ' <span class="card-chip card-chip--red"></span>' : c.card === 1 ? ' <span class="card-chip card-chip--yellow"></span>' : '';
+        // the call-up order: starters first, then subs, each by position from the keeper to the forwards
+        const pos = c => { const p = GameState.getPlayer(c.id); return MatchView.posRank(p && p.position); };
+        const list = e.clients.filter(c => c.side === side).sort((x, y) => (y.full ? 1 : 0) - (x.full ? 1 : 0) || pos(x) - pos(y));
+        const rows = list.map(c => {
+            const p = GameState.getPlayer(c.id); if (!p) return '';
+            const gk = p.position === 'GK';
+            const line = [gk ? (conceded === 0 ? I18n.t('nat.cleanSheet') : '') : c.g + ' ' + I18n.t('common.goalsShort'), c.a + ' ' + I18n.t('common.assistsShort')].filter(Boolean).join(' · ');
+            // two lines: who he is, then his position and whether he started; his numbers on the right
+            return `<a href="${Router.link('client', p.id)}" class="frow" style="cursor:pointer;align-items:center" onclick="Router.closeSheet && Router.closeSheet()"><span class="frow__k" style="min-width:0;display:flex;flex-direction:column;gap:3px">
+                    <span style="color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${UI.flag(p.nationality)} ${MatchView.esc(p.name)}</span>
+                    <span class="muted" style="font-size:var(--fs-xs);display:flex;align-items:center;gap:5px">${UI.posChip(p.position)} ${c.full ? I18n.t('nat.started') : I18n.t('nat.sub')}</span></span>
+                <span class="frow__v" style="white-space:nowrap">${line} · ${UI.ratingText(c.rating)}${card(c)}</span></a>`;
+        }).join('');
+        return `<div class="fcard" style="margin-top:var(--space-3)">${rows || `<p class="muted" style="padding:8px 0">${I18n.t('mv.noneSide', { team: MatchView.esc(this.name(m, side)) })}</p>`}</div>`;
+    },
+};
+if (typeof window !== 'undefined') window.MatchView = MatchView;

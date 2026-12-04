@@ -135,7 +135,10 @@ const DialogueView = {
                 : s.kind === 'postmatch' ? (s.won ? I18n.t('dialogue.leave.winCelebrate') : I18n.t('dialogue.leave.lose'))
                 : s.kind === 'farewell' ? I18n.t('dialogue.leave.farewell')
                 : s.kind === 'checkin' ? I18n.t('dialogue.leave.checkin')
-                : s.kind === 'moment' ? (s.momentType === 'injury' ? I18n.t('dialogue.leave.injury') : I18n.t('dialogue.leave.gift'))
+                : s.kind === 'moment' ? (s.momentType === 'injury' ? I18n.t('dialogue.leave.injury')
+                    : (s.momentType === 'parting' || s.momentType === 'partingother') ? I18n.t('dialogue.leave.parting')
+                    : (s.momentType === 'freeagent' || s.momentType === 'freeagentglad') ? I18n.t('dialogue.leave.freeagent')
+                    : I18n.t('dialogue.leave.gift'))
                 : I18n.t('dialogue.leave.default');
             this._offer([{ key: 'leave', label: leaveLabel, hint: '' }]);
         });

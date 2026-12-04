@@ -69,7 +69,7 @@ Object.assign(IntlScreen, {
         const played = cm.fx.filter(f => f.hg != null).length;
         const body = rows.map((r, i) => {
             const z = zone(r);
-            return `<tr><td style="${z ? `border-left-color:${z}` : ''}">${i + 1}</td><td class="club-cell">${this.nation(r.id)}${cm.hosts.includes(r.id) ? ` <span class="pill" style="padding:0 5px;font-size:10px">H</span>` : ''}</td><td class="num">${r.P}</td><td class="num">${r.GF - r.GA > 0 ? '+' : ''}${r.GF - r.GA}</td><td class="num" style="color:var(--text)">${r.Pts}</td></tr>`;
+            return `<tr><td style="${z ? `border-left-color:${z}` : ''}">${i + 1}</td><td class="club-cell">${this.nation(r.id)}${this.myPill(r.id)}${cm.hosts.includes(r.id) ? ` <span class="pill" style="padding:0 5px;font-size:10px">H</span>` : ''}</td><td class="num">${r.P}</td><td class="num">${r.GF - r.GA > 0 ? '+' : ''}${r.GF - r.GA}</td><td class="num" style="color:var(--text)">${r.Pts}</td></tr>`;
         }).join('');
         const mds = [...new Set(cm.fx.map(f => f.md))].sort((a, b) => a - b);
         const fixtures = `<details style="margin-top:var(--space-2)"><summary class="hint" style="cursor:pointer">${I18n.t('leagues.fixturesTab')}</summary>${mds.map(md => {

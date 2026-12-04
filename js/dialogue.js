@@ -248,6 +248,12 @@ const Dialogue = {
         'invite:attend': "Wouldn't miss it for the world. I'll be right there in the stands.",
         'invite:gift': "I can't make it in person, but let me send something to mark the day.",
         'invite:decline': "I can't be there this time — but I'm with you in spirit, you know that.",
+        'comeback:praise': "Welcome back! Best signing your club will make all season: you, fit again.",
+        'comeback:modest': "Great news. Now take it step by step. No need to rush a single minute.",
+        'parting:wishwell': "I'm sorry it ended this way. I mean it: good luck, wherever you go next.",
+        'parting:reconsider': "Is there really nothing I can say to change your mind?",
+        'freeagent:reassure': "Leave it with me. You'll have a club before you know it.",
+        'freeagent:honest': "I won't lie to you: it may take a little while. Stay fit and stay ready.",
     },
 
     // =================================================== complaint scene
@@ -1077,12 +1083,21 @@ const Dialogue = {
         this.queueMoment({ type: 'injury', playerId: p.id, weeks, again: before >= 2 });
     },
 
+    // called when a client is fit again (see Agency.recoverInjury): after a layoff that was originally
+    // 30+ weeks, he gets in touch himself
+    COMEBACK_WEEKS: 30,
+    onComeback(p, totalWeeks) {
+        if (p.agentId !== 'me' || !(totalWeeks >= this.COMEBACK_WEEKS)) return;
+        this.queueMoment({ type: 'comeback', playerId: p.id });
+    },
+
     buildMomentScene(entry) {
         const p = GameState.getPlayer(entry.playerId);
         if (!p || p.archived) return null;
         const extra = {}, notes = [];
         if (entry.milestone) extra.milestone = entry.milestone;
         if (entry.clubId) extra.newclub = (Clubs.getClubById(entry.clubId) || {}).name || 'his new club';
+        if (entry.oldClubId) extra.oldclub = (Clubs.getClubById(entry.oldClubId) || {}).name || this._t('dlg.club.none', null, 'the club');
         if (entry.weeks) extra.weeks = String(entry.weeks);
         if (entry.occasion) extra.occasion = entry.occasion;
         if (entry.nation) extra.nation = entry.nation;
@@ -1119,13 +1134,19 @@ const Dialogue = {
         // an invite line can open with the occasion itself (e.g. "the little one's christening. It's…"),
         // which starts a sentence lowercase — capitalise the first letter so it reads as a message.
         if (entry.type === 'invite' && open && open.text) open.text = open.text.charAt(0).toUpperCase() + open.text.slice(1);
+        const parting = entry.type === 'parting' || entry.type === 'partingother';
+        const free = entry.type === 'freeagent' || entry.type === 'freeagentglad';
         const keys = entry.type === 'injury' ? ['there', 'flowers']
             : entry.type === 'thanks' ? ['cherish', 'banter']
             : entry.type === 'invite' ? ['attend', 'gift', 'decline']
+            : parting ? ['wishwell', 'reconsider']
+            : free ? ['reassure', 'honest']
             : ['praise', 'modest'];
         const scene = entry.type === 'injury' ? 'injury'
             : entry.type === 'thanks' ? 'thanks'
-            : entry.type === 'invite' ? 'invite' : 'moment';
+            : entry.type === 'invite' ? 'invite'
+            : entry.type === 'comeback' ? 'comeback'
+            : parting ? 'parting' : free ? 'freeagent' : 'moment';
         const choices = keys.map(k => ({ key: k, ...this.choiceLabel(scene, k) }));
         return { kind: 'moment', momentType: entry.type, playerId: p.id, extra, notes, open, choices };
     },
@@ -1153,9 +1174,12 @@ const Dialogue = {
         if (!home || !away || home === away) return 200;
         return (this.NEIGHBOURS[home] || []).includes(away) ? 1000 : 2000;
     },
+    // the two ways a client walks out share their replies
+    REPLY_KIND: { partingother: 'parting' },
     resolveMoment(p, scene, key) {
+        const kind = this.REPLY_KIND[scene.momentType] || scene.momentType;
         const rows = DIALOGUE_DATA.moments.filter(r => r.beat === 'reply' && r.choice === key
-            && (r.kind === scene.momentType || r.kind === 'any'));
+            && (r.kind === kind || r.kind === 'any'));
         let note = null;
         if (key === 'there') {
             // visiting him in person costs travel money, scaled by how far away he plays
@@ -1193,6 +1217,20 @@ const Dialogue = {
         } else if (key === 'decline') {
             this.addBond(p, -1);
             p.morale.agent = Math.max(0, p.morale.agent - 2);
+        } else if (key === 'wishwell' || key === 'reconsider') {
+            // he has already gone: nothing you say brings him back. A gracious goodbye to a man who values
+            // one means he speaks well of you afterwards; asking him to stay changes nothing.
+            if (key === 'wishwell' && ['loyal', 'professional', 'humble', 'homebody'].some(t => this.hasTrait(p, t))) {
+                Agency.bumpRep(1);
+                note = this._t('dlg.note.partedWell', { name: (p.name || '').split(' ')[0] }, "{name} will speak well of you. That still counts for something.");
+            }
+        } else if (key === 'reassure' || key === 'honest') {
+            // between clubs: some want to hear it will be fine, others want it straight
+            const matched = key === 'reassure'
+                ? ['hothead', 'showman', 'homebody', 'loyal'].some(t => this.hasTrait(p, t))
+                : ['professional', 'humble', 'adventurer', 'mercenary'].some(t => this.hasTrait(p, t));
+            this.addBond(p, matched ? 2 : 1);
+            if (matched) p.morale.agent = Math.min(100, p.morale.agent + 2);
         } else {
             const matched = key === 'praise'
                 ? (this.hasTrait(p, 'showman') || this.hasTrait(p, 'mercenary') || this.hasTrait(p, 'hothead'))

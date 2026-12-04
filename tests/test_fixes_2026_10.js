@@ -142,8 +142,8 @@ const ip = JSON.parse(run(`
     return JSON.stringify({ mean: sum / n, sd: Math.sqrt(sq / n - (sum / n) * (sum / n)), min: Math.min.apply(null, Object.keys(h).map(Number)), max: Math.max.apply(null, Object.keys(h).map(Number)),
         m0: m(0), m1: m(1), m5: m(5), m10: m(10), mm5: m(-5), mm10: m(-10), keep: (function () { var p = {}; var a = injuryProneness(p); return injuryProneness(p) === a; })() });`));
 check('proneness is a normal roll: mean ~0, SD ~3, within -10..+10', Math.abs(ip.mean) < 0.1 && Math.abs(ip.sd - 3) < 0.15 && ip.min >= -10 && ip.max <= 10, JSON.stringify(ip));
-check('risk multiplier 1 + x²/20 when prone (x1 1.05, x5 2.25, x10 6), mirrored when robust (-5 0.44, -10 1/6)',
-    ip.m0 === 1 && Math.abs(ip.m1 - 1.05) < 1e-9 && ip.m5 === 2.25 && ip.m10 === 6 && Math.abs(ip.mm5 - 1 / 2.25) < 1e-9 && Math.abs(ip.mm10 - 1 / 6) < 1e-9, JSON.stringify(ip));
+check('risk multiplier 1 + x²/40 when prone (x1 1.025, x5 1.625, x10 3.5), mirrored when robust (-5 0.62, -10 0.29)',
+    ip.m0 === 1 && Math.abs(ip.m1 - 1.025) < 1e-9 && ip.m5 === 1.625 && ip.m10 === 3.5 && Math.abs(ip.mm5 - 1 / 1.625) < 1e-9 && Math.abs(ip.mm10 - 1 / 3.5) < 1e-9, JSON.stringify(ip));
 check('rolled once and kept', ip.keep);
 const cd = fs.readFileSync(root + 'ui/js/screen-client-detail.js', 'utf8');
 check('Enhanced Insights shows injury proneness on the Potential tab', cd.indexOf("I18n.t('cd.injuryProne')") > 0);

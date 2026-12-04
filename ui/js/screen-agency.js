@@ -141,8 +141,18 @@ const AgencyScreen = {
     },
     shelf(kind) {
         Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${I18n.t('agency.' + kind)} <span class="muted" style="font-weight:400;font-size:var(--fs-sm)">${I18n.t('agency.anyOrder')}</span></div>
+            ${this.protectionSummary()}
             <div class="gap-3" style="display:flex;flex-direction:column;max-height:60vh;overflow-y:auto">${this.equipCards(this.shelfItems(kind))}</div>
             <div id="actionResult"></div>`);
+    },
+    // "Your injury protection: Hamstring & thigh −23% · Knee −21% …", plus what the Gym would make of it
+    protectionSummary() {
+        // each "Knee −15%" stays on one line, so a percentage never wraps away from its body area
+        const fmt = list => list.map(x => `<span style="white-space:nowrap">${UI.esc(Upgrades.regionName(x.region))} −${x.pct}%${x.max ? ` (${I18n.t('agency.prot.max')})` : ''}</span>`).join(' · ');
+        const now = Upgrades.protectionList(false);
+        let body = now.length ? `<b>${I18n.t('agency.prot.title')}:</b> ${fmt(now)}` : I18n.t('agency.prot.none');
+        if (now.length && !Upgrades.ownsEquip('gym')) body += `<br><span class="muted">${I18n.t('agency.prot.withGym', { list: fmt(Upgrades.protectionList(true)) })}</span>`;
+        return `<p class="hint" style="margin:0 0 var(--space-3);line-height:1.45">${body}<br><span class="muted">${I18n.t('agency.prot.contact')}</span></p>`;
     },
     equipCards(list) {
         return list.map(e => {
@@ -152,12 +162,15 @@ const AgencyScreen = {
             const expiry = !e.expiresWeeks ? ''
                 : owned && left != null ? I18n.t('agency.eff.expiresIn', { w: left })
                     : I18n.t('agency.eff.lastsWeeks', { w: e.expiresWeeks });
-            const eff = [e.dev ? `+${e.dev}% ${I18n.t('agency.eff.dev')}` : '', e.injury ? `${e.injury > 0 ? '+' : ''}${e.injury}% ${I18n.t('agency.eff.injury')}` : '', e.rep ? `+${e.rep} ${I18n.t('agency.eff.rep')}` : '', e.weekly ? `${UI.euro(e.weekly)}/wk` : '', expiry].filter(Boolean).join(' · ');
+            const eff = [e.dev ? `+${e.dev}% ${I18n.t('agency.eff.dev')}` : '', e.rep ? `+${e.rep} ${I18n.t('agency.eff.rep')}` : '', e.weekly ? `${UI.euro(e.weekly)}/wk` : '', expiry].filter(Boolean).join(' · ');
+            // what it does against injuries, built from the data (Upgrades.injuryEffects)
+            const inj = Upgrades.injuryEffects(e).map(t => UI.esc(t)).join(' · ');
+            const desc = I18n.t('equip.desc.' + e.id);
             return `<div class="card">
                 <div class="flex-row" style="justify-content:space-between">
                     <div class="flex-row" style="gap:10px">
                         <div class="pic ${owned ? 'pic--owned' : ''}"><i class="ti ${AGENCY_PICS.equipment[e.id] || 'ti-tool'}"></i></div>
-                        <div><div class="row-title">${UI.esc(Upgrades.equipName(e.id))} ${owned ? `<span class="pill pill--accent">${I18n.t('common.owned')}</span>` : ''}</div><div class="row-sub">${eff}</div></div>
+                        <div><div class="row-title">${UI.esc(Upgrades.equipName(e.id))} ${owned ? `<span class="pill pill--accent">${I18n.t('common.owned')}</span>` : ''}</div>${desc && desc !== 'equip.desc.' + e.id ? `<div class="row-sub">${UI.esc(desc)}</div>` : ''}${inj ? `<div class="row-sub" style="color:var(--accent)">${inj}</div>` : ''}<div class="row-sub">${eff}</div></div>
                     </div>
                     ${owned ? '' : `<button class="btn btn--accent-outline btn--sm" style="width:auto" onclick="AgencyScreen.buyEquip('${e.id}')">${UI.euro(e.price)}</button>`}
                 </div></div>`;
@@ -166,7 +179,7 @@ const AgencyScreen = {
     staffCards() {
         return STAFF.map(s => {
             const n = Upgrades.staffCount(s.id);
-            const eff = [s.dev ? `+${s.dev}% ${I18n.t('agency.eff.dev')}` : '', s.injury ? `${s.injury}% ${I18n.t('agency.eff.injury')}` : '', s.rep ? `+${s.rep} ${I18n.t('agency.eff.rep')}` : '', I18n.t('agency.eff.restocks', { name: Upgrades.equipName(s.yearly) })].filter(Boolean).join(' · ');
+            const eff = [s.dev ? `+${s.dev}% ${I18n.t('agency.eff.dev')}` : '', ...Upgrades.injuryEffects(s).map(t => UI.esc(t)), s.rep ? `+${s.rep} ${I18n.t('agency.eff.rep')}` : '', I18n.t('agency.eff.restocks', { name: Upgrades.equipName(s.yearly) })].filter(Boolean).join(' · ');
             return `<div class="card">
                 <div class="flex-row" style="justify-content:space-between">
                     <div class="flex-row" style="gap:10px">

@@ -2088,22 +2088,77 @@ const Agency = {
     declineMail(mail) { GameState.removeMail(mail.id); },
 
     // ---- injury treatments ----
+    // The ONE place a player comes back from an injury (the weekly countdown, off-season healing, and a
+    // treatment that ends it): his history, what he had (for the re-injury window), and your mail.
     recoverInjury(p) {
         if (!p.injury) return;
-        p.injuryHistory.push({ id: p.injury.id, type: p.injury.type, weeks: p.injury.total, season: GameState.seasonLabel() });
-        const t = I18n.t('ag.log.recovered', { name: p.name, type: (typeof injuryName === 'function' ? injuryName(p.injury) : (p.injury).type) });
-        GameState.addLog(t, 'info'); GameState.addMail({ playerId: p.id, kind: 'news', cat: 'injury', subject: I18n.t('ag.mail.fitSubj', { name: p.name }), body: t, ttl: 2 });
+        const inj = p.injury;
+        // weeks: how long it was diagnosed at; out: how long he was really out (treatment shortens it).
+        // Injuries from before startAbs existed have only `weeks`.
+        const h = { id: inj.id, type: inj.type, weeks: inj.total, season: GameState.seasonLabel() };
+        if (inj.startAbs != null) h.out = Math.max(0, GameState.absWeek() - inj.startAbs);
+        (p.injuryHistory = p.injuryHistory || []).push(h);
+        // old saves stored only the English name: find the entry (and its body area) by that
+        const entry = (typeof _INJ_BY_ID !== 'undefined' && inj.id && _INJ_BY_ID[inj.id])
+            || (typeof _INJ_BY_NAME !== 'undefined' && _INJ_BY_NAME[String(inj.type || '').toLowerCase()]) || null;
+        p.lastInjury = { id: (entry && entry.id) || inj.id || null, region: (entry && entry.region) || null, fitAbsWeek: GameState.absWeek() };
+        if (p.agentId === 'me') {
+            const t = I18n.t('ag.log.recovered', { name: p.name, type: (typeof injuryName === 'function' ? injuryName(inj) : inj.type) });
+            GameState.addLog(t, 'info'); GameState.addMail({ playerId: p.id, kind: 'news', cat: 'injury', subject: I18n.t('ag.mail.fitSubj', { name: p.name }), body: t, ttl: 2 });
+            // back from a long layoff (judged on its ORIGINAL length): he gets in touch himself
+            if (typeof Dialogue !== 'undefined' && Dialogue.onComeback) Dialogue.onComeback(p, inj.total);
+        }
         p.injury = null;
+    },
+    // Weeks a player has spent injured over his career: every past injury (the real time out where it
+    // was recorded, else its diagnosed length) plus the weeks of the current one so far.
+    injuryWeeksTotal(p) {
+        let n = 0;
+        (p.injuryHistory || []).forEach(h => { n += (h.out != null ? h.out : (h.weeks || 0)); });
+        if (p.injury) {
+            const i = p.injury;
+            n += i.startAbs != null ? Math.max(0, GameState.absWeek() - i.startAbs) : Math.max(0, Math.round((i.total || 0) - (i.weeksOut || 0)));
+        }
+        return n;
+    },
+    // The body area he has hurt most often, counting the current injury: { region, n } or null. Injuries
+    // with no body area (illness, a bruise) don't count; a tie goes to the most recent.
+    mostInjuredRegion(p) {
+        const list = (p.injuryHistory || []).concat(p.injury ? [p.injury] : []);
+        const count = {}, last = {};
+        list.forEach((h, i) => {
+            const e = (typeof _INJ_BY_ID !== 'undefined' && h.id && _INJ_BY_ID[h.id])
+                || (typeof _INJ_BY_NAME !== 'undefined' && _INJ_BY_NAME[String(h.type || '').toLowerCase()]) || null;
+            if (!e || !e.region) return;
+            count[e.region] = (count[e.region] || 0) + 1; last[e.region] = i;
+        });
+        const best = Object.keys(count).sort((a, b) => count[b] - count[a] || last[b] - last[a])[0];
+        return best ? { region: best, n: count[best] } : null;
+    },
+    // Treatment that can't change anything is refused (and costs nothing). He loses a whole week each week
+    // and is fit at 0, so with exactly 1 week left neither treatment brings him back sooner; with half a
+    // week left a physio session (0.5 -> 0) still helps, a specialist (rounds back to 0.5) does not.
+    treatmentUseful(p, kind) {
+        if (!p || !p.injury) return false;
+        const w = p.injury.weeksOut;
+        return kind === 'physio' ? w !== 1 : w > 1;
+    },
+    // priced on the ORIGINAL length, so waiting for an injury to drop below a tier never pays
+    specialistCost(p) {
+        const t = (p.injury && (p.injury.total || Math.ceil(p.injury.weeksOut))) || 0;   // old saves without total
+        return INJ.SPEC_PRICE.find(s => t >= s.minTotal).price;
     },
     treatPhysio(p) {
         if (!p.injury) return { ok: false, message: I18n.t('ag.fullyFit', { name: p.name }) };
         const aw = GameState.absWeek();
         if (p.injury.treatedWeek === aw) return { ok: false, message: I18n.t('ag.physio.treated', { name: p.name }) };
-        if (GameState.agency.balance < 1000) return { ok: false, message: I18n.t('ag.physio.cost', { cost: UI.money(1000) }) };
-        GameState.agency.balance -= 1000; GameState.addFinance('Physio treatments', -1000);
+        if (!this.treatmentUseful(p, 'physio')) return { ok: false, message: I18n.t('ag.treat.noEffect', { name: p.name }) };
+        const cost = INJ.PHYSIO_PRICE;
+        if (GameState.agency.balance < cost) return { ok: false, message: I18n.t('ag.physio.cost', { cost: UI.money(cost) }) };
+        GameState.agency.balance -= cost; GameState.addFinance('Physio treatments', -cost);
         p.injury.weeksOut = Math.max(0, p.injury.weeksOut - 0.5);
         p.injury.treatedWeek = aw;
-        GameState.addLog(I18n.t('ag.log.physio', { name: p.name, cost: UI.money(1000) }), 'money');
+        GameState.addLog(I18n.t('ag.log.physio', { name: p.name, cost: UI.money(cost) }), 'money');
         if (p.injury.weeksOut <= 0) { this.recoverInjury(p); return { ok: true, message: I18n.t('ag.physio.doneFit', { name: p.name }) }; }
         return { ok: true, message: I18n.t('ag.physio.doneOut', { name: p.name, wk: this._wk(p.injury.weeksOut) }) };
     },
@@ -2112,12 +2167,16 @@ const Agency = {
         if (p.injury.specialistUsed) return { ok: false, message: I18n.t('ag.spec.used', { name: p.name }) };
         const aw = GameState.absWeek();
         if (p.injury.treatedWeek === aw) return { ok: false, message: I18n.t('ag.spec.sameWeek') };
-        if (GameState.agency.balance < 15000) return { ok: false, message: I18n.t('ag.spec.cost', { cost: UI.money(15000) }) };
-        GameState.agency.balance -= 15000; GameState.addFinance('Specialists', -15000);
-        p.injury.weeksOut = Math.round((p.injury.weeksOut / 2) / 0.5) * 0.5;
+        if (!this.treatmentUseful(p, 'specialist')) return { ok: false, message: I18n.t('ag.treat.noEffect', { name: p.name }) };
+        const cost = this.specialistCost(p);
+        if (GameState.agency.balance < cost) return { ok: false, message: I18n.t('ag.spec.cost', { cost: UI.money(cost) }) };
+        GameState.agency.balance -= cost; GameState.addFinance('Specialists', -cost);
+        // half the remaining time, but never more than SPEC_MAX_CUT weeks
+        const cut = Math.min(p.injury.weeksOut / 2, INJ.SPEC_MAX_CUT);
+        p.injury.weeksOut = Math.round((p.injury.weeksOut - cut) / 0.5) * 0.5;
         p.injury.specialistUsed = true;
         p.injury.treatedWeek = aw;
-        GameState.addLog(I18n.t('ag.log.specialist', { name: p.name, cost: UI.money(15000) }), 'money');
+        GameState.addLog(I18n.t('ag.log.specialist', { name: p.name, cost: UI.money(cost) }), 'money');
         if (p.injury.weeksOut <= 0) { this.recoverInjury(p); return { ok: true, message: I18n.t('ag.spec.doneFit', { name: p.name }) }; }
         return { ok: true, message: I18n.t('ag.spec.doneOut', { name: p.name, wk: this._wk(p.injury.weeksOut) }) };
     },

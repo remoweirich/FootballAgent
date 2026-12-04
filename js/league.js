@@ -761,6 +761,52 @@ const League = {
         return { hg: half(sh, sa), ag: half(sa, sh) };
     },
 
+    // Extra-time goals belong to players like any other: each one goes to a man who was on the pitch
+    // (r.homeAppear / r.awayAppear, the same weights as assignStats, with a final's lift for your
+    // clients) or to the unmodelled rest of the XI, 70% of them with an assist. His season record, his
+    // match rating and the match log are updated; a keeper who kept a clean sheet for 90 minutes and
+    // then conceded in extra time loses it. Only an extra time that decided the tie counts: a drawn one
+    // goes straight to penalties and its goals never reach the scoreline, so nobody is credited with them.
+    _creditExtraTime(compId, homeId, awayId, r, et) {
+        if (!r || !et || et.hg === et.ag) return;
+        const year = GameState.seasonStartYear;
+        const posW = { ST: 1.0, LW: 0.8, RW: 0.8, CAM: 0.7, CM: 0.4, CDM: 0.2, LB: 0.15, RB: 0.15, CB: 0.12, GK: 0.0 };
+        const posWA = { ST: 1.0, LW: 0.95, RW: 0.95, CAM: 1.0, CM: 0.55, CDM: 0.3, LB: 0.4, RB: 0.4, CB: 0.12, GK: 0.015 };
+        const sBias = p => (typeof Scouting !== 'undefined' ? Scouting.styleBias(p) : { goal: 1, assist: 1 });
+        const mult = p => p.agentId === 'me' ? 1.9 : 1;   // a final: the same nudge as the 90 minutes had
+        const wG = a => (posW[a.p.position] ?? 0.3) * (0.5 + a.p.ability / 100) * sBias(a.p).goal * mult(a.p);
+        const wA = a => (posWA[a.p.position] ?? 0.3) * (0.5 + a.p.ability / 100) * sBias(a.p).assist * mult(a.p);
+        const bucket = (a, clubId) => statBucket(a.p, year, clubId, a.p.onLoanAt === clubId, false, compId);
+        const side = (clubId, appear, n, conceded90, concededEt) => {
+            appear = appear || [];
+            const club = Clubs.getClubById(clubId), ghostAb = 0.5 + ((club ? club.reputation : 45) / 100);
+            const ghosts = Math.max(0, 11 - appear.length);
+            for (let i = 0; i < n; i++) {
+                const total = appear.reduce((t, a) => t + wG(a), 0) + ghosts * 0.45 * ghostAb || 1;
+                let x = Rng.next() * total, pick = null;
+                for (const a of appear) { x -= wG(a); if (x <= 0) { pick = a; break; } }
+                if (!pick) continue;   // an unmodelled team-mate scored
+                pick.g = (pick.g || 0) + 1;
+                const c = bucket(pick, clubId); c.goals += 1;
+                if (pick.rating != null) { pick.rating = Math.min(10, pick.rating + RATING_PER_GOAL); c.ratingSum += RATING_PER_GOAL; }
+                if (Rng.next() < 0.7) {
+                    const others = appear.filter(a => a !== pick), t2 = others.reduce((t, a) => t + wA(a) + 0.05, 0) + ghosts * 0.5 * ghostAb;
+                    let y = Rng.next() * t2;
+                    for (const a of others) {
+                        y -= wA(a) + 0.05;
+                        if (y <= 0) { a.a = (a.a || 0) + 1; const b = bucket(a, clubId); b.assists += 1; if (a.rating != null) { a.rating = Math.min(10, a.rating + RATING_PER_ASSIST); b.ratingSum += RATING_PER_ASSIST; } break; }
+                    }
+                }
+            }
+            // a clean sheet kept for 90 minutes, then lost in extra time
+            if (conceded90 === 0 && concededEt > 0) appear.forEach(a => { if (a.p.position === 'GK') { const c = bucket(a, clubId); if (c.cs > 0) c.cs -= 1; } });
+        };
+        side(homeId, r.homeAppear, et.hg, r.ag, et.ag);
+        side(awayId, r.awayAppear, et.ag, r.hg, et.hg);
+        // the match log carries the full score and the new lines
+        this._logClients(compId, homeId, awayId, r.hg + et.hg, r.ag + et.ag, r.homeAppear, r.awayAppear);
+    },
+
     playCupTie(h, a, compId, isFinal) {
         let home = h, away = a;
         if (!isFinal) {
@@ -773,6 +819,7 @@ const League = {
         // straight to penalties (no ET for ordinary cup rounds). See _extraTime / _penScore.
         if (r.hg === r.ag) {
             const et = isFinal ? this._extraTime(home, away) : { hg: 0, ag: 0 };
+            this._creditExtraTime(compId, home, away, r, et);   // the extra-time goals get scorers too
             if (et.hg !== et.ag) {
                 tie.hg += et.hg; tie.ag += et.ag; tie.et = true;
                 tie.winner = et.hg > et.ag ? home : away;
@@ -1389,6 +1436,7 @@ const League = {
         const t = { h: home, a: away, hg: r.hg, ag: r.ag, winner: r.winner };
         if (r.hg === r.ag) {
             const et = isFinal ? this._extraTime(home, away) : { hg: 0, ag: 0 };
+            this._creditExtraTime('PO', home, away, r, et);
             if (et.hg !== et.ag) { t.hg += et.hg; t.ag += et.ag; t.et = true; t.winner = et.hg > et.ag ? home : away; }
             else { const [w, l] = this._penScore(); t.pens = (r.winner === home) ? { h: w, a: l } : { h: l, a: w }; }
         }
@@ -2833,7 +2881,45 @@ const League = {
         else if (hg === ag) winner = (sh + Rng.next() * 6) >= (sa + Rng.next() * 6) ? homeId : awayId;
         // homeAppear/awayAppear are undefined for clubs this save doesn't model in detail; only the
         // live sim reads them (see assignStats), every other caller uses hg/ag/winner as before.
+        this._logClients(compId, homeId, awayId, hg, ag, homeAppear, awayAppear);
         return { hg, ag, winner, homeAppear, awayAppear };
+    },
+    // ---- what your clients did in each match (the fixture lists' client counts and match sheets) ----
+    // Kept on the season's league object, so it is saved with it and starts empty every season. Only a
+    // match one of your clients played in gets an entry: key "comp|home|away|week", unique per game (a
+    // league can bring the same two clubs together at the same ground twice in a season, e.g. the Swiss
+    // league's four rounds), value [week, hg, ag, [[id, side 1=home 0=away, g, a, rating x10, card 0/1/2,
+    // started 1/0], ...]] — the same client tuple as the international results. (Logs written by the
+    // first test build used "comp|home|away"; those keys are still read, see MatchView.clubEntry.)
+    // hg/ag are the 90-minute score: extra time in a final is a team total, so a view shows its own score.
+    _logClients(compId, homeId, awayId, hg, ag, homeAppear, awayAppear) {
+        const L = GameState.league; if (!L) return;
+        const cl = [];
+        [[homeAppear, 1], [awayAppear, 0]].forEach(([app, side]) => (app || []).forEach(x => {
+            if (!x.p || x.p.agentId !== 'me') return;
+            cl.push([x.p.id, side, x.g || 0, x.a || 0, Math.round((x.rating || 0) * 10), x.red ? 2 : x.yellow ? 1 : 0, x.full ? 1 : 0]);
+        }));
+        if (!cl.length) return;
+        (L.matchLog = L.matchLog || {})[compId + '|' + homeId + '|' + awayId + '|' + GameState.week] = [GameState.week, hg, ag, cl];
+    },
+    _decodeLog(e) { return { week: e[0], hg: e[1], ag: e[2], clients: e[3].map(([id, side, g, a, r, card, full]) => ({ id, side: side ? 'home' : 'away', g, a, rating: r / 10, card, full: !!full })) }; },
+    // every logged game of this pairing in this competition, decoded (old 3-part keys included)
+    matchLogAll(compId, homeId, awayId) {
+        const L = GameState.league, log = (L && L.matchLog) || {}, pre = compId + '|' + homeId + '|' + awayId;
+        return Object.keys(log).filter(k => k === pre || k.indexOf(pre + '|') === 0).map(k => this._decodeLog(log[k]));
+    },
+    // the logged entry for one game, decoded: { week, hg, ag, clients: [{ id, side: 'home'|'away', g, a, rating,
+    // card, full }] } or null. With the week it is exact; without, only when the pairing has one game logged.
+    matchLog(compId, homeId, awayId, week) {
+        const all = this.matchLogAll(compId, homeId, awayId);
+        if (week != null) return all.find(e => e.week === week) || null;
+        return all.length === 1 ? all[0] : null;
+    },
+    // the week a league of `len` rounds plays round index `md` (0-based), on the current calendar
+    mdWeek(len, md) {
+        let t = 0;
+        for (const w of LEAGUE_WEEKS) { t += this.roundsInWeek(len, w); if (t > md) return w; }
+        return LEAGUE_WEEKS[LEAGUE_WEEKS.length - 1];
     },
 
     scoreGoals(att, def) {

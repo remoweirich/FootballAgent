@@ -41,7 +41,7 @@ const r = JSON.parse(run(`Rng.seed(5); Clubs.init(); GameState.startNewGame('Eng
     var hi = ClientDetail.tabHistory(p);
     ClientDetail.ctx(p.id).histMode = 'club'; var hc = ClientDetail.tabHistory(p), hq = ClientDetail.tabHistory(q);
     var rec = (typeof ClientRecords !== 'undefined' && ClientRecords.compute) ? ClientRecords.compute([p, q]) : null;
-    NationScreen.state.tab = 'overview'; NationScreen.render(el, 'isl'); var nat = el.innerHTML;
+    NationScreen.state.tab = 'clients'; NationScreen.render(el, 'isl'); var nat = el.innerHTML;   // the clients have their own tab
     var caps = NationScreen.intlTotal(p);
     return JSON.stringify({ capsLine: hp.indexOf(caps.apps + ' caps') >= 0, noCaps: /No caps/.test(hqq), zero: /0 caps/.test(hr), noRole: !/Not called up|National team/.test(ov + hp) && !/Star Player|Starter|Rotation|Reserve|First Choice|Back Up|Third Keeper/.test(hi + nat),
         intl: /Iceland/.test(hi) && /Nations Series/.test(hi) && /Career total/.test(hi), club: /htog/.test(hc) && !/Nations Series/.test(hc), qDisabled: /disabled/.test(hq),

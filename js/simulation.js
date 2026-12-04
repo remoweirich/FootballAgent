@@ -4,6 +4,34 @@
 const INJURY_TYPES = ['Knock', 'Muscle strain', 'Ankle sprain', 'Hamstring', 'Knee ligament'];
 
 // ============================================================
+//  INJURIES — every tunable number, calibrated (Dec 2026) to men's professional football: about 2
+//  time-loss injuries and 6 weeks out per player per season, a third of them too short to cost a
+//  match. In weekly terms (proneness 0, no facilities): ~1.3 injuries costing a week or more, ~73% of
+//  players hurt at least once, ~4.5-5 weeks out. See injury-code.md.
+// ============================================================
+const INJ = {
+    TRAIN_RATE: 0.012,          // per week, every fit sim-relevant player (training risk)
+    MATCH_RATE: 0.030,          // added per match appearance this week (p._weekApps: a start 1, a sub 0.5)
+    FLAT_RATE: 0.028,           // what a typical squad player averages; kept for the verification script
+    GK_MULT: 0.55,              // keepers are injured about half as often as outfield players
+    PRONE_DIV: 40,              // proneness curve: x 1 + x²/40 (players.js injuryProneMult)
+    REINJ_WEEKS: 8,             // re-injury window after returning to fitness...
+    REINJ_MULT: 1.5,            // ...when the weekly chance is x1.5
+    REINJ_REGION_WEIGHT: 3,     // ...and an injury to the same body area is x3 as likely
+    SPEC_MAX_CUT: 10,           // a specialist removes half the remaining time, at most 10 weeks
+    SPEC_PRICE: [               // specialist price by ORIGINAL injury length (p.injury.total), first match wins
+        { minTotal: 40, price: 75000 },
+        { minTotal: 25, price: 50000 },
+        { minTotal: 15, price: 35000 },
+        { minTotal: 10, price: 20000 },
+        { minTotal: 0, price: 15000 },
+    ],
+    PHYSIO_PRICE: 1000,
+    // equipment protects body areas (Upgrades.regionProtection), but contact injuries can't be trained away
+    NO_PREVENT: ['Bruise', 'Bone'],
+};
+
+// ============================================================
 //  MORALE — every tunable number for the morale system lives here so it can
 //  be balanced without hunting through the engine. Bands are aligned with
 //  the UI's own morale-dot colours (see UI.moraleVar in ui/js/shim.js):
@@ -259,8 +287,10 @@ const Sim = {
             });
             notes.slice(0, 5).forEach(n => { GameState.addLog(n, 'dev'); events.push({ type: 'dev', text: n }); });
             if (notes.length) GameState.addMail({ kind: 'news', cat: 'dev', subject: I18n.t('sim.devUpdateSubj'), body: notes.join('<br>'), ttl: 3 });
-            this._injuries(events);
         }
+        // injuries heal every week, the off-season included (rehab goes on through the summer); new ones
+        // only happen in the match weeks (1-47)
+        this._injuries(events, week);
         // morale runs every week, including the off-season (weeks 48-52, 1) — agent-neglect
         // decay and promise/case deadlines are real calendar time and must keep ticking even
         // when there are no matches; only the playing-time streak penalty is exempted then
@@ -365,37 +395,66 @@ const Sim = {
         });
     },
 
-    // Pick a specific injury, weighted by likelihood, and roll its duration from that type's range —
-    // from the editable table (js/injuries-data.js, built from injuries.xlsx). Common knocks are short
-    // and frequent; the season-enders (ACL, Achilles, fracture) are rare and long. Falls back to the
-    // old flat list if the table isn't loaded (a minimal test harness).
-    _rollInjury() {
+    // Which injury, and for how long: by weight from js/injuries-data.js (built from injuries.xlsx), then
+    // whole weeks uniformly in [minWeeks, maxWeeks]. In his re-injury window, injuries to the same body
+    // area weigh x3. Falls back to the old flat list if the table isn't loaded (a minimal test harness).
+    _rollInjury(p) {
         if (typeof INJURIES !== 'undefined' && INJURIES.length) {
-            const total = INJURIES.reduce((s, x) => s + (x.weight || 0), 0);
+            const region = p && this._inReinjuryWindow(p) ? p.lastInjury.region : null;
+            const w = inj => (inj.weight || 0) * (region && inj.region === region ? INJ.REINJ_REGION_WEIGHT : 1);
+            const total = INJURIES.reduce((s, x) => s + w(x), 0);
             let r = Rng.next() * total;
             for (const inj of INJURIES) {
-                r -= (inj.weight || 0);
+                r -= w(inj);
                 if (r <= 0) { const span = Math.max(0, inj.maxWeeks - inj.minWeeks); return { id: inj.id, type: inj.name, weeks: inj.minWeeks + Math.floor(Rng.next() * (span + 1)) }; }
             }
         }
         return { type: INJURY_TYPES[Math.floor(Rng.next() * INJURY_TYPES.length)], weeks: 1 + Math.floor(Rng.next() * 11) };
     },
-    _injuries(events) {
+    // The weekly chance for a fit player: training risk for everyone, plus match risk per appearance this
+    // week; keepers about half; then the agency's facilities, his proneness, and the re-injury window.
+    _injuryChance(p) {
+        let c = INJ.TRAIN_RATE + INJ.MATCH_RATE * (p._weekApps || 0);   // _weekApps: THIS week (reset in advanceWeek)
+        if (p.position === 'GK') c *= INJ.GK_MULT;
+        c *= ((typeof Upgrades !== 'undefined') ? Upgrades.injuryRiskMult() : 1) * injuryProneMult(p);
+        if (this._inReinjuryWindow(p)) c *= INJ.REINJ_MULT;
+        return Math.min(c, 0.5);
+    },
+    // back from an injury within REINJ_WEEKS (absWeek runs on through the summer, so a window can too)
+    _inReinjuryWindow(p) {
+        const li = p.lastInjury;
+        return !!(li && li.region && GameState.absWeek() - li.fitAbsWeek <= INJ.REINJ_WEEKS);
+    },
+    _injuries(events, week) {
+        // body-part protection and Pool healing depend only on what the agency owns: once per week
+        const hasUpg = typeof Upgrades !== 'undefined', protCache = {};
+        const protect = region => region in protCache ? protCache[region] : (protCache[region] = hasUpg ? Upgrades.regionProtection(region) : 0);
+        const heal = hasUpg ? Upgrades.muscleHeal() : 0;
         GameState.players.forEach(p => {
             if (!isSimRelevant(p)) return;   // frozen background players never get injured
             if (p.injury) {
+                // heals every week of the year; a player hurt or healed this week can't roll a new injury
                 p.injury.weeksOut -= 1;
-                if (p.injury.weeksOut <= 0) {
-                    p.injuryHistory.push({ id: p.injury.id, type: p.injury.type, weeks: p.injury.total, season: GameState.seasonLabel() });
-                    if (p.agentId === 'me') { const t = I18n.t('ag.log.recovered', { name: p.name, type: (typeof injuryName === 'function' ? injuryName(p.injury) : (p.injury).type) }); GameState.addLog(t, 'info'); GameState.addMail({ playerId: p.id, kind: 'news', cat: 'injury', subject: I18n.t('ag.mail.fitSubj', { name: p.name }), body: t, ttl: 2 }); }
-                    p.injury = null;
-                }
+                if (p.injury.weeksOut <= 0) Agency.recoverInjury(p);
                 return;
             }
-            // small weekly injury chance, a touch higher for outfield
-            if (Rng.next() < 0.0055 * ((typeof Upgrades !== 'undefined') ? Upgrades.injuryRiskMult() : 1) * injuryProneMult(p)) {
-                const inj = this._rollInjury();
-                p.injury = { type: inj.type, weeksOut: inj.weeks, total: inj.weeks };
+            if (week > 47) return;   // the off-season: no matches, no training camp yet, no new injuries
+            if (Rng.next() < this._injuryChance(p)) {
+                const inj = this._rollInjury(p);
+                const entry = (typeof _INJ_BY_ID !== 'undefined' && inj.id && _INJ_BY_ID[inj.id]) || null;
+                // equipment prevented it: rolling first and then cancelling is the same as reweighting the
+                // table. Silent: no log, no mail.
+                if (entry && entry.region && !INJ.NO_PREVENT.includes(entry.category)) {
+                    const prot = protect(entry.region);
+                    if (prot > 0 && Rng.next() < prot) return;
+                }
+                // the Pool: muscle and back injuries 10% shorter, randomly rounded (2.7 -> 3 70% of the time,
+                // 2 30%) so short injuries benefit too; never below 1 week
+                if (heal > 0 && entry && (entry.category === 'Muscle' || entry.region === 'back'))
+                    inj.weeks = Math.max(1, Math.floor(inj.weeks * (1 - heal) + Rng.next()));
+                // the id is what injuryName() translates by; startAbs dates it, so the time he was really out
+                // (after any treatment) can be recorded when he is fit (Agency.recoverInjury)
+                p.injury = { id: inj.id, type: inj.type, weeksOut: inj.weeks, total: inj.weeks, startAbs: GameState.absWeek() };
                 // an injury HALTS the playing-time streak — it's frozen (not reset) while he's out, and
                 // no weekly tick runs during injury (see _morale). Being injured therefore neither decays
                 // his playing-time morale nor erases the run he was on; he picks it back up on his return.
@@ -583,6 +642,8 @@ const Sim = {
                         : I18n.t('sim.partingOther', { name: p.name });
                     p.agentId = null; p.moraleCase = null;
                     GameState.addMail({ playerId: p.id, kind: 'news', cat: 'morale', subject: I18n.t('sim.leftSubj', { name: p.name }), body: parting, ttl: 6 });
+                    // he tells you himself: a chat, not just a mail (fed up with you, or with what you couldn't fix)
+                    if (typeof Dialogue !== 'undefined') Dialogue.queueMoment({ type: c.dim === 'agent' ? 'parting' : 'partingother', playerId: p.id });
                     Agency.bumpRep(MORALE.DEPARTURE_AGENCY_REP);
                     events.push({ type: 'morale', text: I18n.t('sim.leftEvent', { name: p.name }) });
                     return;
@@ -1403,6 +1464,10 @@ const Sim = {
         GameState.players.forEach(p => {
             if (p.agentId === 'me' && !p.freeAgent && p.clubId && p.contractUntilSeason != null && p.contractUntilSeason < GameState.seasonStartYear) {
                 const old = Clubs.getClubById(p.clubId);
+                // unhappy at the club or with his wage (before the release knocks his club morale): being
+                // free is a fresh start; otherwise it is a worry. Either way he calls you about it.
+                const glad = !!p.morale && (p.morale.club < 60 || p.morale.wage < 60);
+                if (typeof Dialogue !== 'undefined') Dialogue.queueMoment({ type: glad ? 'freeagentglad' : 'freeagent', playerId: p.id, oldClubId: p.clubId });
                 // remembered so a later free-agent placement can still judge the border and
                 // top-five questions against where he came from (docs/reputation-design.md §4)
                 p.lastClubId = p.clubId;

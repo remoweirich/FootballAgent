@@ -496,7 +496,9 @@ const LiveSim = {
         // hand an assist to a team-mate who never earned one. Checking only the outcome we asked
         // for lets those extras through and silently desyncs the feed from the stored stats.
         // Every named event a chain produces must be drawn from this ledger or the chain is rejected.
-        const ledger = { byClient: new Map(), anon: { home: anonGoals.home, away: anonGoals.away } };
+        // noBorrow: a match report for a final nobody watched (spec.noStatAdjust). Its numbers are never
+        // banked, so a spot kick may not hand a client an anonymous team goal there (see _penaltyEventRaw).
+        const ledger = { byClient: new Map(), anon: { home: anonGoals.home, away: anonGoals.away }, noBorrow: !!spec.noStatAdjust };
         for (const c of clients)
             ledger.byClient.set(c.player, { GOAL: c.goals || 0, ASSIST: c.assists || 0, YC: c.yellow || 0, RC: c.red || 0 });
 
@@ -1226,6 +1228,16 @@ const LiveSim = {
         return ev;
     },
     _penaltyEventRaw(forSide, ledger, clients, rnd, ctx, statAdjust) {
+        // A report nobody watched may not move a goal to a client (nothing would bank it): unless a taker
+        // has a goal of his own to score, a converted kick goes to an unnamed team-mate. Same 75% rate.
+        if (ledger.noBorrow && ledger.anon[forSide] > 0 && !clients.some(c => c.side === forSide && ((ledger.byClient.get(c.player) || {}).GOAL || 0) > 0)
+            && rnd() < this.PEN_CONVERSION) {
+            ledger.anon[forSide] -= 1;
+            const team0 = ctx(forSide).teamName;
+            return { kind: 'penalty', side: forSide, client: null, chain: null,
+                lines: [this._t('ls.penScored', { team: team0 }, "Penalty to {team}… and it's buried. GOAL — {team}.")],
+                events: [{ tag: 'GOAL', ref: 'T', player: null, anonymous: true, side: 'own' }] };
+        }
         const takers = this.penaltyTakers(clients, forSide);
         const taker = takers.find(c => (ledger.byClient.get(c.player) || {}).GOAL > 0) || takers[0];
         const mates = clients.filter(x => x.side === forSide).map(x => x.player);
@@ -1234,7 +1246,7 @@ const LiveSim = {
         if (taker) {
             const bal = ledger.byClient.get(taker.player) || {};
             const hasOwn = (bal.GOAL || 0) > 0;
-            const wantGoal = (hasOwn || ledger.anon[forSide] > 0) && rnd() < this.PEN_CONVERSION;
+            const wantGoal = (hasOwn || (ledger.anon[forSide] > 0 && !ledger.noBorrow)) && rnd() < this.PEN_CONVERSION;
             // borrow an anonymous goal up front so _spend can pay for it like any other; hand it
             // back untouched if no chain can be built
             const borrowed = wantGoal && !hasOwn;
@@ -1273,7 +1285,7 @@ const LiveSim = {
         if (anyClient) {
             const name = anyClient.player.name;
             const bal2 = ledger.byClient.get(anyClient.player) || {};
-            const canScore = (bal2.GOAL || 0) > 0 || ledger.anon[forSide] > 0;
+            const canScore = (bal2.GOAL || 0) > 0 || (ledger.anon[forSide] > 0 && !ledger.noBorrow);
             if (canScore && rnd() < this.PEN_CONVERSION) {
                 const own = (bal2.GOAL || 0) > 0;
                 if (own) bal2.GOAL -= 1; else ledger.anon[forSide] -= 1;
@@ -1327,6 +1339,44 @@ const LiveSim = {
     // play-off final. Pure text, no DOM. The five variants are chosen by the client's team's own
     // first-leg margin. `firstLeg` is that team's score: { scored, conceded }. `targetDivision` is
     // where they go if they win (caller supplies the wording, incl. any "the").
+    // ---------------------------------------------------------------- key events (pure)
+    // The headline moments of a timeline, in order, for the scoreboard strip and the match report:
+    //   { minute, side: 'home'|'away', type: 'goal'|'og'|'penmiss'|'pensave'|'sub', name, assist, pen, subOn }
+    // Only clients are ever named: a goal nobody of yours scored is just its minute. A spot kick missed or
+    // saved shows only when a client took it or a client keeper saved it; subs only when the man is yours.
+    // An assist narrated apart from its goal (a standalone assist beat) is pinned to the latest goal of
+    // his side that has none yet, or the next one if it came first.
+    keyEvents(events) {
+        const out = [], other = s => (s === 'home' ? 'away' : 'home'), waiting = { home: [], away: [] };
+        const nameOf = pl => pl ? pl.name : null;
+        for (const e of events || []) {
+            if (e.kind === 'sub') {
+                if (e.client) out.push({ minute: e.minute, side: e.side, type: 'sub', name: nameOf(e.client), subOn: !!e.subOn });
+                continue;
+            }
+            const evs = e.events || [];
+            const hasGoal = evs.some(x => x.tag === 'GOAL' && x.side !== 'opp');
+            for (const x of evs) {
+                if (x.tag === 'GOAL') {
+                    const side = x.side === 'opp' ? other(e.side) : e.side;
+                    const ast = x.side === 'opp' ? null : evs.find(y => y.tag === 'ASSIST' && y.player && y.side !== 'opp');
+                    const k = { minute: e.minute, side, type: 'goal', name: nameOf(x.player), assist: ast ? nameOf(ast.player) : null, pen: e.kind === 'penalty' };
+                    if (!k.assist && waiting[side].length) k.assist = waiting[side].shift();
+                    out.push(k);
+                } else if (x.tag === 'OG') {
+                    out.push({ minute: e.minute, side: x.side === 'opp' ? e.side : other(e.side), type: 'og', name: nameOf(x.player) });
+                } else if (x.tag === 'ASSIST' && x.player && !hasGoal) {
+                    const goal = out.slice().reverse().find(k => k.type === 'goal' && k.side === e.side && !k.assist);
+                    if (goal) goal.assist = nameOf(x.player); else waiting[e.side].push(nameOf(x.player));
+                } else if ((x.tag === 'PENMISS' || x.tag === 'PENSAVE') && x.player) {
+                    out.push({ minute: e.minute, side: e.side, type: 'penmiss', name: nameOf(x.player) });
+                }
+            }
+            if (e.keeperSave) out.push({ minute: e.minute, side: other(e.side), type: 'pensave', name: nameOf(e.keeperSave) });
+        }
+        return out;
+    },
+
     playoffFinalInvite({ agentName, client, teamName, oppName, targetDivision, firstLeg }) {
         const s = (firstLeg && firstLeg.scored) | 0, c = (firstLeg && firstLeg.conceded) | 0;
         const diff = s - c, score = `${s}:${c}`;

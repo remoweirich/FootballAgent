@@ -197,9 +197,9 @@ check('substitutions: nobody features outside his minutes, a Star Player never c
   var r = { bad: bad.slice(0, 3), offStar: offStar, gk: gkOff / gkN, stNoGoal: stOffNoGoal / stNoGoal, stGoal: stOffGoal / stGoal, subOn: subOn / benchN, perSide: perSide };
   globalThis.__subs = JSON.stringify(r);
   return !bad.length && offStar === 0 && r.gk < 0.01 && r.stNoGoal > 0.3 && r.stGoal < r.stNoGoal - 0.08 && r.subOn > 0.95 && perSide === 0;`), run('return globalThis.__subs;'));
-check('the live view lists clients by position: GK, LB, CB, RB, CDM, CM, CAM, LW, ST, RW', (() => {
+check('the live view lists clients by team, starters before subs, then position: GK, LB, CB, RB, CDM, CM, CAM, LW, ST, RW', (() => {
   const src = fs.readFileSync(root + 'ui/js/screen-livesim.js', 'utf8');
-  return /POS_ORDER: \['GK', 'LB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'ST', 'RW'\]/.test(src) && /\.sort\(\(a, b\) => ord\(a\) - ord\(b\)\)/.test(src);
+  return /POS_ORDER: \['GK', 'LB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'ST', 'RW'\]/.test(src) && /side\(a\) - side\(b\) \|\| sub\(a\) - sub\(b\) \|\| ord\(a\) - ord\(b\)/.test(src);
 })());
 
 if (failed) process.exit(1);

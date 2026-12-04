@@ -66,6 +66,16 @@ const IntlScreen = {
         if (!n) return `${UI.flag(name)} <span>${UI.esc(name)}</span>`;
         return `<a href="${Router.link('nation', id)}" onclick="event.stopPropagation()" style="color:inherit;text-decoration:none">${UI.flag(name)} <span>${UI.esc(name)}</span></a>`;
     },
+    // How many of your clients are with a national team: the squad named for the latest call-up window
+    // (between windows that is the last squad he was named in). Shown as the same small accent number
+    // as a club's count in a league table.
+    myCount(nid) {
+        const I = (typeof Internationals !== 'undefined' && Internationals.state) ? Internationals.state() : null;
+        const sq = I && I.cu && I.cu.squads && I.cu.squads[nid];
+        if (!sq || !sq.list) return 0;
+        return sq.list.filter(e => { const p = GameState.getPlayer(e.id); return p && p.agentId === 'me'; }).length;
+    },
+    myPill(nid) { const n = this.myCount(nid); return n ? ` <span class="pill pill--accent" style="padding:1px 6px">${n}</span>` : ''; },
     // ---------------- tabs ----------------
     tabs() {
         const S = this.season(), t = [];
@@ -148,7 +158,7 @@ const IntlScreen = {
         const body = rows.map((r, i) => {
             const z = zone ? zone(r, i + 1) : '';
             const first = z ? `<td style="border-left-color:${z}">${i + 1}</td>` : `<td>${i + 1}</td>`;
-            return `<tr>${first}<td class="club-cell">${this.nation(r.id)}${tag ? tag(r.id) : ''}</td><td class="num">${r.P}</td><td class="num">${r.GF - r.GA > 0 ? '+' : ''}${r.GF - r.GA}</td><td class="num" style="color:var(--text)">${r.Pts}</td></tr>`;
+            return `<tr>${first}<td class="club-cell">${this.nation(r.id)}${this.myPill(r.id)}${tag ? tag(r.id) : ''}</td><td class="num">${r.P}</td><td class="num">${r.GF - r.GA > 0 ? '+' : ''}${r.GF - r.GA}</td><td class="num" style="color:var(--text)">${r.Pts}</td></tr>`;
         }).join('');
         return `<div style="overflow-x:auto"><table class="standings"><thead><tr><th>#</th><th>${I18n.t('intl.nation')}</th><th class="num">P</th><th class="num">GD</th><th class="num">Pts</th></tr></thead><tbody>${body}</tbody></table></div>`;
     },
@@ -167,14 +177,23 @@ const IntlScreen = {
             : f.et ? ` <span style="color:var(--danger);font-size:var(--fs-xs)">(${I18n.t('leagues.etTag')})</span>` : '';
         return `${f.hg}–${f.ag}${tag}`;
     },
+    // the match as MatchView sees it (your clients at each edge, tap for what they did)
+    mvMatch(f, h, a) {
+        if (!f) return null;
+        return { intl: true, h: h || f.h, a: a || f.a, hg: f.hg, ag: f.ag, week: f.w, season: f.y, hidden: this.hidden(f), label: f.c ? compName(f.c) : '', scoreText: f.hg != null ? `${f.hg}–${f.ag}` : '' };
+    },
+    row(o) {
+        if (typeof LeaguesScreen !== 'undefined' && LeaguesScreen.fxRow && typeof MatchView !== 'undefined') return LeaguesScreen.fxRow(o);
+        return `<div class="fixture${o.label != null ? ' fixture--labeled' : ''}">${o.label != null ? `<span class="fx-label">${o.label}</span>` : ''}<span class="fx-home ${o.hCls || ''}">${o.home}</span><span class="fx-score">${o.score}</span><span class="fx-away ${o.aCls || ''}">${o.away}</span></div>`;
+    },
     match(f) {
         if (!f) return '';
         const w = this.hidden(f) ? null : Internationals.winnerOf(f);
-        return `<div class="tie-block"><div class="fixture"><span class="fx-home ${w && w === f.h ? 'fx-win' : ''}">${this.nation(f.h)}</span><span class="fx-score">${this.score(f)}</span><span class="fx-away ${w && w === f.a ? 'fx-win' : ''}">${this.nation(f.a)}</span></div></div>`;
+        return `<div class="tie-block">${this.row({ m: this.mvMatch(f), home: this.nation(f.h), hCls: w && w === f.h ? 'fx-win' : '', score: this.score(f), away: this.nation(f.a), aCls: w && w === f.a ? 'fx-win' : '' })}</div>`;
     },
     // two-legged tie: `lo` at home in leg 1, `hi` in leg 2; aggregate once decided
     twoLeg(t) {
-        const leg = (label, f, h, a) => `<div class="fixture fixture--labeled"><span class="fx-label">${label}</span><span class="fx-home ${t.winner && t.winner === h && f ? 'fx-adv' : ''}">${this.nation(h)}</span><span class="fx-score">${f ? this.score(f) : `<span class="muted" style="font-size:var(--fs-xs)">${I18n.t('leagues.toCome')}</span>`}</span><span class="fx-away ${t.winner && t.winner === a && f ? 'fx-adv' : ''}">${this.nation(a)}</span></div>`;
+        const leg = (label, f, h, a) => this.row({ m: f ? this.mvMatch(f, h, a) : null, label, home: this.nation(h), hCls: t.winner && t.winner === h && f ? 'fx-adv' : '', score: f ? this.score(f) : `<span class="muted" style="font-size:var(--fs-xs)">${I18n.t('leagues.toCome')}</span>`, away: this.nation(a), aCls: t.winner && t.winner === a && f ? 'fx-adv' : '' });
         // the aggregate, winner first, so it reads the same whichever leg's orientation you look at
         const aw = t.agg ? (t.winner === t.hi ? [t.agg[0], t.agg[1]] : [t.agg[1], t.agg[0]]) : null;
         const agg = t.agg ? `<div class="hint" style="text-align:center;margin:2px 0 0">${I18n.t('intl.aggregate', { score: `${this.nation(t.winner)} ${aw[0]}–${aw[1]}` })}</div>` : '';
@@ -314,7 +333,7 @@ const IntlScreen = {
         if (nThirds) {
             const rows = Internationals.crossRank(T.groups.map(g => Object.assign({ g: g.id }, Internationals.standings(g, 'rr')[2])));
             html += `<div class="section-label">${I18n.t('intl.bestThirds', { n: nThirds })}</div><div style="overflow-x:auto"><table class="standings"><thead><tr><th>#</th><th>${I18n.t('intl.nation')}</th><th class="num">${I18n.t('intl.grp')}</th><th class="num">GD</th><th class="num">Pts</th></tr></thead><tbody>${rows.map((r, i) =>
-                `<tr><td style="${i < nThirds ? `border-left-color:${C.green}` : ''}">${i + 1}</td><td class="club-cell">${this.nation(r.id)}</td><td class="num">${r.g}</td><td class="num">${r.GF - r.GA > 0 ? '+' : ''}${r.GF - r.GA}</td><td class="num" style="color:var(--text)">${r.Pts}</td></tr>`).join('')}</tbody></table></div>`;
+                `<tr><td style="${i < nThirds ? `border-left-color:${C.green}` : ''}">${i + 1}</td><td class="club-cell">${this.nation(r.id)}${this.myPill(r.id)}</td><td class="num">${r.g}</td><td class="num">${r.GF - r.GA > 0 ? '+' : ''}${r.GF - r.GA}</td><td class="num" style="color:var(--text)">${r.Pts}</td></tr>`).join('')}</tbody></table></div>`;
         }
         return html + this.legend([[C.green, I18n.t('intl.zone.through')], ['', I18n.t('intl.zone.host')]]);
     },
@@ -378,7 +397,7 @@ const IntlScreen = {
         const list = Internationals.sortStrength(NATIONS.filter(n => (conf === 'WORLD' || n.confederation === conf) && !n.suspended).map(n => n.id)).map(id => NATIONS_BY_ID[id]);
         const titles = id => typeof NationScreen !== 'undefined' ? NationScreen.titles(id).reduce((s, t) => s + t.n, 0) : ((I && I.honours.WC) || []).filter(h => h.winner === id).length;
         const trend = n => { const d = Math.round(Internationals.rep(n.id)) - n.reputation; return d > 0 ? ` <span style="color:#16A34A;font-size:10px">▲${d}</span>` : d < 0 ? ` <span style="color:var(--danger);font-size:10px">▼${-d}</span>` : ''; };
-        const rows = list.map((n, i) => `<tr onclick="IntlScreen.openNation('${n.id}')" style="cursor:pointer"><td>${i + 1}</td><td class="club-cell">${this.nation(n.id)}${n.fifaMember === false ? ' <span class="muted" style="font-size:10px">*</span>' : ''}</td><td class="num">${Math.round(Internationals.rep(n.id))}${trend(n)}</td><td class="num" style="color:var(--text)">${titles(n.id) || ''}</td></tr>`).join('');
+        const rows = list.map((n, i) => `<tr onclick="IntlScreen.openNation('${n.id}')" style="cursor:pointer"><td>${i + 1}</td><td class="club-cell">${this.nation(n.id)}${this.myPill(n.id)}${n.fifaMember === false ? ' <span class="muted" style="font-size:10px">*</span>' : ''}</td><td class="num">${Math.round(Internationals.rep(n.id))}${trend(n)}</td><td class="num" style="color:var(--text)">${titles(n.id) || ''}</td></tr>`).join('');
         return `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.teamsHint', { comp: compName('INTL_WC') })} ${I18n.t('intl.tapNation')}${conf === 'CONCACAF' ? ' ' + I18n.t('intl.nonFifa') : ''}</p><div style="overflow-x:auto"><table class="standings"><thead><tr><th>#</th><th>${I18n.t('intl.nation')}</th><th class="num">${I18n.t('intl.colRep')}</th><th class="num">${I18n.t('intl.colTitles')}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     },
 

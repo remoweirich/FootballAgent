@@ -86,9 +86,12 @@ const LiveView = {
     show(match, onDone) {
         this.match = match;
         this.onDone = onDone || function () { };
+        this.reportMode = false; this.tab = 'feed';
         this.spec = Attend.timelineSpec(match);
         this.timeline = LiveSim.buildTimeline(this.spec);
         this.finalStats = this.buildStats(match, this.timeline);
+        // kept on the final, so its match report afterwards shows exactly what was watched
+        match.report = Object.assign(this.compactReport(this.timeline, this.finalStats), { watched: true });
         this.s = { clock: 0, speed: 1, paused: false, revealed: 0, done: false, reveal: null, phase: 'match' };
         this.score = { home: 0, away: 0 };
         this.pen = null; this._penDone = false;   // penalty shootout (two-leg / ET finals)
@@ -97,10 +100,58 @@ const LiveView = {
         // running per-client tallies for the panel, keyed by playerId
         this.tally = {};
         this.corners = { home: 0, away: 0 };   // ticked by _land as each corner lands
+        this.landed = []; this.keys = [];      // what has happened so far, and its headline moments (the strip)
         for (const c of match.clients) if (c.played) this.tally[c.playerId] = { g: 0, a: 0, y: 0, r: 0, shots: 0, saves: 0, tackles: 0 };
         this._renderShell();
         if (typeof Sound !== 'undefined') Sound.play('whistle1');   // kick-off
         this._timer = setInterval(() => this._tick(), this.TICK_MS);
+    },
+
+    // ---------- match report (a final you watched, or one you missed) ----------
+    // What a final looked like, without the commentary: the result, its key moments, the stats and your
+    // clients' lines. The timeline is stored compactly on the final (match.report): set while you watch,
+    // or built once for a final you didn't, with no goal handed to a client that the engine didn't bank
+    // (spec.noStatAdjust) and seeded from the final's id, so it reads the same every time.
+    compactReport(tl, stats) {
+        const pl = x => x ? { id: x.id, name: x.name, position: x.position } : null;
+        return {
+            minutes: tl.minutes, regulation: tl.regulation, corners: tl.corners || { home: 0, away: 0 },
+            clientStats: tl.clientStats || {}, subs: tl.subs || {}, stats,
+            events: (tl.events || []).map(e => ({
+                kind: e.kind, side: e.side, minute: e.minute, silent: !!e.silent, corner: e.corner || null, subOn: !!e.subOn,
+                statCredit: e.statCredit || null, keeperSave: pl(e.keeperSave), client: pl(e.client),
+                events: (e.events || []).map(x => ({ tag: x.tag, side: x.side, player: pl(x.player) })),
+            })),
+        };
+    },
+    _seedOf(id) { let h = 2166136261; for (const ch of String(id)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; },
+    buildReport(match) {
+        const spec = Object.assign(Attend.timelineSpec(match), { noStatAdjust: true });
+        return Rng.withSeed(this._seedOf(match.id), () => {
+            const tl = LiveSim.buildTimeline(spec);
+            return this.compactReport(tl, this.buildStats(match, tl, Rng.next));
+        });
+    },
+    showReport(match, onDone) {
+        if (!match.report) match.report = this.buildReport(match);
+        const R = match.report;
+        this.match = match;
+        this.onDone = onDone || function () { };
+        this.reportMode = true; this.tab = 'keys';
+        this.timeline = { events: R.events.map(e => Object.assign({}, e)), minutes: R.minutes, regulation: R.regulation,
+            subs: R.subs || {}, clientStats: R.clientStats || {}, corners: R.corners, statAdjust: [] };
+        this.finalStats = R.stats;
+        this.s = { clock: R.minutes, speed: 1, paused: false, revealed: 0, done: false, reveal: null, phase: match.pens ? 'pendone' : 'match' };
+        this.score = { home: 0, away: 0 };
+        this.pen = null; this._penDone = true; this._endWhistled = true;
+        this.feed = []; this.tally = {}; this.corners = { home: 0, away: 0 }; this.landed = []; this.keys = [];
+        for (const c of match.clients) if (c.played) this.tally[c.playerId] = { g: 0, a: 0, y: 0, r: 0, shots: 0, saves: 0, tackles: 0 };
+        this._skipping = true;   // no celebrations, no sounds
+        for (const e of this.timeline.events) { if (!e.silent) this.feed.unshift(e); this._land(e); }
+        this._skipping = false;
+        this.s.revealed = this.timeline.events.length;
+        this._finish(false);     // settles the client lines; banks nothing
+        this._renderShell();
     },
 
     _finish(applyAdjust = true) {
@@ -135,6 +186,7 @@ const LiveView = {
     // the consolation after a defeat. This is also where a promised win bonus settles (see
     // Dialogue.buildPostmatchScene). Falls straight through when no client featured.
     _done() {
+        if (this.reportMode) { this._close(); return; }
         const m = this.match;
         const feat = (typeof Dialogue !== 'undefined') ? Dialogue.featuredClient(m) : null;
         if (feat && typeof DialogueView !== 'undefined') {
@@ -266,6 +318,7 @@ const LiveView = {
         // scanning the feed, because most corners are silent (see LIVE_SIM.CORNER_LINES_MAX) and
         // never enter the feed at all — scanning it undercounted them against the timeline.
         if (e.corner) this.corners[e.corner] = (this.corners[e.corner] || 0) + 1;
+        if (this.landed) { this.landed.push(e); this.keys = LiveSim.keyEvents(this.landed); }
         const d = this.scoreDelta(e);
         this.score.home += d.home; this.score.away += d.away;
         // a goal freezes the clock for a beat and flashes the board — the celebration. Skipped while
@@ -328,7 +381,8 @@ const LiveView = {
         document.getElementById('app').innerHTML = `<div class="lv-wrap" data-screen="livesim">
             <div class="lv-board" id="lvBoard"></div>
             <div class="lv-tabs">
-                <button class="lv-tab" data-t="feed" onclick="LiveView._setTab('feed')">${I18n.t('livesim.tab.feed')}</button>
+                ${this.reportMode ? `<button class="lv-tab" data-t="keys" onclick="LiveView._setTab('keys')">${I18n.t('livesim.tab.keys')}</button>`
+                    : `<button class="lv-tab" data-t="feed" onclick="LiveView._setTab('feed')">${I18n.t('livesim.tab.feed')}</button>`}
                 <button class="lv-tab" data-t="stats" onclick="LiveView._setTab('stats')">${I18n.t('livesim.tab.stats')}</button>
                 <button class="lv-tab" data-t="clients" onclick="LiveView._setTab('clients')">${I18n.t('livesim.tab.clients')}</button>
             </div>
@@ -364,7 +418,8 @@ const LiveView = {
         const st = this.s;
         const clockMin = Math.min(Math.floor(st.clock), this.timeline.minutes);
         const penSig = this.pen ? `|p${this.pen.i}-${this.pen.h}-${this.pen.a}` : '';
-        const sig = `${clockMin}|${this.score.home}|${this.score.away}|${st.speed}|${st.paused}|${st.done}|${st.phase}${penSig}`;
+        const keySig = (this.keys || []).map(k => k.minute + k.type + (k.assist || '')).join(',');
+        const sig = `${clockMin}|${this.score.home}|${this.score.away}|${st.speed}|${st.paused}|${st.done}|${st.phase}${penSig}|${keySig}`;
         if (sig === this._boardSig) return;
         this._boardSig = sig;
         const m = this.match;
@@ -391,8 +446,38 @@ const LiveView = {
                 <span class="lv-nums">${this.score.home}<span class="lv-colon">:</span>${this.score.away}</span>
                 <span class="lv-team lv-team--a">${UI.esc(m.awayName)}</span>
             </div>
+            ${this._keysStrip()}
             <div class="lv-clock">${this._clockLabel()}</div>
             ${this.pen ? this._penHTML() : ''}${banner}${ctrl}`;
+    },
+    // ---------- key moments ----------
+    // a missed spot kick: the goal frame in red (the woodwork); a saved one: the keeper's gloves in green
+    MISS_ICON: '<span class="lv-kico lv-kico--miss"><svg viewBox="0 0 16 12" width="13" height="10" aria-hidden="true"><path d="M2 11.5V1.5h12v10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg></span>',
+    SAVE_ICON: '<span class="lv-kico lv-kico--save"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M4 7.2V3.6a1 1 0 0 1 2 0v3.2h.6V2.4a1 1 0 0 1 2 0v4.4h.6V3a1 1 0 0 1 2 0v4.2h.6V5a1 1 0 0 1 2 0v5.4C13.8 13 11.8 15 9.3 15H8.4c-1.8 0-3.4-1-4.2-2.6L2.4 9.1a1 1 0 0 1 1.7-1z"/></svg></span>',
+    _keyLine(k, withTeam) {
+        const nm = k.name ? `<span class="lv-kname">${UI.esc(k.name)}</span> ` : '';
+        let body;
+        if (k.type === 'goal') body = `${nm}⚽${k.pen ? ` <span class="lv-kpen">${I18n.t('livesim.penShort')}</span>` : ''}${k.assist ? ` <span class="lv-kast">(${UI.esc(k.assist)} <span class="lv-apill">A</span>)</span>` : ''}`;
+        else if (k.type === 'og') body = `${nm}⚽ <span class="lv-kpen">${I18n.t('livesim.ogShort')}</span>`;
+        else if (k.type === 'penmiss') body = `${nm}${this.MISS_ICON}`;
+        else if (k.type === 'pensave') body = `${nm}${this.SAVE_ICON}`;
+        else body = `<span class="lv-subarr ${k.subOn ? 'lv-subarr--on' : 'lv-subarr--off'}">${k.subOn ? '▲' : '▼'}</span> ${nm}`;
+        const team = withTeam ? ` <span class="lv-kteam">· ${UI.esc(k.side === 'home' ? this.match.homeName : this.match.awayName)}</span>` : '';
+        return `<span class="lv-kmin">${k.minute}'</span> ${body}${team}`;
+    },
+    // under the score: each side's goals (with your scorer and assistant), and the spot kicks your clients
+    // missed or saved, as they happen; it stays for the rest of the match and in the report
+    _keysStrip() {
+        const ks = (this.keys || []).filter(k => k.type !== 'sub');
+        if (!ks.length) return '';
+        const col = side => ks.filter(k => k.side === side).map(k => `<div class="lv-kline">${this._keyLine(k)}</div>`).join('');
+        return `<div class="lv-keys"><div class="lv-keycol">${col('home')}</div><div class="lv-keycol lv-keycol--a">${col('away')}</div></div>`;
+    },
+    // the report's first tab: every key moment, substitutions of your clients included
+    _keysHTML() {
+        if (!this.keys.length) return `<p class="lv-empty">${I18n.t('livesim.noKeyEvents')}</p>`;
+        return `<p class="lv-benchnote" style="margin:0 0 8px">${I18n.t(this.match.report && this.match.report.watched ? 'livesim.reportWatched' : 'livesim.reportMissed')}</p>` + this.keys.map(k =>
+            `<div class="lv-ev"><div class="lv-evbody" style="font-size:var(--fs-sm);color:var(--text-secondary)">${this._keyLine(k, true)}</div></div>`).join('');
     },
     // the shootout strip: a row of markers per side (⚽ scored, ✗ missed, ○ still to come) and a tally
     _penHTML() {
@@ -413,7 +498,7 @@ const LiveView = {
             : `${this.tab}|${clockMin}|${st.revealed}|${st.done}|${this.score.home}-${this.score.away}`;
         if (sig === this._bodySig) return;
         this._bodySig = sig;
-        body.innerHTML = this.tab === 'stats' ? this._statsHTML() : this.tab === 'clients' ? this._clientsHTML() : this._feedHTML();
+        body.innerHTML = this.tab === 'stats' ? this._statsHTML() : this.tab === 'clients' ? this._clientsHTML() : this.tab === 'keys' ? this._keysHTML() : this._feedHTML();
     },
 
     _feedHTML() {
@@ -456,8 +541,10 @@ const LiveView = {
     POS_ORDER: ['GK', 'LB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'ST', 'RW'],
     _clientsHTML() {
         const clock = this.s.clock, done = !!this.s.done, total = this.timeline.minutes, subs = this.timeline.subs || {};
+        // the call-up order: each team (home first), its starters before its subs, each by position
         const ord = c => { const i = this.POS_ORDER.indexOf(c.position); return i < 0 ? 99 : i; };
-        const list = this.match.clients.slice().sort((a, b) => ord(a) - ord(b));
+        const side = c => c.side === 'home' ? 0 : 1, sub = c => c.started === false ? 1 : 0;
+        const list = this.match.clients.slice().sort((a, b) => side(a) - side(b) || sub(a) - sub(b) || ord(a) - ord(b));
         const played = list.filter(c => c.played);
         const benched = list.filter(c => !c.played);
         const chip = (cls, html) => `<span class="lv-mins lv-mins--${cls}">${html}</span>`;
@@ -531,6 +618,19 @@ const LiveView = {
         @keyframes lvGoal{0%,100%{color:var(--text-bright);transform:scale(1)}50%{color:var(--accent);transform:scale(1.18)}}
         .lv-colon{margin:0 4px;color:var(--text-dim)}
         .lv-clock{margin-top:6px;font-size:var(--fs-sm);color:var(--accent);font-variant-numeric:tabular-nums}
+        .lv-keys{display:flex;gap:14px;margin:8px auto 0;max-width:520px;font-size:var(--fs-xs);color:var(--text-secondary);line-height:1.55}
+        .lv-keycol{flex:1;text-align:right;min-width:0}
+        .lv-keycol--a{text-align:left}
+        .lv-kline{overflow-wrap:anywhere}
+        .lv-kmin{color:var(--text-dim);font-variant-numeric:tabular-nums}
+        .lv-kname{color:var(--text-bright)}
+        .lv-kast{color:var(--text-dim)}
+        .lv-kpen{color:var(--text-dim);font-size:10px}
+        .lv-kteam{color:var(--text-dim);font-size:var(--fs-xs)}
+        .lv-apill{display:inline-block;background:var(--accent-tint);color:var(--accent-text);border:1px solid var(--accent-border);border-radius:var(--radius-xs);padding:0 4px;font-size:9px;font-weight:var(--weight-semibold);line-height:1.4}
+        .lv-kico{display:inline-flex;align-items:center;justify-content:center;border-radius:4px;padding:0 3px;line-height:1.3;vertical-align:-1px}
+        .lv-kico--miss{color:var(--state-bad);background:var(--move-down-tint)}
+        .lv-kico--save{color:var(--state-good);background:var(--move-up-tint)}
         .lv-ftbanner{margin-top:8px;font-size:var(--fs-sm);color:var(--text-bright);font-weight:var(--weight-semibold)}
         .lv-pens{margin:10px auto 2px;max-width:340px;background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px}
         .lv-penttl{font-size:var(--fs-xs);color:var(--text-dim);text-transform:uppercase;letter-spacing:var(--tracking-caps);margin-bottom:6px}
@@ -603,16 +703,19 @@ const AttendOverview = {
             const comp = Attend._compTitle(m);
             const when = (m.day && m.time) ? `${m.day} · ${m.time}` : '';
             let action;
+            // a final whose result is out (watched, passed, or clashing with one you're at) opens its match
+            // report: no commentary, just the key moments, the stats and your clients
+            const report = `<button class="btn btn--ghost btn--sm lv-ov-rep" onclick="AttendOverview.report(${i})"><i class="ti ti-file-text"></i>${I18n.t('livesim.matchReport')}</button>`;
             if (revealed) {
                 const note = m.pens ? I18n.t('livesim.pensNote', { score: League.penFixPair(m.pens.h != null ? m.pens.h : m.pens.a, m.pens.h != null ? m.pens.a : m.pens.b).join('–') }) : m.et ? I18n.t('livesim.etNote') : '';
-                action = `<div class="lv-ov-res">${m.hg}–${m.ag}<span style="color:var(--danger-text);font-size:var(--fs-xs)">${note}</span></div>`;
+                action = `<div class="lv-ov-res">${m.hg}–${m.ag}<span style="color:var(--danger-text);font-size:var(--fs-xs)">${note}</span></div>${report}`;
             } else if (watchable) {
                 action = `<button class="btn btn--primary lv-ov-btn" onclick="AttendOverview.watch(${i})">${I18n.t('livesim.attend')}</button>`;
             } else if (Attend._attendClash(i)) {
                 // you're committed to another final that day, so you can't attend this one — just show how
                 // it finished (no need to go hunting through the Competitions tab for it)
                 const note = m.pens ? I18n.t('livesim.pensNote', { score: League.penFixPair(m.pens.h != null ? m.pens.h : m.pens.a, m.pens.h != null ? m.pens.a : m.pens.b).join('–') }) : m.et ? I18n.t('livesim.etNote') : '';
-                action = `<div class="lv-ov-res">${m.hg}–${m.ag}<span style="color:var(--danger-text);font-size:var(--fs-xs)">${note}</span></div><div class="lv-ov-clashnote">${I18n.t('livesim.clashResult')}</div>`;
+                action = `<div class="lv-ov-res">${m.hg}–${m.ag}<span style="color:var(--danger-text);font-size:var(--fs-xs)">${note}</span></div><div class="lv-ov-clashnote">${I18n.t('livesim.clashResult')}</div>${report}`;
             } else {
                 const reason = Attend.watchBlockReason(i) || I18n.t('livesim.inThePast');
                 action = `<div class="lv-ov-locked"><i class="ti ti-lock"></i> ${reason}</div>`;
@@ -642,6 +745,14 @@ const AttendOverview = {
         if (feat && typeof DialogueView !== 'undefined') DialogueView.show(Dialogue.buildPrematchScene(feat, m), start);
         else start();
     },
+    // a final you can no longer (or did already) attend: its report, then back to this list
+    report(i) {
+        const w = (typeof Attend !== 'undefined') ? Attend.window() : null;
+        if (!w || !w.finals[i] || typeof LiveView === 'undefined') return;
+        if (!Attend.isRevealed(i) && !Attend._attendClash(i)) return;   // still to be played: no spoilers
+        LiveView.showReport(w.finals[i], function () { GameState.save(); Router.go('attendfinals'); });
+        GameState.save();   // a report built just now is kept, so it reads the same next time
+    },
     _injectOverviewCSS() {
         if (document.getElementById('lvOvCSS')) return;
         const css = `
@@ -652,7 +763,8 @@ const AttendOverview = {
         .lv-ov-btn{width:100%;padding:7px 0;font-size:var(--fs-sm)}
         .lv-ov-res{font-variant-numeric:tabular-nums;color:var(--text-bright);font-weight:var(--weight-semibold);font-size:var(--fs-md)}
         .lv-ov-locked{color:var(--text-dim);font-size:var(--fs-xs)}
-        .lv-ov-clashnote{color:var(--text-dim);font-size:var(--fs-xs);margin-top:4px}`;
+        .lv-ov-clashnote{color:var(--text-dim);font-size:var(--fs-xs);margin-top:4px}
+        .lv-ov-rep{width:auto;margin-top:8px}`;
         const el = document.createElement('style'); el.id = 'lvOvCSS'; el.textContent = css; document.head.appendChild(el);
     },
 };

@@ -2185,6 +2185,766 @@ const DIALOGUE_DATA = {
    "choice": "",
    "personality": "showman",
    "text": "{nation} won {trophy}, and {others} and I were right in the middle of it. Tonight we party."
+  },
+  {
+   "id": "M069",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "{agent}! Cleared for full training this morning. Months of rehab and I'm finally back. I wanted you to be the first to know."
+  },
+  {
+   "id": "M070",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I'm back. Properly back. Boots on, ball at my feet, no more physio room. It feels like the first day at a new club."
+  },
+  {
+   "id": "M071",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "First full session with the squad today. The lads clapped when I walked out. I didn't trust my voice, so I just nodded."
+  },
+  {
+   "id": "M072",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "I'M BACK! All those months staring at the gym wall. Somebody give me a match, I'll run through anyone."
+  },
+  {
+   "id": "M073",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "Cleared. Finally. If the gaffer doesn't put me on this weekend, I'm kicking his door in. Kidding. Mostly."
+  },
+  {
+   "id": "M074",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "The medical sign-off came through this morning. All the markers look good. I'll build the minutes up carefully, but I'm ready."
+  },
+  {
+   "id": "M075",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "Back in full training, {agent}. I followed the rehab plan to the letter. Now the real work starts again."
+  },
+  {
+   "id": "M076",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "Tell the cameras, the comeback starts now. I've already planned the celebration for my first goal back."
+  },
+  {
+   "id": "M077",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "Guess who's back? Months out and the fans still sing my name. Let's give them a proper return, {agent}."
+  },
+  {
+   "id": "M078",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I'm fit again. Thanks for sticking with me through all of it. I know I wasn't easy company some days."
+  },
+  {
+   "id": "M079",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "Back in training today. I was as nervous as a youth player. Silly, right? It just feels like a second chance."
+  },
+  {
+   "id": "M080",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "Back on the pitch. The best part? My family can finally stop worrying. It's been a long few months at home."
+  },
+  {
+   "id": "M081",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "Cleared to play. Honestly, I'm just glad life can go back to normal. Same club, same routine, finally."
+  },
+  {
+   "id": "M082",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "Do you know how long I've been stuck in one place? I'm fit, {agent}. Now let's find out what's next."
+  },
+  {
+   "id": "M083",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "Free at last. Months of the same four walls. I feel like I could run all the way to the next country."
+  },
+  {
+   "id": "M084",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "I'm back, and {club} stood by me the whole time. Now I want to pay them back on the pitch."
+  },
+  {
+   "id": "M085",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "Fit again. Through all of it, you, the club and the lads never let me feel forgotten. I won't forget that."
+  },
+  {
+   "id": "M086",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "I'm fit. Now we need to talk about what this did to my value. Months out doesn't come for free, {agent}."
+  },
+  {
+   "id": "M087",
+   "kind": "comeback",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "Back in training. Let's get me playing again quickly. The market forgets you fast, and I've been gone long enough."
+  },
+  {
+   "id": "M088",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "praise",
+   "personality": "any",
+   "text": "Ha, I needed to hear that. Now I just have to live up to it."
+  },
+  {
+   "id": "M089",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "praise",
+   "personality": "any",
+   "text": "Thanks, {agent}. I won't waste this second chance."
+  },
+  {
+   "id": "M090",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "praise",
+   "personality": "hothead",
+   "text": "That's what I'm talking about! Now point me at the pitch."
+  },
+  {
+   "id": "M091",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "praise",
+   "personality": "professional",
+   "text": "Appreciated. But let's not get carried away until I've got ninety minutes in my legs."
+  },
+  {
+   "id": "M092",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "praise",
+   "personality": "showman",
+   "text": "Finally, someone gets it. Make sure the press hears that line too."
+  },
+  {
+   "id": "M093",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "praise",
+   "personality": "humble",
+   "text": "Stop it, you'll make me blush. I just want to help the team again."
+  },
+  {
+   "id": "M094",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "praise",
+   "personality": "homebody",
+   "text": "That's kind. My family said almost exactly the same thing at dinner."
+  },
+  {
+   "id": "M095",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "praise",
+   "personality": "adventurer",
+   "text": "Love it. Now let's make the next chapter a big one."
+  },
+  {
+   "id": "M096",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "praise",
+   "personality": "loyal",
+   "text": "Coming from you, that means a lot. We got through this together."
+  },
+  {
+   "id": "M097",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "praise",
+   "personality": "mercenary",
+   "text": "Good. Remember that when my next contract talks come up."
+  },
+  {
+   "id": "M098",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "modest",
+   "personality": "any",
+   "text": "You're right. Small steps. I'm not going through that again."
+  },
+  {
+   "id": "M099",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "modest",
+   "personality": "any",
+   "text": "Agreed. One session at a time, then one game at a time."
+  },
+  {
+   "id": "M100",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "modest",
+   "personality": "hothead",
+   "text": "Slowly?! Fine. FINE. But only because the physio says the same."
+  },
+  {
+   "id": "M101",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "modest",
+   "personality": "professional",
+   "text": "Exactly my plan. Minutes first, the form will follow."
+  },
+  {
+   "id": "M102",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "modest",
+   "personality": "showman",
+   "text": "Easing in? Fine. But my comeback goal is still going to be a screamer."
+  },
+  {
+   "id": "M103",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "modest",
+   "personality": "humble",
+   "text": "Yes. I just want to slip back into the team quietly and earn my place."
+  },
+  {
+   "id": "M104",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "modest",
+   "personality": "homebody",
+   "text": "That suits me. Back to the routine, nice and calm."
+  },
+  {
+   "id": "M105",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "modest",
+   "personality": "adventurer",
+   "text": "Patience isn't really my thing. But okay, I'll try it your way."
+  },
+  {
+   "id": "M106",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "modest",
+   "personality": "loyal",
+   "text": "Sensible. The club has waited this long, they can wait a few more weeks for my best."
+  },
+  {
+   "id": "M107",
+   "kind": "comeback",
+   "beat": "reply",
+   "choice": "modest",
+   "personality": "mercenary",
+   "text": "Slow is fine, as long as it doesn't cost me in the next negotiation."
+  },
+  {
+   "id": "M108",
+   "kind": "parting",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I'm going to be straight with you, {agent}. I've signed with someone else. It hasn't worked between us for a while, and you know it."
+  },
+  {
+   "id": "M109",
+   "kind": "parting",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "This is the last call you'll get from me as your client. I've found a new agent, and I wanted you to hear it from me."
+  },
+  {
+   "id": "M110",
+   "kind": "parting",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "I told you, didn't I? I warned you and you didn't listen. I'm done, {agent}. I've got a new agent."
+  },
+  {
+   "id": "M111",
+   "kind": "parting",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "I've thought about this carefully. I need different representation. It's nothing personal, it's a business decision."
+  },
+  {
+   "id": "M112",
+   "kind": "parting",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "My career needs someone who can keep up with me. I've moved on, {agent}. No hard feelings, I hope."
+  },
+  {
+   "id": "M113",
+   "kind": "parting",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "This isn't easy for me to say. We've been through a lot. But I can't keep going like this, so I've found someone else."
+  },
+  {
+   "id": "M114",
+   "kind": "parting",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "Somebody made me a better offer to represent me. I'd be mad to turn it down. That's football, {agent}."
+  },
+  {
+   "id": "M115",
+   "kind": "parting",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I'm sorry to do this over the phone. I've decided to go with another agent. I just don't feel we're on the same page any more."
+  },
+  {
+   "id": "M116",
+   "kind": "partingother",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "Nothing has changed at {club}, {agent}. I asked and asked. I've found an agent who says he can sort it, so this is goodbye."
+  },
+  {
+   "id": "M117",
+   "kind": "partingother",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I gave it time. Too much time, maybe. I need someone who can get me out of this mess, so I've signed with a new agent."
+  },
+  {
+   "id": "M118",
+   "kind": "partingother",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "Months of the same rubbish and nothing from you! I've had enough. I've got a new agent and he's already making calls."
+  },
+  {
+   "id": "M119",
+   "kind": "partingother",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "My situation needed fixing and it hasn't been fixed. I've appointed new representation. I'll make sure the paperwork is in order."
+  },
+  {
+   "id": "M120",
+   "kind": "partingother",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "I need a fresh start, {agent}, maybe somewhere new altogether. My new agent has a few ideas. Time for me to go."
+  },
+  {
+   "id": "M121",
+   "kind": "partingother",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "I just want to be happy where I play. It hasn't happened with you, so I'm trying someone else. I hope you understand."
+  },
+  {
+   "id": "M122",
+   "kind": "partingother",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "My new agent says he can get me what I'm worth. You couldn't. Simple as that."
+  },
+  {
+   "id": "M123",
+   "kind": "parting",
+   "beat": "reply",
+   "choice": "wishwell",
+   "personality": "any",
+   "text": "Thanks, {agent}. Honestly. Maybe our paths will cross again one day."
+  },
+  {
+   "id": "M124",
+   "kind": "parting",
+   "beat": "reply",
+   "choice": "wishwell",
+   "personality": "any",
+   "text": "That's decent of you. I won't forget it."
+  },
+  {
+   "id": "M125",
+   "kind": "parting",
+   "beat": "reply",
+   "choice": "wishwell",
+   "personality": "loyal",
+   "text": "You're making this harder, you know. Thank you. For everything, really."
+  },
+  {
+   "id": "M126",
+   "kind": "parting",
+   "beat": "reply",
+   "choice": "wishwell",
+   "personality": "hothead",
+   "text": "Yeah... well. Good luck to you too, I suppose."
+  },
+  {
+   "id": "M127",
+   "kind": "parting",
+   "beat": "reply",
+   "choice": "wishwell",
+   "personality": "mercenary",
+   "text": "Nice of you. Business is business, though. See you around."
+  },
+  {
+   "id": "M128",
+   "kind": "parting",
+   "beat": "reply",
+   "choice": "reconsider",
+   "personality": "any",
+   "text": "No. I've made up my mind. Please don't make this harder than it is."
+  },
+  {
+   "id": "M129",
+   "kind": "parting",
+   "beat": "reply",
+   "choice": "reconsider",
+   "personality": "any",
+   "text": "It's done, {agent}. The papers are signed."
+  },
+  {
+   "id": "M130",
+   "kind": "parting",
+   "beat": "reply",
+   "choice": "reconsider",
+   "personality": "hothead",
+   "text": "Change my mind? You had months to change my mind!"
+  },
+  {
+   "id": "M131",
+   "kind": "parting",
+   "beat": "reply",
+   "choice": "reconsider",
+   "personality": "loyal",
+   "text": "Part of me wishes you could. But it's too late for that now."
+  },
+  {
+   "id": "M132",
+   "kind": "parting",
+   "beat": "reply",
+   "choice": "reconsider",
+   "personality": "professional",
+   "text": "I appreciate the effort, but the decision is final. Let's keep it professional."
+  },
+  {
+   "id": "M133",
+   "kind": "parting",
+   "beat": "reply",
+   "choice": "reconsider",
+   "personality": "mercenary",
+   "text": "Unless you're offering me something you couldn't before? No? Then no."
+  },
+  {
+   "id": "M134",
+   "kind": "freeagent",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "My contract at {oldclub} has run out, {agent}. I'm a free agent. Honestly, I didn't see this coming. What happens now?"
+  },
+  {
+   "id": "M135",
+   "kind": "freeagent",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "So that's it, no more {oldclub}. No club, nothing. Please tell me you've got a plan."
+  },
+  {
+   "id": "M136",
+   "kind": "freeagent",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "No contract? After everything I gave {oldclub}? This is a joke. Get me sorted, and fast!"
+  },
+  {
+   "id": "M137",
+   "kind": "freeagent",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "I liked it at {oldclub}. My family liked it. Now I've got nowhere to train on Monday. I hate this."
+  },
+  {
+   "id": "M138",
+   "kind": "freeagent",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "Me, a free agent? Clubs should be queuing round the block. Make sure they all know I'm available."
+  },
+  {
+   "id": "M139",
+   "kind": "freeagent",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "My deal at {oldclub} has expired. I'll keep training on my own. Tell me what you need from me."
+  },
+  {
+   "id": "M140",
+   "kind": "freeagent",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "I really thought {oldclub} would keep me. It hurts. I'm counting on you now."
+  },
+  {
+   "id": "M141",
+   "kind": "freeagentglad",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "My contract at {oldclub} is over, {agent}! I'm free. Now we can look for a new club, a proper one."
+  },
+  {
+   "id": "M142",
+   "kind": "freeagentglad",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "Free agent! I won't miss {oldclub} one bit. Let's find somewhere I'm actually wanted."
+  },
+  {
+   "id": "M143",
+   "kind": "freeagentglad",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "No transfer fee on my head now. That money can go into my wages instead. Let's go shopping."
+  },
+  {
+   "id": "M144",
+   "kind": "freeagentglad",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "A clean slate! Any country, any league. Where shall we try, {agent}?"
+  },
+  {
+   "id": "M145",
+   "kind": "freeagentglad",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "Finally out of {oldclub}! Best news I've had all year. Now find me a club that appreciates me."
+  },
+  {
+   "id": "M146",
+   "kind": "freeagentglad",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "Free agent! I can already picture the unveiling. Let's make it a big one, {agent}."
+  },
+  {
+   "id": "M147",
+   "kind": "freeagentglad",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "My time at {oldclub} is done, and frankly it's for the best. Let's plan the next step properly."
+  },
+  {
+   "id": "M148",
+   "kind": "freeagent",
+   "beat": "reply",
+   "choice": "reassure",
+   "personality": "any",
+   "text": "Okay. Okay, that helps. I trust you."
+  },
+  {
+   "id": "M149",
+   "kind": "freeagent",
+   "beat": "reply",
+   "choice": "reassure",
+   "personality": "any",
+   "text": "Thanks, {agent}. I needed to hear that."
+  },
+  {
+   "id": "M150",
+   "kind": "freeagent",
+   "beat": "reply",
+   "choice": "reassure",
+   "personality": "homebody",
+   "text": "Thank you. My family will be relieved too."
+  },
+  {
+   "id": "M151",
+   "kind": "freeagent",
+   "beat": "reply",
+   "choice": "reassure",
+   "personality": "hothead",
+   "text": "You'd better be right. But fine, I'll calm down."
+  },
+  {
+   "id": "M152",
+   "kind": "freeagent",
+   "beat": "reply",
+   "choice": "honest",
+   "personality": "any",
+   "text": "Right. Not what I wanted to hear, but I'd rather know."
+  },
+  {
+   "id": "M153",
+   "kind": "freeagent",
+   "beat": "reply",
+   "choice": "honest",
+   "personality": "any",
+   "text": "Fair enough. I'll stay ready. Just keep me posted."
+  },
+  {
+   "id": "M154",
+   "kind": "freeagent",
+   "beat": "reply",
+   "choice": "honest",
+   "personality": "professional",
+   "text": "Good. I prefer it straight. I'll be in the best shape of my life when the call comes."
+  },
+  {
+   "id": "M155",
+   "kind": "freeagent",
+   "beat": "reply",
+   "choice": "honest",
+   "personality": "showman",
+   "text": "A little while? For me? Hm. Well, make it a short little while."
+  },
+  {
+   "id": "M156",
+   "kind": "freeagentglad",
+   "beat": "reply",
+   "choice": "reassure",
+   "personality": "any",
+   "text": "That's what I like to hear. Let's get to work."
+  },
+  {
+   "id": "M157",
+   "kind": "freeagentglad",
+   "beat": "reply",
+   "choice": "reassure",
+   "personality": "any",
+   "text": "Brilliant. This feels like a fresh start already."
+  },
+  {
+   "id": "M158",
+   "kind": "freeagentglad",
+   "beat": "reply",
+   "choice": "reassure",
+   "personality": "mercenary",
+   "text": "As long as the next deal is a big one, I'm happy."
+  },
+  {
+   "id": "M159",
+   "kind": "freeagentglad",
+   "beat": "reply",
+   "choice": "reassure",
+   "personality": "adventurer",
+   "text": "Exciting! Surprise me, {agent}."
+  },
+  {
+   "id": "M160",
+   "kind": "freeagentglad",
+   "beat": "reply",
+   "choice": "honest",
+   "personality": "any",
+   "text": "That's fine. I'd rather wait for the right club than rush into the wrong one."
+  },
+  {
+   "id": "M161",
+   "kind": "freeagentglad",
+   "beat": "reply",
+   "choice": "honest",
+   "personality": "any",
+   "text": "Understood. I'm just glad to be out of there."
+  },
+  {
+   "id": "M162",
+   "kind": "freeagentglad",
+   "beat": "reply",
+   "choice": "honest",
+   "personality": "professional",
+   "text": "Sensible. Let's do it properly this time."
+  },
+  {
+   "id": "M163",
+   "kind": "freeagentglad",
+   "beat": "reply",
+   "choice": "honest",
+   "personality": "hothead",
+   "text": "A while? Fine. Anything is better than another season at {oldclub}."
   }
  ],
  "choices": [
@@ -2373,6 +3133,42 @@ const DIALOGUE_DATA = {
    "choice": "decline",
    "label": "Politely decline",
    "hint": "He'll notice."
+  },
+  {
+   "scene": "comeback",
+   "choice": "praise",
+   "label": "Welcome him back in style",
+   "hint": "Make a big deal of it. Some love the fuss."
+  },
+  {
+   "scene": "comeback",
+   "choice": "modest",
+   "label": "Ease him back in",
+   "hint": "Patience first. No pressure on him."
+  },
+  {
+   "scene": "parting",
+   "choice": "wishwell",
+   "label": "Wish him well",
+   "hint": "He's gone either way. A gracious goodbye can still help your name."
+  },
+  {
+   "scene": "parting",
+   "choice": "reconsider",
+   "label": "Ask him to reconsider",
+   "hint": "Worth a try?"
+  },
+  {
+   "scene": "freeagent",
+   "choice": "reassure",
+   "label": "Reassure him",
+   "hint": "Some players want to hear it'll be fine."
+  },
+  {
+   "scene": "freeagent",
+   "choice": "honest",
+   "label": "Be honest with him",
+   "hint": "Others want it straight."
   }
  ]
 };

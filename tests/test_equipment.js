@@ -60,9 +60,11 @@ check('the Multifunctional Strength Machine is gone', !by.strength_machine);
 check('Plyo Boxes: same price as Dumbbells, same effect', by.plyo_boxes && by.plyo_boxes.price === by.dumbbells.price && same(by.plyo_boxes, by.dumbbells));
 check('Kettlebells: twice the Dumbbells, same effect', by.kettlebells && by.kettlebells.price === 2 * by.dumbbells.price && same(by.kettlebells, by.dumbbells));
 check('Weight Bench: twice the Kettlebells, same effect', by.weight_bench && by.weight_bench.price === 2 * by.kettlebells.price && same(by.weight_bench, by.dumbbells));
-const OLD_MACHINE = { dev: 0.5, injury: -0.25, rep: 1 };
+// since Dec 2026 equipment protects body areas instead of a flat -0.25% (test_injury_equipment.js);
+// the machines keep the old machine's development and reputation
+const OLD_MACHINE = { dev: 0.5, injury: 0, rep: 1 };
 for (const [id, price] of [['squat_rack', 15000], ['functional_trainer', 20000], ['leg_curl', 10000], ['leg_extension', 10000]])
-    check(`${by[id] ? by[id].name : id}: €${price}, the old machine's effect`, by[id] && by[id].price === price && same(by[id], OLD_MACHINE));
+    check(`${by[id] ? by[id].name : id}: €${price}, the old machine's dev and rep, plus body-area protection`, by[id] && by[id].price === price && same(by[id], OLD_MACHINE) && !!by[id].protect);
 
 const full = JSON.parse(run(`
     var st = Upgrades.facState(); st.items = [];
@@ -72,7 +74,7 @@ const full = JSON.parse(run(`
     st.items = [];
     return JSON.stringify({ before: before, after: after });`));
 check(`a full equipment shelf: +${full.after.dev}% development, +${full.after.rep} rep limit, ${full.after.inj}% injury`,
-    full.after.dev === 5 && full.after.rep === 5 && full.after.inj === -3.5);
+    full.after.dev === 5 && full.after.rep === 5 && full.after.inj === -1);   // only the First-Aid Kit is flat now
 
 // buying works for the new items, once each
 const buy = JSON.parse(run(`

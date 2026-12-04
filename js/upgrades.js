@@ -294,22 +294,31 @@ Object.assign(UPGRADE_ART, {
 
 if (typeof window !== 'undefined') { window.Upgrades = Upgrades; }
 // ===================== Equipment, facilities & staff (non-sequential) =====================
+// Injury prevention by body part (Dec 2026, injury-equipment-changes.md):
+//  - `injury` is the flat % change to EVERY injury (First-Aid Kit, physios, Training Ground, Medical Center);
+//  - `protect` lowers injuries to one body area (the `region` of js/injuries-data.js): 0.15 = 15% of them
+//    are prevented. Several items stack multiplicatively, capped at PROTECT_CAP. Contact injuries
+//    (bruises, fractures) can't be trained away, see INJ.NO_PREVENT in js/simulation.js;
+//  - `equipBoost` (Gym) makes every `protect` value 25% stronger;
+//  - `muscleHeal` (Pool) shortens new muscle and back injuries by 10%.
+const PROTECT_CAP = 0.40;
+const INJ_REGIONS = ['thigh', 'knee', 'ankle', 'hip-groin', 'lower-leg', 'foot', 'back', 'head', 'upper-body'];
 const EQUIPMENT = [
     // Equipment, cheapest first. The four machines replaced the one Multifunctional Strength
-    // Machine (saves that owned it were given the Leg Curl Machine: same price, same effect).
-    { id: 'resistance_bands', name: 'Resistance Bands', price: 250, dev: 0.5, injury: -0.25, rep: 0, expiresWeeks: 52 },
-    { id: 'dumbbells', name: 'Dumbbells', price: 1000, dev: 0.5, injury: -0.25, rep: 0 },
-    { id: 'plyo_boxes', name: 'Plyo Boxes', price: 1000, dev: 0.5, injury: -0.25, rep: 0 },
-    { id: 'kettlebells', name: 'Kettlebells', price: 2000, dev: 0.5, injury: -0.25, rep: 0 },
-    { id: 'treadmills', name: 'Treadmills', price: 2500, dev: 0.5, injury: -0.25, rep: 1 },
-    { id: 'weight_bench', name: 'Weight Bench', price: 4000, dev: 0.5, injury: -0.25, rep: 0 },
-    { id: 'leg_curl', name: 'Leg Curl Machine', price: 10000, dev: 0.5, injury: -0.25, rep: 1 },
-    { id: 'leg_extension', name: 'Leg Extension Machine', price: 10000, dev: 0.5, injury: -0.25, rep: 1 },
-    { id: 'squat_rack', name: 'Squat Rack', price: 15000, dev: 0.5, injury: -0.25, rep: 1 },
-    { id: 'functional_trainer', name: 'Functional Trainer', price: 20000, dev: 0.5, injury: -0.25, rep: 1 },
+    // Machine (saves that owned it were given the Leg Curl Machine).
+    { id: 'resistance_bands', name: 'Resistance Bands', price: 250, dev: 0.5, injury: 0, rep: 0, expiresWeeks: 52, protect: { 'hip-groin': 0.10, ankle: 0.05 } },
+    { id: 'dumbbells', name: 'Dumbbells', price: 1000, dev: 0.5, injury: 0, rep: 0, protect: { back: 0.05 } },
+    { id: 'plyo_boxes', name: 'Plyo Boxes', price: 1000, dev: 0.5, injury: 0, rep: 0, protect: { ankle: 0.10, knee: 0.05 } },
+    { id: 'kettlebells', name: 'Kettlebells', price: 2000, dev: 0.5, injury: 0, rep: 0, protect: { 'hip-groin': 0.05, back: 0.05 } },
+    { id: 'treadmills', name: 'Treadmills', price: 2500, dev: 0.5, injury: 0, rep: 1, protect: { 'lower-leg': 0.10 } },
+    { id: 'weight_bench', name: 'Weight Bench', price: 4000, dev: 0.5, injury: 0, rep: 0, protect: { 'upper-body': 0.15 } },
+    { id: 'leg_curl', name: 'Leg Curl Machine', price: 10000, dev: 0.5, injury: 0, rep: 1, protect: { thigh: 0.15 } },
+    { id: 'leg_extension', name: 'Leg Extension Machine', price: 10000, dev: 0.5, injury: 0, rep: 1, protect: { knee: 0.08, thigh: 0.05 } },
+    { id: 'squat_rack', name: 'Squat Rack', price: 15000, dev: 0.5, injury: 0, rep: 1, protect: { knee: 0.10, thigh: 0.05 } },
+    { id: 'functional_trainer', name: 'Functional Trainer', price: 20000, dev: 0.5, injury: 0, rep: 1, protect: { back: 0.10, 'hip-groin': 0.05 } },
     { id: 'first_aid', name: 'First-Aid Kit', price: 250, dev: 0, injury: -1, rep: 0, expiresWeeks: 52 },
-    { id: 'gym', name: 'Gym', price: 2000000, weekly: 15000, dev: 2, injury: -1, rep: 2, facility: true },
-    { id: 'pool', name: 'Swimming Pool', price: 4000000, weekly: 35000, dev: 2, injury: -1, rep: 2, facility: true },
+    { id: 'gym', name: 'Gym', price: 2000000, weekly: 15000, dev: 2, injury: 0, rep: 2, facility: true, equipBoost: 0.25 },
+    { id: 'pool', name: 'Swimming Pool', price: 4000000, weekly: 35000, dev: 2, injury: 0, rep: 2, facility: true, muscleHeal: 0.10 },
     { id: 'training_ground', name: 'Training Ground', price: 10000000, weekly: 80000, dev: 5, injury: 1, rep: 3, facility: true },
     { id: 'medical_center', name: 'Medical Center', price: 10000000, weekly: 120000, dev: 0, injury: -10, rep: 3, facility: true },
 ];
@@ -339,7 +348,11 @@ Object.assign(Upgrades, {
         GameState.agency.balance -= e.price; GameState.addFinance('Upgrades', -e.price);
         this.facState().items.push({ id, expiresWeek: e.expiresWeeks ? GameState.absWeek() + e.expiresWeeks : null });
         GameState.addLog(this._t('upg.log.boughtItem', { name, price: UI.money(e.price) }, 'Bought {name} (€{price}).'), 'money');
-        const eff = [e.dev ? `+${e.dev}% development` : '', e.injury ? `${e.injury > 0 ? '+' : ''}${e.injury}% injury risk` : '', e.rep ? `+${e.rep} rep limit` : '', e.expiresWeeks ? `lasts ${e.expiresWeeks} weeks` : ''].filter(Boolean).join(', ');
+        // translated fragments (they start with ", "), so the first separator is dropped
+        const eff = (this.injuryEffects(e).map(t => ', ' + t).join('')
+            + (e.dev ? this._t('upg.frag.dev', { n: e.dev }, ', +{n}% development') : '')
+            + (e.rep ? this._t('upg.frag.rep', { n: e.rep }, ', +{n} rep limit') : '')
+            + (e.expiresWeeks ? this._t('upg.frag.lasts', { w: e.expiresWeeks }, ', lasts {w} weeks') : '')).replace(/^,\s*/, '');
         return { ok: true, message: this._t('upg.ok.item', { name, effect: eff }, '{name} added. {effect}.') };
     },
     sellNoteEquip() {},
@@ -355,7 +368,7 @@ Object.assign(Upgrades, {
         // The three perks are optional, so each is its own fragment rather than one sentence with
         // holes in it — a language may order or punctuate them differently.
         const extras = (s.dev ? this._t('upg.frag.dev', { n: s.dev }, ', +{n}% development') : '')
-            + (s.injury ? this._t('upg.frag.injury', { n: s.injury }, ', {n}% injury risk') : '')
+            + this.injuryEffects(s).map(t => ', ' + t).join('')
             + (s.rep ? this._t('upg.frag.rep', { n: s.rep }, ', +{n} rep limit') : '');
         return { ok: true, message: this._t('upg.ok.staffHired', { name: this.itemName(s), weekly: UI.money(s.weekly), yearly: this.equipName(s.yearly), extras },
             '{name} hired — €{weekly}/wk. They restock {yearly} every year{extras}.') };
@@ -380,6 +393,41 @@ Object.assign(Upgrades, {
     weeklyFacCost() { let c = 0; this.ownedEquipment().forEach(e => { if (e.facility) c += (e.weekly || 0); }); const st = this.facState(); c += st.physios * this.staffById('physio').weekly + st.trainers * this.staffById('trainer').weekly; return c; },
     devSpeedMult() { return 1 + this.facDevBonus() / 100; },
     injuryRiskMult() { return Math.max(0.1, Math.min(2, 1 + this.facInjuryBonus() / 100)); },
+
+    // ---- body-part protection ----
+    // How much of one body area's injuries your equipment prevents (0..PROTECT_CAP). withGym: as if you
+    // owned the Gym already (the "With a Gym" preview on the equipment screen).
+    regionProtection(region, withGym) {
+        if (!region) return 0;
+        const owned = this.ownedEquipment();
+        let boost = 1 + owned.reduce((s, e) => s + (e.equipBoost || 0), 0);
+        if (withGym && !this.ownsEquip('gym')) boost += (this.equipById('gym').equipBoost || 0);
+        let keep = 1;
+        owned.forEach(e => {
+            const r = e.protect && e.protect[region];
+            if (r) keep *= 1 - Math.min(0.95, r * boost);
+        });
+        return Math.min(PROTECT_CAP, 1 - keep);
+    },
+    // every protected body area, highest first: [{ region, pct (whole %), max }]
+    protectionList(withGym) {
+        return INJ_REGIONS.map(region => { const v = this.regionProtection(region, withGym); return { region, v, pct: Math.round(v * 100), max: v >= PROTECT_CAP - 1e-9 }; })
+            .filter(x => x.pct > 0).sort((a, b) => b.v - a.v);
+    },
+    // Pool: the share by which new muscle and back injuries are shortened
+    muscleHeal() { return this.ownedEquipment().reduce((s, e) => s + (e.muscleHeal || 0), 0); },
+    regionName(region) { return this._t('inj.region.' + region, null, region); },
+    // The injury effect of an item or a staff role, built from its data, so changing a number in
+    // EQUIPMENT changes the card. Parts: [text], joined by the caller.
+    injuryEffects(e) {
+        const out = [], pc = n => Math.round(n * 100);
+        if (e.protect) Object.keys(e.protect).forEach(r => out.push(this._t('upg.eff.region', { region: this.regionName(r), n: pc(e.protect[r]) }, '{region} injuries −{n}%')));
+        if (e.equipBoost) out.push(this._t('upg.eff.equipBoost', { n: pc(e.equipBoost) }, 'All equipment protection +{n}%'));
+        if (e.muscleHeal) out.push(this._t('upg.eff.muscleHeal', { n: pc(e.muscleHeal) }, 'Muscle & back injuries heal {n}% faster'));
+        if (e.injury && e.id === 'physio') out.push(this._t('upg.eff.perPhysio', { n: Math.abs(e.injury) }, 'All injuries −{n}% per physio'));
+        else if (e.injury) out.push(this._t('upg.eff.all', { n: (e.injury > 0 ? '+' : '−') + Math.abs(e.injury) }, 'All injuries {n}%'));
+        return out;
+    },
 
     consumableWeeks(id) { const e = this.equipById(id); return (e && e.expiresWeeks) || 52; },
     // Weeks left on an owned consumable, or null if it never expires. Old saves stored the season

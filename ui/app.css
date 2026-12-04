@@ -113,6 +113,20 @@ button { font-family: inherit; }
 .fx-home.fx-adv, .fx-away.fx-adv { color: var(--accent); font-weight: var(--weight-semibold); }
 .fx-score { flex: none; min-width: 40px; text-align: center; font-weight: var(--weight-semibold); color: var(--text); }
 .fixture--labeled .fx-label { flex: none; width: 40px; font-size: var(--fs-xs); color: var(--text-faint); }
+/* your clients in the match, at the very edge of each side (MatchView): accent = played (tap for their
+   stats), grey = at the club for a match still to come, empty = none (keeps the names aligned) */
+.fx-cnt { flex: none; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-xs); font-weight: var(--weight-semibold); border-radius: 6px; padding: 0; border: 0; background: none; font-variant-numeric: tabular-nums; }
+.fx-cnt--on { background: var(--accent-tint); color: var(--accent-text); border: 1px solid var(--accent-border); cursor: pointer; }
+.fx-cnt--soon { color: var(--text-faint); border: 1px dashed var(--line-strong); }
+/* the match sheet's team switch: a knob that slides between the two sides */
+.mv-switch { position: relative; display: flex; background: var(--surface-raised); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.mv-switch button { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 10px; background: none; border: 0; padding: 7px 10px; font: inherit; font-size: var(--fs-sm); color: var(--text-secondary); cursor: pointer; }
+/* the count beside each team: a gold box, like the fixture lists' badges */
+.mv-switch button b.mv-n { flex: none; min-width: 20px; height: 20px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; border-radius: 6px; background: var(--accent-tint); border: 1px solid var(--accent-border); color: var(--accent-text); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.mv-team { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mv-knob { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 999px; background: var(--accent-tint); border: 1px solid var(--accent-border); transition: transform .22s ease; }
+.mv-switch.is-away .mv-knob { transform: translateX(100%); }
+.mv-switch:not(.is-away) button:first-child, .mv-switch.is-away button:last-child { color: var(--text); font-weight: var(--weight-semibold); }
 /* Groups the 1-3 .fixture rows that make up a single tie so different ties in the
    same round get one clear separator, instead of every leg bordering the next. */
 .tie-block .fixture { border-bottom: none; }
@@ -319,6 +333,17 @@ button { font-family: inherit; }
 .pt-status { flex: 0 100 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }   /* gives way first */
 .pt-status--on { color: var(--accent); font-weight: var(--weight-semibold); }
 .ht-total > .ht-row { color: var(--text); font-weight: var(--weight-semibold); }
+/* GridTable (Client History, a competition's Clients tab, a league's Stats tab): columns set per view
+   inline, every header a sort button */
+.gt-row { display: grid; column-gap: 5px; align-items: center; font-size: var(--fs-sm); color: var(--text-secondary); }
+.gt-h { background: none; border: 0; padding: 2px 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.gt-h--n { justify-content: flex-end; text-align: right; letter-spacing: -0.2px; }
+.gt-h.is-on { color: var(--accent-text); font-weight: var(--weight-semibold); }
+.gt-h .ti { font-size: 13px; }
+.gt-arrow { font-size: 8px; }
+.gt-unit { font-size: 9px; color: var(--text-faint); margin-left: 1px; }
+.gt-clubs { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; }
+.gt-clubs a { color: var(--text-muted); text-decoration: none; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 /* club page, season list: the final position boxed green (promoted) / red (relegated), the row faintly tinted */
 .ch-pos { display: inline-block; min-width: 38px; text-align: center; padding: 2px 7px; border-radius: 6px; border: 1px solid transparent; font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
 .ch-up { color: var(--state-good); background: var(--move-up-tint); border-color: var(--move-up-border); }
@@ -453,3 +478,75 @@ button { font-family: inherit; }
 .flow-return--nav { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 .flow-return .ti { font-size: 18px; }
 .dlg-club { text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* cup / European brackets: each side of a tie with its goals (both legs added up), shootout in brackets */
+.br-box { display: block; width: 100%; box-sizing: border-box; padding: 0; font: inherit; color: inherit; text-align: left; border: 1px solid rgba(128,128,128,.28); border-radius: 8px; overflow: hidden; background: rgba(128,128,128,.06); }
+.br-mine { border-color: var(--accent-border); background: var(--accent-fill); }
+.br-tap { cursor: pointer; }
+.br-sep { display: block; border-top: 1px solid rgba(128,128,128,.28); }
+/* before each club: your clients who played for it in the tie (gold) or at the club, tie to come (dashed) */
+.br-cnt { flex: none; width: 16px; height: 16px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; font-size: 10px; font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+.br-cnt--on { background: var(--accent-tint); border: 1px solid var(--accent-border); color: var(--accent-text); }
+.br-cnt--soon { border: 1px dashed var(--line-strong); color: var(--text-faint); }
+.br-side { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 8px; font-size: var(--fs-sm); white-space: nowrap; }
+.br-name { flex: 1; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.br-g { flex: none; font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.br-g small { font-weight: 400; color: var(--text-faint); }
+.br-win { font-weight: var(--weight-semibold); color: #16A34A; }
+.br-win .br-g { color: #16A34A; }
+.br-tbd { color: var(--text-secondary); }
+/* club page, Fixtures tab: week + competition over each match, a thin result strip on the left edge */
+.cf-item { padding: 6px 0 2px; border-bottom: .5px solid var(--line-faint); border-left: 3px solid transparent; margin-left: -10px; padding-left: 7px; }
+.cf-item:last-child { border-bottom: none; }
+.cf-item .fixture { border-bottom: none; padding: 4px 0 6px; }
+.cf-item .frow { border-bottom: none; }
+.cf-meta { font-size: var(--fs-xs); color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cf-w { border-left-color: var(--state-good); }
+.cf-d { border-left-color: var(--text-faint); }
+.cf-l { border-left-color: var(--state-bad); }
+/* Records (Client Records, a competition's Records tab): category chips, a headline card, rows with the
+   number first in a fixed gold column (nothing can push it off the screen), competition tiles, a sheet */
+.rk-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 var(--space-4); }   /* wraps: every category, the chosen one included, stays in view */
+.rk-chip { flex: none; font: inherit; font-size: var(--fs-sm); padding: 8px 12px; min-height: 36px; border-radius: 999px; white-space: nowrap; cursor: pointer; background: var(--surface-raised); border: 1px solid var(--line-strong); color: var(--text-secondary); }
+.rk-chip.is-on { background: var(--accent-tint); border-color: var(--accent-border); color: var(--accent); font-weight: var(--weight-semibold); }
+.rk-hero { display: block; width: 100%; box-sizing: border-box; text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--surface); border: 1px solid var(--accent-border); border-radius: 14px; padding: 14px; }
+.rk-hhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.rk-htxt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rk-caps { text-transform: uppercase; letter-spacing: var(--tracking-caps); font-size: var(--fs-xs); color: var(--text-secondary); }
+.rk-hname { font-size: var(--fs-lg); font-weight: var(--weight-semibold); color: var(--text); overflow-wrap: anywhere; }
+.rk-hsub { font-size: var(--fs-sm); color: var(--text-muted); }
+.rk-hval { flex: none; font-size: 38px; line-height: 1; font-weight: var(--weight-semibold); color: var(--gold); font-variant-numeric: tabular-nums; }
+.rk-runners { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.rk-runner { display: flex; align-items: center; gap: 8px; font-size: var(--fs-md); color: var(--text-secondary); }
+.rk-rname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-rval { flex: none; color: var(--text-bright); font-variant-numeric: tabular-nums; }
+.rk-rank { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-xs); background: var(--surface-raised); color: var(--text-secondary); }
+.rk-rank--1 { background: rgba(232,196,104,.18); color: var(--gold); font-weight: var(--weight-semibold); }
+.rk-sec { margin-top: var(--space-4); }
+.rk-list { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 2px 12px; }
+.rk-row { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; padding: 11px 0; background: none; border: 0; border-bottom: .5px solid var(--line-faint); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.rk-row:last-child { border-bottom: none; }
+.rk-val { flex: none; width: 64px; text-align: center; font-size: 19px; font-weight: var(--weight-semibold); color: var(--gold); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.15; }
+.rk-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rk-label { font-size: var(--fs-md); color: var(--text); overflow-wrap: anywhere; }
+.rk-who { font-size: var(--fs-sm); color: var(--text-muted); overflow-wrap: anywhere; }
+.rk-chev { flex: none; color: var(--text-faint); font-size: 14px; }
+.rk-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rk-tile { display: flex; flex-direction: column; gap: 3px; min-width: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.rk-tile--wide { grid-column: span 2; flex-direction: row; align-items: center; gap: 12px; background: var(--accent-fill); border-color: var(--accent-border); }
+.rk-tcomp { font-size: var(--fs-xs); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk-tval { flex: none; font-size: 22px; font-weight: var(--weight-semibold); color: var(--gold); font-variant-numeric: tabular-nums; }
+.rk-twho { font-size: var(--fs-sm); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk-sheet { display: flex; flex-direction: column; }
+.rk-srow { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: .5px solid var(--line-faint); color: inherit; text-decoration: none; }
+.rk-srow:last-child { border-bottom: none; }
+.rk-sval { flex: none; font-size: var(--fs-lg); color: var(--text-bright); font-variant-numeric: tabular-nums; }
+.rk-sval--1 { color: var(--gold); font-weight: var(--weight-semibold); }
+.rk-bars { display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-2); }
+.rk-bar { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 7fr) 36px; align-items: center; gap: 8px; font-size: var(--fs-sm); }
+.rk-bk { color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk-bt { height: 8px; border-radius: 4px; background: var(--surface-raised); overflow: hidden; display: block; }
+.rk-bt span { display: block; height: 100%; border-radius: 4px; background: var(--gold); }
+.rk-bv { text-align: right; font-variant-numeric: tabular-nums; }
+.rk-bex { font-size: var(--fs-xs); color: var(--text-faint); margin: -4px 0 2px; }
+/* the score of a match your clients played in opens its match sheet: a faint gold pill marks it */
+.fx-score--tap { font: inherit; font-weight: var(--weight-semibold); color: var(--text); background: var(--accent-fill); border: 1px solid var(--accent-border); border-radius: 7px; padding: 2px 6px; cursor: pointer; }

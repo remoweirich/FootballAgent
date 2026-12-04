@@ -1,9 +1,21 @@
 // ============================================================
-//  Club profile — honours, recent finishes, your clients there.
+//  Club profile in three tabs: Overview (relationship, honours, recent finishes, best in Europe),
+//  Fixtures (the season's matches in every competition, with your clients' counts and match sheets)
+//  and Clients (the history table, this season or all time).
 // ============================================================
 const ClubScreen = {
-    state: { sort: 'apps', dir: 'desc', pos: 'all', mode: 'season' },
+    state: { tab: 'overview', sort: 'apps', col: 'apps', dir: 'desc', pos: 'all', mode: 'season' },
+    VIEWS: {
+        apps: [['apps', 'gcs', 'assists', 'seasons', 'avg'], 'apps'],
+        goals: [['apps', 'goals', 'gpg', 'gapg', 'avg'], 'goals'],
+        assists: [['apps', 'assists', 'apg', 'gapg', 'avg'], 'assists'],
+        cs: [['apps', 'cs', 'gpcs', 'assists', 'avg'], 'cs'],
+        avg: [['apps', 'gcs', 'assists', 'yellow', 'red', 'avg'], 'avg'],
+        titles: [['seasons', 'apps', 'titles', 'avg'], 'titles'],
+        discipline: [['apps', 'yellow', 'red', 'disc'], 'disc'],
+    },
     render(el, clubId) {
+        if (Router.isFreshNav) this.state.tab = 'overview';
         const c = Clubs.getClubById(clubId);
         if (!c) {
             // European guest clubs (pooled associations 10-55) exist only in the UEFA competitions,
@@ -80,31 +92,138 @@ const ClubScreen = {
                 rowsData.push(row(p, agg, { current, seasons: ys.length, titles: (p.trophies || []).filter(tr => tr.clubId === clubId).length, sub, status }));
             }
         });
-        // your current clients here first, then the chosen order
-        const shown = PlayerTable.filterSort(rowsData, this.state).sort((a, b) => (b.current ? 1 : 0) - (a.current ? 1 : 0));
-        const clientRows = shown.length ? PlayerTable.html(shown, this.state)
+        const view = this.VIEWS[this.state.sort] ? this.state.sort : 'apps';
+        if (!this.state.col) this.state.col = this.VIEWS[view][1];
+        const shown = GridTable.sort(rowsData.filter(r => this.state.pos === 'all' || (PlayerTable.POSGROUP[r.p.position] || 'MID') === this.state.pos), this.VIEWS[view][0], this.state);
+        const cid = UI.jsArg(clubId);
+        const clientRows = shown.length ? GridTable.html({ rows: shown, cols: this.VIEWS[view][0], st: this.state, onSort: `ClubScreen.sortBy.bind(ClubScreen,'${cid}')`,
+                current: r => r.current, sub: r => `${r.sub ? `<span class="pt-t">${UI.esc(r.sub)}</span>` : ''}${r.status || ''}` })
             : `<p class="muted">${mode === 'season' ? I18n.t('club.noneSeason') : I18n.t('club.noneAll')}</p>`;
 
-        el.innerHTML = `
-        <div class="flex-row" style="margin-bottom:var(--space-4)">${UI.crest(c, true)}<span style="font-size:var(--fs-2xl);font-weight:var(--weight-semibold)">${UI.esc(c.name)}</span></div>
-        <p class="hint" style="margin-top:-8px" data-wt="club-rep"><a href="#leagues" onclick="LeaguesScreen.openFor('${c.division}');return false" style="color:var(--info-text);text-decoration:underline;text-underline-offset:2px">${c.divisionName}</a> · ${I18n.t('common.reputation')} ${c.reputation}</p>
-        <div style="margin:var(--space-2) 0 var(--space-4)">${UI.relBadge(c.id)}</div>
+        const tab = ['overview', 'fixtures', 'clients'].includes(this.state.tab) ? this.state.tab : 'overview';
+        const tabs = `<div class="tab-bar tab-bar--sticky" style="margin:var(--space-3) 0 var(--space-4)">${[['overview', I18n.t('club.tab.overview')], ['fixtures', I18n.t('club.tab.fixtures')], ['clients', I18n.t('club.tab.clients')]].map(([k, l]) => `<button class="tab ${tab === k ? 'is-active' : ''}" onclick="ClubScreen.setTab('${cid}','${k}')">${l}</button>`).join('')}</div>`;
+        const overview = `<div style="margin:0 0 var(--space-4)">${UI.relBadge(c.id)}</div>
         <div class="section-label">${I18n.t('club.honours')}</div>
         <div style="margin:var(--space-2) 0 var(--space-4)">${honours}</div>
         <div class="section-label">${I18n.t('club.recentFinishes')}</div>
         <div class="fcard" style="margin-top:var(--space-2);max-height:300px;overflow-y:auto">${finishes}</div>
         ${euBestHTML}
-        <a class="gbtn" style="margin-top:var(--space-3)" href="${Router.link('comphist', c.division)}"><i class="ti ti-history"></i>${I18n.t('club.divHistory', { div: c.divisionName })}</a>
-        <div class="section-label">${I18n.t('club.yourClients')}</div>
-        <div class="chip-row" style="margin:var(--space-2) 0 var(--space-3)">
-            <button class="htog ${mode === 'season' ? 'is-on' : ''}" onclick="ClubScreen.setMode('${UI.jsArg(clubId)}','season')">${I18n.t('club.currentSeason')}</button>
-            <button class="htog ${mode === 'all' ? 'is-on' : ''}" onclick="ClubScreen.setMode('${UI.jsArg(clubId)}','all')">${I18n.t('club.allTime')}</button>
+        <a class="gbtn" style="margin-top:var(--space-3)" href="${Router.link('comphist', c.division)}"><i class="ti ti-history"></i>${I18n.t('club.divHistory', { div: c.divisionName })}</a>`;
+        const clients = `<div class="chip-row" style="margin:0 0 var(--space-3)">
+            <button class="htog ${mode === 'season' ? 'is-on' : ''}" onclick="ClubScreen.setMode('${cid}','season')">${I18n.t('club.currentSeason')}</button>
+            <button class="htog ${mode === 'all' ? 'is-on' : ''}" onclick="ClubScreen.setMode('${cid}','all')">${I18n.t('club.allTime')}</button>
         </div>
         <div class="flex-row" style="justify-content:space-between;margin:0 0 var(--space-3);flex-wrap:wrap;gap:var(--space-2)">
-            <div class="chip-row">${PlayerTable.posButtons(this.state, `ClubScreen.setPos.bind(ClubScreen,'${UI.jsArg(clubId)}')`)}</div>
-            ${PlayerTable.sortButton(this.state, `ClubScreen.pickSort.bind(ClubScreen,'${UI.jsArg(clubId)}')`)}
+            <div class="chip-row">${PlayerTable.posButtons(this.state, `ClubScreen.setPos.bind(ClubScreen,'${cid}')`)}</div>
+            <button class="gbtn" onclick="ClubScreen.pickSort('${cid}')" style="flex:none"><i class="ti ti-adjustments"></i>${I18n.t('clienthist.sort.' + view)}<i class="ti ti-chevron-down" style="color:var(--text-faint)"></i></button>
         </div>
         ${clientRows}`;
+
+        el.innerHTML = `
+        <div class="flex-row" style="margin-bottom:var(--space-4)">${UI.crest(c, true)}<span style="font-size:var(--fs-2xl);font-weight:var(--weight-semibold)">${UI.esc(c.name)}</span></div>
+        <p class="hint" style="margin-top:-8px" data-wt="club-rep"><a href="#leagues" onclick="LeaguesScreen.openFor('${c.division}');return false" style="color:var(--info-text);text-decoration:underline;text-underline-offset:2px">${c.divisionName}</a> · ${I18n.t('common.reputation')} ${c.reputation}</p>
+        ${tabs}
+        ${tab === 'fixtures' ? this.fixturesHTML(clubId) : tab === 'clients' ? clients : overview}`;
+    },
+    setTab(clubId, t) { this.state.tab = t; Router.refresh(); },
+
+    // ---------------- Fixtures: this season, every competition ----------------
+    // [{ week, comp, label, h, a, hg, ag (null = to come), scoreText, hidden, group }] in calendar order
+    seasonFixtures(clubId) {
+        const L = GameState.league; if (!L) return [];
+        const out = [], club = Clubs.getClubById(clubId), country = club && club.country;
+        const attendHidden = t => !!(t && t._attendId && typeof Attend !== 'undefined' && Attend.isHidden(t._attendId));
+        const pen = t => t.pens ? ` (${I18n.t('leagues.pens')} ${League.penFixPair(t.pens.h != null ? t.pens.h : t.pens.a, t.pens.h != null ? t.pens.a : t.pens.b).join('–')})` : t.et ? ` (${I18n.t('leagues.etTag')})` : '';
+        const leg = (l, week, comp, label, hidden) => { if (l && (l.h === clubId || l.a === clubId)) out.push({ week, comp, label, h: l.h, a: l.a, hg: hidden ? null : l.hg, ag: hidden ? null : l.ag, hidden }); };
+        // the league: whichever of the country's divisions has this club in its schedule
+        (COUNTRY_DIVS[country] || []).forEach(div => {
+            const S = L.schedule && L.schedule[div]; if (!S || !S.length || !S[0].some(([h, a]) => h === clubId || a === clubId)) return;
+            const finalHidden = typeof Attend !== 'undefined' && Attend.leagueRoundHidden(div);
+            S.forEach((md, i) => md.forEach(([h, a], j) => {
+                if (h !== clubId && a !== clubId) return;
+                const sc = L.results && L.results[div] && L.results[div][i] && L.results[div][i][j];
+                const hidden = finalHidden && i === S.length - 1;
+                out.push({ week: League.mdWeek(S.length, i), comp: div, label: compName(div), h, a, hg: sc && !hidden ? sc[0] : null, ag: sc && !hidden ? sc[1] : null, hidden });
+            }));
+        });
+        // the national cups: every tie played (a group phase as one line: the group's standing)
+        (COUNTRY_CUPS[country] || []).forEach(([key]) => {
+            const C = L[key]; if (!C) return;
+            const comp = LeaguesScreen.CUP_KEY_COMP[key], name = compName(comp);
+            (C.groups || []).forEach((g, gi) => {
+                if (!g.teams.includes(clubId)) return;
+                const t = League._kSort(g.table), pos = t.findIndex(r => r.clubId === clubId), row = t[pos];
+                out.push({ week: 4, comp, label: name, group: { n: gi + 1, pos: pos + 1, pts: row ? row.Pts : 0, played: row ? row.P : 0 } });
+            });
+            (C.results || []).forEach(r => (r.ties || []).forEach(t => {
+                if (t.bye) return;
+                const label = name + ' · ' + (r.roundKey ? I18n.t(r.roundKey) : r.round);
+                if (t.leg1) { leg(t.leg1, r.week, comp, label, false); leg(t.leg2, r.week, comp, label, attendHidden(t)); return; }
+                if (t.h !== clubId && t.a !== clubId) return;
+                const hidden = attendHidden(t);
+                out.push({ week: r.week, comp, label, h: t.h, a: t.a, hg: hidden ? null : t.hg, ag: hidden ? null : t.ag, hidden, scoreText: `${t.hg}–${t.ag}${pen(t)}` });
+            }));
+        });
+        // Europe: qualifying, league phase (results, then the fixtures still to come), knockouts, final
+        const ed = L.europe;
+        if (ed && ed.comps && typeof Europe !== 'undefined') {
+            const cal = Europe.calendar ? Europe.calendar() : {};
+            const wk = (k, i) => { const v = cal[k]; return Array.isArray(v) ? v[i] || v[0] : v; };
+            ['UCL', 'UEL', 'UECL'].forEach(k => {
+                const c = ed.comps[k]; if (!c) return;
+                const name = compName(k);
+                ((c.qual && c.qual.rounds) || []).forEach(r => (r.ties || []).forEach(t => {
+                    const label = name + ' · ' + I18n.t('leagues.roundN', { n: r.round });
+                    if (t.leg1) { leg(t.leg1, r.week, k, label, false); leg(t.leg2, r.week + 1, k, label, false); }
+                    else leg(t, r.week, k, label, false);
+                }));
+                const lp = cal.leaguePhase || [];
+                (c.schedule || []).forEach((md, i) => {
+                    const played = c.mdResults && c.mdResults[i];
+                    const label = name + ' · ' + I18n.t('leagues.matchdayN', { n: i + 1 });
+                    if (played) played.matches.forEach(m => leg(m, lp[i], k, label, false));
+                    else md.forEach(([h, a]) => leg({ h, a, hg: null, ag: null }, lp[i], k, label, false));
+                });
+                [['po', 'knockoutPO', 'leagues.koPlayoffLabel'], ['r16', 'R16', 'leagues.r16Tab'], ['qf', 'QF', 'leagues.qfTab'], ['sf', 'SF', 'leagues.sfTab']].forEach(([rk, ck, lk]) => {
+                    const r = c.ko && c.ko[rk]; if (!r) return;
+                    r.ties.forEach(t => { leg(t.leg1, wk(ck, 0), k, name + ' · ' + I18n.t(lk), false); leg(t.leg2, wk(ck, 1), k, name + ' · ' + I18n.t(lk), false); });
+                });
+                const f = c.ko && c.ko.final;
+                if (f && (f.a === clubId || f.b === clubId)) {
+                    const hidden = attendHidden(f);
+                    out.push({ week: wk('final', 0) || 47, comp: k, label: name + ' · ' + I18n.t('leagues.final'), h: f.a, a: f.b, hg: hidden ? null : f.ag, ag: hidden ? null : f.bg, hidden, scoreText: `${f.ag}–${f.bg}${pen({ pens: f.pens, et: f.et })}` });
+                }
+            });
+        }
+        // play-offs (week 46): every match in this country's play-off structures that involves the club
+        const seen = new Set();
+        const walk = o => {
+            if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o);
+            if (typeof o.h === 'string' && typeof o.a === 'string' && typeof o.hg === 'number' && (o.h === clubId || o.a === clubId)) {
+                const hidden = attendHidden(o);
+                out.push({ week: 46, comp: null, label: I18n.t('leagues.playoffs'), h: o.h, a: o.a, hg: hidden ? null : o.hg, ag: hidden ? null : o.ag, hidden });
+            }
+            Object.values(o).forEach(walk);
+        };
+        const divs = COUNTRY_DIVS[country] || [];
+        divs.forEach(d => walk(L.playoffs && L.playoffs[d]));
+        ['germanReleg', 'swissBarrage', 'frenchBarrage', 'italianPlayout', 'ptPlayoffs', 'bePlayoffs'].forEach(k => walk(L[k]));
+        return out.sort((x, y) => (x.week || 0) - (y.week || 0));
+    },
+    fixturesHTML(clubId) {
+        const list = this.seasonFixtures(clubId);
+        if (!list.length) return `<p class="muted">${I18n.t('club.noFixtures')}</p>`;
+        const lk = id => id === clubId ? `<b style="color:var(--text)">${UI.esc(UI.clubName(id))}</b>` : `<a href="${Router.link('clubs', id)}" style="color:inherit">${UI.esc(UI.clubName(id))}</a>`;
+        const rows = list.map(f => {
+            const meta = `<div class="cf-meta">${f.week ? I18n.t('leagues.wkShort') + ' ' + f.week + ' · ' : ''}${UI.esc(f.label || '')}</div>`;
+            if (f.group) return `<div class="cf-item">${meta}<div class="frow"><span class="frow__k">${I18n.t('leagues.groupN', { n: f.group.n })}</span><span class="frow__v">${UI.ordinal(f.group.pos)} · ${f.group.played}p · ${f.group.pts}pts</span></div></div>`;
+            const played = f.hg != null;
+            const res = played ? (f.h === clubId ? f.hg - f.ag : f.ag - f.hg) : null;
+            const tone = res == null ? '' : res > 0 ? ' cf-w' : res < 0 ? ' cf-l' : ' cf-d';
+            const score = f.hidden ? `<span style="font-size:var(--fs-xs)">${I18n.t('leagues.notPlayedYet')}</span>` : played ? `${f.hg}–${f.ag}` : I18n.t('livesim.vs');
+            return `<div class="cf-item${tone}">${meta}${LeaguesScreen.fxRow({ m: { h: f.h, a: f.a, hg: f.hg, ag: f.ag, comp: f.comp, label: f.label, week: f.week, hidden: f.hidden, scoreText: f.scoreText }, home: lk(f.h), away: lk(f.a), score, scoreCls: played ? '' : 'muted' })}</div>`;
+        }).join('');
+        return `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('club.fixturesHint')}</p><div class="fcard">${rows}</div>`;
     },
     // Best-ever run in each European competition (UCL/UEL/UECL), if the club has ever qualified.
     // a season row's text budget (league name + trophy pills) before the league name falls back to its abbreviation
@@ -157,17 +276,22 @@ const ClubScreen = {
         return `<div class="section-label">${I18n.t('club.bestEurope')}</div><div class="fcard" style="margin-top:var(--space-2)">${rows}</div>`;
     },
     setPos(clubId, id) { this.state.pos = id; Router.refresh(); },
+    sortBy(clubId, col) { GridTable.nextSort(this.state, col); Router.refresh(); },
+    // the view picker, like Client History's: a view sorts by its main column, the current one flips
     pickSort(clubId) {
         this._sortClub = clubId;
-        Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${I18n.t('clienthist.sortTitle')}</div>
-            <div id="sortPickerBody">${PlayerTable.sortPickerRows(this.state, 'ClubScreen.setSort')}</div>
+        Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${I18n.t('clienthist.viewTitle')}</div>
+            <div id="sortPickerBody">${this.sortPickerRows()}</div>
             <button class="btn btn--ghost" style="width:100%;margin-top:var(--space-3)" onclick="Router.closeSheet()">${I18n.t('common.done')}</button>`);
     },
-    // same "stays open" picker as Client History: tapping the current sort flips its direction
+    sortPickerRows() {
+        const v = this.VIEWS[this.state.sort] ? this.state.sort : 'apps';
+        return Object.keys(this.VIEWS).map(id => `<button class="list-row" style="width:100%;background:none;border:0;cursor:pointer;text-align:left" onclick="ClubScreen.setSort('${id}')"><span style="flex:1;color:var(--text)">${I18n.t('clienthist.sort.' + id)}</span>${v === id ? `<i class="ti ${this.state.dir === 'asc' ? 'ti-sort-ascending' : 'ti-sort-descending'}" style="color:var(--accent-text)"></i>` : ''}</button>`).join('');
+    },
     setSort(k) {
         if (this.state.sort === k) this.state.dir = this.state.dir === 'asc' ? 'desc' : 'asc';
-        else { this.state.sort = k; this.state.dir = 'desc'; }
-        const body = document.getElementById('sortPickerBody'); if (body) body.innerHTML = PlayerTable.sortPickerRows(this.state, 'ClubScreen.setSort');
+        else { this.state.sort = k; this.state.col = this.VIEWS[k] ? this.VIEWS[k][1] : 'apps'; this.state.dir = 'desc'; }
+        const body = document.getElementById('sortPickerBody'); if (body) body.innerHTML = this.sortPickerRows();
         Router.refresh();
     },
     setMode(clubId, m) { this.state.mode = m; Router.refresh(); }

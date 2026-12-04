@@ -521,6 +521,7 @@ const Europe = {
         // level after 90': extra time (which may decide it), else penalties. Same as a domestic final.
         if (r.hg === r.ag) {
             const et = League._extraTime(a, b);
+            League._creditExtraTime(comp, a, b, r, et);   // the extra-time goals get scorers too
             if (et.hg !== et.ag) {
                 c.ko.final.ag += et.hg; c.ko.final.bg += et.ag; c.ko.final.et = true;
                 c.ko.final.winner = et.hg > et.ag ? a : b;

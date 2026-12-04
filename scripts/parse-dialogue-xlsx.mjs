@@ -232,13 +232,13 @@ for (const v of ['single', 'partner', 'kids', 'hobby', 'nothing'])
         problems.push(`no 'any' q-life reply for variant=${v}`);
 
 // ---- Moments (Phase 3: career-moment scenes)
-const MOMENT_KINDS = ['debut', 'firstgoal', 'hattrick', 'milestone', 'procontract', 'transfer', 'dreammove', 'ambition', 'injury', 'injuryagain', 'intlcallup', 'intldebut', 'intlfirstgoal', 'firsttrophy', 'firsttrophygrp', 'intltrophy', 'intltrophygrp', 'thanks', 'invite', 'any'];
+const MOMENT_KINDS = ['debut', 'firstgoal', 'hattrick', 'milestone', 'procontract', 'transfer', 'dreammove', 'ambition', 'injury', 'injuryagain', 'comeback', 'intlcallup', 'intldebut', 'intlfirstgoal', 'firsttrophy', 'firsttrophygrp', 'intltrophy', 'intltrophygrp', 'thanks', 'invite', 'parting', 'partingother', 'freeagent', 'freeagentglad', 'any'];
 const moments = readTable(sheetByName('Moments'), ['id', 'kind', 'beat', 'choice', 'personality', 'text']);
 moments.forEach(r => {
     checkId(r.id, 'Moments');
     if (!MOMENT_KINDS.includes(r.kind)) problems.push(`${r.id}: bad kind "${r.kind}"`);
     if (!['open', 'reply'].includes(r.beat)) problems.push(`${r.id}: bad beat "${r.beat}"`);
-    if (r.beat === 'reply' && !['praise', 'modest', 'there', 'flowers', 'cherish', 'banter', 'attend', 'gift', 'decline'].includes(r.choice)) problems.push(`${r.id}: bad choice "${r.choice}"`);
+    if (r.beat === 'reply' && !['praise', 'modest', 'there', 'flowers', 'cherish', 'banter', 'attend', 'gift', 'decline', 'wishwell', 'reconsider', 'reassure', 'honest'].includes(r.choice)) problems.push(`${r.id}: bad choice "${r.choice}"`);
     if (!PERSONALITIES.includes(r.personality)) problems.push(`${r.id}: bad personality "${r.personality}"`);
     if (!r.text) problems.push(`${r.id}: empty text`);
 });
@@ -257,6 +257,14 @@ for (const choice of ['cherish', 'banter'])
 for (const choice of ['attend', 'gift', 'decline'])
     if (!moments.some(r => r.kind === 'invite' && r.beat === 'reply' && r.choice === choice && r.personality === 'any'))
         problems.push(`no 'any' invite reply for ${choice}`);
+for (const choice of ['praise', 'modest'])
+    if (!moments.some(r => r.kind === 'comeback' && r.beat === 'reply' && r.choice === choice && r.personality === 'any'))
+        problems.push(`no 'any' comeback reply for ${choice}`);
+// a client walking out (both kinds share the 'parting' replies) and a client whose club contract ran out
+for (const [kind, choices] of [['parting', ['wishwell', 'reconsider']], ['freeagent', ['reassure', 'honest']], ['freeagentglad', ['reassure', 'honest']]])
+    for (const choice of choices)
+        if (!moments.some(r => r.kind === kind && r.beat === 'reply' && r.choice === choice && r.personality === 'any'))
+            problems.push(`no 'any' ${kind} reply for ${choice}`);
 
 // ---- Choices
 const choices = readTable(sheetByName('Choices'), ['id', 'scene', 'choice', 'label', 'hint']);
@@ -273,7 +281,9 @@ for (const [scene, choice] of [
     ['farewell', 'career'], ['farewell', 'personal'],
     ['checkin', 'q-life'], ['checkin', 'q-club'], ['checkin', 'q-ambition'], ['checkin', 'q-room'], ['checkin', 'q-none'],
     ['moment', 'praise'], ['moment', 'modest'], ['injury', 'there'], ['injury', 'flowers'],
-    ['thanks', 'cherish'], ['thanks', 'banter'], ['invite', 'attend'], ['invite', 'gift'], ['invite', 'decline']])
+    ['thanks', 'cherish'], ['thanks', 'banter'], ['invite', 'attend'], ['invite', 'gift'], ['invite', 'decline'],
+    ['comeback', 'praise'], ['comeback', 'modest'],
+    ['parting', 'wishwell'], ['parting', 'reconsider'], ['freeagent', 'reassure'], ['freeagent', 'honest']])
     if (!choices.some(r => r.scene === scene && r.choice === choice))
         problems.push(`missing Choices row for ${scene}/${choice}`);
 

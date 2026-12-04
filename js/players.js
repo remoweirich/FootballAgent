@@ -422,8 +422,8 @@ function effectiveClubId(p) { return p.onLoanAt || p.clubId; }
 // (aging, development, injuries, match stats). Everyone else is a frozen background extra —
 // club results come from the club's own reputation/seasonDelta, not from squad averages.
 // Hidden injury proneness: a normal roll (mean 0, SD 3) kept to -10..+10, rolled the first time it is
-// needed. The weekly injury chance is multiplied by 1 + x²/20 when prone (+5 → 2.25×, +10 → 6×) and
-// divided by the same factor when robust (-5 → 0.44×, -10 → 1/6), so the two sides mirror each other
+// needed. The weekly injury chance is multiplied by 1 + x²/40 when prone (+5 → 1.63×, +10 → 3.5×) and
+// divided by the same factor when robust (-5 → ÷1.63, -10 → ÷3.5), so the two sides mirror each other
 // and the risk can never go negative. Shown only through Enhanced Insights (Potential tab).
 function injuryProneness(p) {
     if (p.injProne == null) {
@@ -434,7 +434,8 @@ function injuryProneness(p) {
     return p.injProne;
 }
 function injuryProneMult(p) {
-    const x = injuryProneness(p), f = 1 + x * x / 20;
+    // INJ.PRONE_DIV (js/simulation.js, loaded after this file); 40 when this file runs on its own
+    const x = injuryProneness(p), f = 1 + x * x / ((typeof INJ !== 'undefined' && INJ.PRONE_DIV) || 40);
     return x >= 0 ? f : 1 / f;
 }
 function isSimRelevant(p) { return !p.archived && (p.agentId === 'me' || p.everClient === true || p.knownToAgent === true); }

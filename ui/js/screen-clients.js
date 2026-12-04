@@ -4,7 +4,7 @@
 // ============================================================
 const ClientsScreen = {
     state: { filter: 'all', sort: 'ability', dir: 'desc', positions: [] },
-    SORTS: [['ability', 'Ability'], ['potential', 'Scouted potential'], ['age', 'Age'], ['apps', 'Appearances'], ['avg', 'Avg rating'], ['contract', 'Contract left'], ['morale', 'Morale'], ['wage', 'Wage'], ['repterm', 'Rep. term left']],
+    SORTS: [['ability', 'Ability'], ['potential', 'Scouted potential'], ['age', 'Age'], ['apps', 'Appearances'], ['goals', 'Goals'], ['assists', 'Assists'], ['cs', 'Clean sheets'], ['avg', 'Avg rating'], ['contract', 'Contract left'], ['morale', 'Morale'], ['wage', 'Wage'], ['repterm', 'Rep. term left']],
     POSITIONS: ['GK', 'LB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'RW', 'LW', 'ST'],
 
     rows() {
@@ -41,8 +41,10 @@ const ClientsScreen = {
             const ks = new Map(rows.map(r => [r, rng(r)]));
             return rows.sort((a, b) => { const x = ks.get(a), y = ks.get(b); return ((x.upper - y.upper) || (x.lower - y.lower)) * dir || String(a.p.name).localeCompare(String(b.p.name)); });
         }
-        const val = r => ({ ability: r.p.ability, age: r.p.age, apps: r.tot.apps, avg: r.tot.avg, contract: r.contractLeft, wage: r.p.wage, repterm: r.repLeft, morale: r.mor })[key];
-        return rows.sort((a, b) => (val(a) - val(b)) * dir);
+        // goals / assists / clean sheets: this season, like appearances; ties go to the one with fewer games
+        const val = r => ({ ability: r.p.ability, age: r.p.age, apps: r.tot.apps, goals: r.tot.goals, assists: r.tot.assists, cs: r.tot.cs || 0, avg: r.tot.avg, contract: r.contractLeft, wage: r.p.wage, repterm: r.repLeft, morale: r.mor })[key];
+        const tie = ['goals', 'assists', 'cs'].includes(key) ? (a, b) => a.tot.apps - b.tot.apps : () => 0;
+        return rows.sort((a, b) => (val(a) - val(b)) * dir || tie(a, b));
     },
 
     render(el) {
@@ -90,15 +92,37 @@ const ClientsScreen = {
                 <div class="flex-row" style="gap:3px;margin-right:9px" data-wt="cl-morale">${this.moraleDots(p)}</div>
                 ${UI.abilityBadge(p.ability)}
             </div>
-            <div class="cl-stats">
+            <div class="cl-stats">${this.statCells(r) || `
                 <div class="cl-st"><b>${r.tot.apps}</b><span>${I18n.t('common.appsShort')}</span></div>
                 <div class="cl-st"><b style="color:var(${UI.ratingVar(r.tot.avg)})">${r.tot.avg ? r.tot.avg.toFixed(1) : '—'}</b><span>${I18n.t('clients.stat.rating')}</span></div>
                 ${this.state.sort === 'repterm'
                 ? `<div class="cl-st"><b style="${p.repExpired ? 'color:var(--danger)' : ''}">${p.repExpired ? I18n.t('clients.expired') : r.repLeft <= 0 ? I18n.t('clients.finalYr') : (r.repLeft + 1) + I18n.t('common.yearsShort')}</b><span>${I18n.t('clients.stat.repLeft')}</span></div>`
                 : `<div class="cl-st"><b>${p.retiringThisSeason ? I18n.t('clients.retiring') : Agency.isFreeAgent(p) ? I18n.t('clients.free') : r.contractLeft <= 0 ? I18n.t('clients.finalYr') : (r.contractLeft + 1) + I18n.t('common.yearsShort')}</b><span>${I18n.t('clients.stat.contract')}</span></div>`}
-                <div class="cl-st"><b>${Agency.isFreeAgent(p) ? '—' : UI.eabbr(p.wage)}</b><span>${I18n.t('clients.stat.wage')}</span></div>
+                <div class="cl-st"><b>${Agency.isFreeAgent(p) ? '—' : UI.eabbr(p.wage)}</b><span>${I18n.t('clients.stat.wage')}</span></div>`}
             </div>
         </a>`;
+    },
+    // Sorted by a match stat, the card's four boxes show the numbers that go with it (this season)
+    // instead of contract and wage. Any other sort keeps the standard boxes (returns '').
+    STAT_VIEWS: {
+        apps: ['apps', 'goals', 'assists', 'avg'],
+        goals: ['apps', 'goals', 'gpg', 'gapg'],
+        assists: ['apps', 'assists', 'apg', 'gapg'],
+        cs: ['apps', 'cs', 'assists', 'avg'],
+        avg: ['apps', 'goals', 'assists', 'avg'],
+    },
+    statCells(r) {
+        let keys = this.STAT_VIEWS[this.state.sort];
+        if (!keys) return '';
+        if (this.state.sort === 'avg' && r.p.position === 'GK') keys = ['apps', 'cs', 'assists', 'avg'];   // a keeper's rating view
+        const t = r.tot, n = t.apps || 0, per = v => n ? (v / n).toFixed(2) : '—';
+        const cell = k => {
+            if (k === 'avg') return `<div class="cl-st"><b style="color:var(${UI.ratingVar(t.avg)})">${t.avg ? t.avg.toFixed(1) : '—'}</b><span>${I18n.t('clients.stat.rating')}</span></div>`;
+            const v = { apps: n, goals: t.goals, assists: t.assists, cs: t.cs || 0, gpg: per(t.goals), apg: per(t.assists), gapg: per(t.goals + t.assists) }[k];
+            const label = k === 'apps' ? I18n.t('common.appsShort') : I18n.t('clients.stat.' + k);
+            return `<div class="cl-st"><b>${v}</b><span>${label}</span></div>`;
+        };
+        return keys.map(cell).join('');
     },
     moraleDots(p) {
         const m = p.morale || {};
@@ -193,25 +217,131 @@ const PlayerTable = {
     statusPill(text, accent) { return text ? `<span class="pt-status${accent ? ' pt-status--on' : ''}">· ${text}</span>` : ''; }
 };
 
+// ---------------- GridTable: a player table whose columns are picked per view ----------------
+// Used by Client History, a competition's Clients tab and a league's Stats tab. The first column is always
+// the player (flag, name; position and a status or club line underneath); the rest come from COLS by key.
+// Every header is a button: tap it to sort by that column, tap again to flip the direction (the player
+// header sorts A-Z by name). `st` holds { col, dir }.
+const GridTable = {
+    // head: header html (st -> html), w: column width in px, val: the sort value, fmt: the cell html,
+    // asc: the natural direction is ascending (lower is better, e.g. games per clean sheet)
+    COLS: {
+        apps: { head: () => I18n.t('common.appsShort'), w: 30, val: r => r.apps || 0 },
+        // goals, or clean sheets for a keeper (the whole column reads CS when the list is keepers only)
+        gcs: { head: st => GridTable.csHead(st) ? I18n.t('common.csShort') : I18n.t('common.goalsShort'), w: 28,
+            val: r => GridTable.isGk(r) ? (r.cs || 0) : (r.goals || 0),
+            fmt: (r, st) => GridTable.isGk(r) ? (r.cs || 0) + (GridTable.csHead(st) ? '' : '<span class="gt-unit">cs</span>') : (r.goals || 0) },
+        goals: { head: () => I18n.t('common.goalsShort'), w: 24, val: r => r.goals || 0 },
+        assists: { head: () => I18n.t('common.assistsShort'), w: 24, val: r => r.assists || 0 },
+        cs: { head: () => I18n.t('common.csShort'), w: 24, val: r => r.cs || 0 },
+        gpg: { head: () => I18n.t('gt.gpg'), w: 32, val: r => r.apps ? r.goals / r.apps : 0, fmt: r => GridTable.per(r.goals, r.apps) },
+        apg: { head: () => I18n.t('gt.apg'), w: 32, val: r => r.apps ? r.assists / r.apps : 0, fmt: r => GridTable.per(r.assists, r.apps) },
+        gapg: { head: () => I18n.t('gt.gapg'), w: 44, val: r => r.apps ? (r.goals + r.assists) / r.apps : 0, fmt: r => GridTable.per(r.goals + r.assists, r.apps) },
+        // games per clean sheet: fewer is better, and a keeper without one sorts last
+        gpcs: { head: () => I18n.t('gt.gpcs'), w: 32, asc: true, val: r => r.cs ? r.apps / r.cs : Infinity, fmt: r => r.cs ? (r.apps / r.cs).toFixed(1) : '<span class="muted">—</span>' },
+        avg: { head: () => I18n.t('cd.col.avg'), w: 32, val: r => r.apps ? r.avg : 0, fmt: r => r.apps ? UI.ratingText(r.avg) : '<span class="muted">—</span>', cls: 'ht-avg' },
+        seasons: { head: () => '<i class="ti ti-calendar"></i>', w: 24, val: r => r.seasons || 0 },
+        titles: { head: () => '<i class="ti ti-trophy"></i>', w: 24, val: r => r.titles || 0 },
+        yellow: { head: () => '<span class="card-chip card-chip--yellow"></span>', w: 20, val: r => r.yellow || 0 },
+        red: { head: () => '<span class="card-chip card-chip--red"></span>', w: 20, val: r => r.red || 0 },
+        // discipline points: a yellow card 1, a red card 3
+        disc: { head: () => I18n.t('gt.pts'), w: 28, val: r => (r.yellow || 0) + 3 * (r.red || 0) },
+        tLg: { head: () => I18n.t('gt.tLg'), w: 28, val: r => r.tLg || 0 },
+        tCup: { head: () => I18n.t('gt.tCup'), w: 28, val: r => r.tCup || 0 },
+        tEu: { head: () => I18n.t('gt.tEu'), w: 28, val: r => r.tEu || 0 },
+        tInt: { head: () => I18n.t('gt.tInt'), w: 28, val: r => r.tInt || 0 },
+        tTot: { head: () => '<i class="ti ti-trophy"></i>', w: 26, val: r => r.tTot || 0 },
+        inj: { head: () => '<i class="ti ti-bandage"></i>', w: 24, val: r => r.inj || 0 },
+        wks: { head: () => I18n.t('gt.wks'), w: 30, val: r => r.wks || 0 },
+    },
+    isGk(r) { return r.p && r.p.position === 'GK'; },
+    csHead(st) { return !!(st && st.pos === 'GK'); },
+    per(v, n) { return n ? (v / n).toFixed(2) : '<span class="muted">—</span>'; },
+    // a career's trophies split by kind: league titles, national cups, European cups, international titles
+    titleSplit(p) {
+        const t = { tLg: 0, tCup: 0, tEu: 0, tInt: (p.intlTrophies || []).length };
+        (p.trophies || []).forEach(x => {
+            const ty = (COMPETITIONS[x.compId] || {}).type;
+            if (ty === 'league') t.tLg++; else if (ty === 'cont') t.tEu++; else t.tCup++;   // cups, super cups
+        });
+        t.tTot = t.tLg + t.tCup + t.tEu + t.tInt;
+        return t;
+    },
+    sort(rows, cols, st) {
+        const dir = st.dir === 'asc' ? 1 : -1;
+        if (st.col === 'name' || !this.COLS[st.col]) return rows.sort((a, b) => String(a.p.name).localeCompare(String(b.p.name)) * (st.col === 'name' ? dir : 1));
+        const c = this.COLS[st.col];
+        const v = r => { const x = c.val(r, st); return x === Infinity ? (dir === 1 ? Infinity : -Infinity) : x; };   // "none" always sorts last
+        return rows.sort((a, b) => (v(a) - v(b)) * dir || (b.apps || 0) - (a.apps || 0) || String(a.p.name).localeCompare(String(b.p.name)));
+    },
+    // the next state after tapping a header: same column flips, a new one starts in its natural direction
+    nextSort(st, key) {
+        if (st.col === key) st.dir = st.dir === 'asc' ? 'desc' : 'asc';
+        else { st.col = key; st.dir = key === 'name' || (this.COLS[key] && this.COLS[key].asc) ? 'asc' : 'desc'; }
+    },
+    // opts: { rows, cols (keys), st, onSort (global function name taking the column key), sub(r) -> line two,
+    //         title(r) -> extra html after the name, current(r) -> highlighted row, link(r) -> href or null }
+    html(o) {
+        const st = o.st, cols = o.cols.map(k => [k, this.COLS[k]]);
+        const wide = o.rows.some(r => (r.apps || 0) >= 1000);
+        const tmpl = `grid-template-columns:minmax(0,1fr) ${cols.map(([k, c]) => (k === 'apps' && wide ? 36 : c.w) + 'px').join(' ')}`;
+        const arrow = k => st.col === k ? `<span class="gt-arrow">${st.dir === 'asc' ? '▲' : '▼'}</span>` : '';
+        const hbtn = (k, label, num) => `<button class="gt-h${num ? ' gt-h--n' : ''}${st.col === k ? ' is-on' : ''}" onclick="${o.onSort}('${k}')">${num ? arrow(k) : ''}${label}${num ? '' : arrow(k)}</button>`;
+        const head = `<div class="gt-row ht-head" style="${tmpl}">${hbtn('name', I18n.t('cu.player'), false)}${cols.map(([k, c]) => hbtn(k, c.head(st), true)).join('')}</div>`;
+        const body = o.rows.map(r => {
+            // a row with links of its own (clubs) can't be one big link: then only the name links to the player
+            const href = o.link ? o.link(r) : Router.link('client', r.p.id);
+            const tag = href ? 'a' : 'div';
+            const name = href ? `<span class="pt-n">${UI.esc(r.p.name)}</span>` : `<a href="${Router.link('client', r.p.id)}" class="pt-n" style="color:inherit">${UI.esc(r.p.name)}</a>`;
+            return `<${tag}${href ? ` href="${href}"` : ''} class="ht-stint pt-stint${o.current && o.current(r) ? ' pt-current' : ''}">
+            <div class="gt-row" style="${tmpl}"><span class="ht-club"><span class="ht-line ht-name pt-name">${UI.flag(r.p.nationality)} ${name}${o.title ? o.title(r) : ''}</span>
+                <span class="ht-line ht-sub pt-sub">${UI.posChip(r.p.position)}${o.sub ? o.sub(r) : ''}</span></span>
+            ${cols.map(([k, c]) => `<span class="ht-n${c.cls ? ' ' + c.cls : ''}">${c.fmt ? c.fmt(r, st) : c.val(r, st)}</span>`).join('')}</div></${tag}>`;
+        }).join('');
+        return `<div class="fcard hist-list hist-table">${head}${body}</div>`;
+    },
+};
+
 // ---------------- Client History ----------------
+// Always: nationality, name, position and status; the rest depends on the view picked top right. `sort`
+// is the view (its key doubles as the old sort id), `col` + `dir` the column the table is sorted by.
 const ClientHistory = {
-    state: { pos: 'all', sort: 'apps', dir: 'desc' },
+    state: { pos: 'all', sort: 'apps', col: 'apps', dir: 'desc' },
     POSGROUP: { GK: 'GK', CB: 'DEF', LB: 'DEF', RB: 'DEF', CDM: 'MID', CM: 'MID', CAM: 'MID', LW: 'ATT', RW: 'ATT', ST: 'ATT' },
-    SORTS: [['apps', 'Games'], ['goals', 'Goals'], ['cs', 'Clean sheets'], ['assists', 'Assists'], ['avg', 'Avg rating'], ['seasons', 'Seasons'], ['titles', 'Titles'], ['yellow', 'Yellow cards'], ['red', 'Red cards']],
+    SORTS: [['apps', 'Games'], ['goals', 'Goals'], ['assists', 'Assists'], ['cs', 'Clean sheets'], ['avg', 'Avg rating'], ['seasons', 'Seasons'], ['titles', 'Titles'], ['discipline', 'Discipline'], ['injuries', 'Time injured']],
+    // view -> [columns, the column it sorts by when picked]
+    VIEWS: {
+        apps: [['apps', 'gcs', 'assists', 'seasons', 'avg'], 'apps'],
+        goals: [['apps', 'goals', 'gpg', 'gapg', 'avg'], 'goals'],
+        assists: [['apps', 'assists', 'apg', 'gapg', 'avg'], 'assists'],
+        cs: [['apps', 'cs', 'gpcs', 'assists', 'avg'], 'cs'],
+        avg: [['apps', 'gcs', 'assists', 'yellow', 'red', 'avg'], 'avg'],
+        seasons: [['seasons', 'apps', 'titles', 'avg'], 'seasons'],
+        titles: [['tLg', 'tCup', 'tEu', 'tInt', 'tTot'], 'tTot'],
+        discipline: [['apps', 'yellow', 'red', 'disc'], 'disc'],
+        injuries: [['apps', 'inj', 'wks'], 'wks'],
+    },
+    view() { return this.VIEWS[this.state.sort] ? this.state.sort : 'apps'; },
     rows() {
         return GameState.players.filter(p => p.everClient).map(p => {
             // the same totals as Records and the player's own career total: every senior club competition
             // (league, cups, Europe, play-offs), not youth games and not internationals
             const c = careerTotal(p);
-            return {
+            return Object.assign({
                 p, grp: this.POSGROUP[p.position] || 'MID', apps: c.apps, goals: c.goals, cs: c.cs || 0, assists: c.assists,
                 yellow: c.yellow, red: c.red, titles: (p.trophies || []).length,
                 avg: c.avg, seasons: seasonsActiveLeague(p),
+                inj: (p.injuryHistory || []).length + (p.injury ? 1 : 0), wks: Agency.injuryWeeksTotal(p),
                 status: p.archived ? (p.retired ? I18n.t('clienthist.status.retired') : I18n.t('clienthist.status.archived')) : (p.agentId === 'me' ? I18n.t('clienthist.status.active') : I18n.t('clienthist.status.exClient'))
-            };
+            }, GridTable.titleSplit(p));
         });
     },
-    sorted() { return PlayerTable.filterSort(this.rows(), this.state); },
+    sorted() {
+        const st = this.state, v = this.VIEWS[this.view()];
+        if (!st.col) st.col = v[1];
+        const rows = this.rows().filter(r => st.pos === 'all' || r.grp === st.pos);
+        return GridTable.sort(rows, v[0], st);
+    },
     render(el) {
         const rows = this.sorted();
         const posBtns = PlayerTable.posButtons(this.state, 'ClientHistory.setPos');
@@ -221,83 +351,277 @@ const ClientHistory = {
         </div>
         <div class="flex-row" style="justify-content:space-between;margin-bottom:var(--space-4);flex-wrap:wrap;gap:var(--space-2)">
             <div class="chip-row">${posBtns}</div>
-            ${PlayerTable.sortButton(this.state, 'ClientHistory.pickSort')}
+            <button class="gbtn" onclick="ClientHistory.pickSort()" style="flex:none"><i class="ti ti-adjustments"></i>${I18n.t('clienthist.sort.' + this.view())}<i class="ti ti-chevron-down" style="color:var(--text-faint)"></i></button>
         </div>
         <div id="clientHistBody">${this.rowsHTML(rows)}</div>`;
     },
     rowsHTML(rows) {
         if (!rows.length) return `<div class="empty"><div class="empty__icon"><i class="ti ti-history"></i></div><div class="empty__title">${I18n.t('clienthist.noHistory')}</div></div>`;
-        return PlayerTable.html(rows.map(r => ({ ...r, flag: true,
-            sub: I18n.t('clienthist.seasonsN', { n: r.seasons }), status: PlayerTable.statusPill(r.status, r.p.agentId === 'me') })), this.state);
+        return GridTable.html({ rows, cols: this.VIEWS[this.view()][0], st: this.state, onSort: 'ClientHistory.sortBy',
+            sub: r => PlayerTable.statusPill(r.status, r.p.agentId === 'me') });
     },
+    _redraw() { const screenBody = document.getElementById('screenBody'); if (screenBody) this.render(screenBody); },
     setPos(id) { this.state.pos = id; Router.refresh(); },
-    // same "stays open" picker as ClientsScreen.pickSort() — see the comment there
+    sortBy(col) { GridTable.nextSort(this.state, col); this._redraw(); },
+    // the view picker ("stays open", like ClientsScreen.pickSort): picking a view sorts by its main column;
+    // picking the current one again flips the direction
     pickSort() {
-        Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${I18n.t('clienthist.sortTitle')}</div>
+        Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${I18n.t('clienthist.viewTitle')}</div>
             <div id="sortPickerBody">${this.sortPickerRows()}</div>
             <button class="btn btn--ghost" style="width:100%;margin-top:var(--space-3)" onclick="Router.closeSheet()">${I18n.t('common.done')}</button>`);
     },
-    sortPickerRows() { return PlayerTable.sortPickerRows(this.state, 'ClientHistory.setSort'); },
+    sortPickerRows() {
+        const v = this.view();
+        return this.SORTS.map(([id]) => `<button class="list-row" style="width:100%;background:none;border:0;cursor:pointer;text-align:left" onclick="ClientHistory.setSort('${id}')"><span style="flex:1;color:var(--text)">${I18n.t('clienthist.sort.' + id)}</span>${v === id ? `<i class="ti ${this.state.dir === 'asc' ? 'ti-sort-ascending' : 'ti-sort-descending'}" style="color:var(--accent-text)"></i>` : ''}</button>`).join('');
+    },
     setSort(id) {
-        if (this.state.sort === id) this.state.dir = this.state.dir === 'asc' ? 'desc' : 'asc';
-        else { this.state.sort = id; this.state.dir = 'desc'; }
+        const st = this.state;
+        if (st.sort === id) st.dir = st.dir === 'asc' ? 'desc' : 'asc';
+        else { st.sort = id; st.col = this.VIEWS[id] ? this.VIEWS[id][1] : 'apps'; st.dir = 'desc'; }
         const body = document.getElementById('sortPickerBody'); if (body) body.innerHTML = this.sortPickerRows();
-        const screenBody = document.getElementById('screenBody'); if (screenBody) this.render(screenBody);
+        this._redraw();
     }
 };
 Router.register('clienthist', { isMain: false, parent: 'clients', title: () => I18n.t('clienthist.title'), render(el) { ClientHistory.render(el); } });
 
+// ---------------- Records (shared by Client Records and a competition's Records tab) ----------------
+// Every client is ranked for each record: the record is held by everyone sharing the best value, and the
+// top five go to the record's sheet. A page reads as: a headline record (with second and third), then
+// sections of rows — the number FIRST, in a fixed gold column, the name and holder wrapping underneath,
+// so no long line can push it off the screen — and competition records as small tiles, two a row.
+// opts: { sec (section key), hero, tile (its competition's name: a tile), wide (a full-width tile),
+//         short (v -> the value as the gold column shows it; the sheet shows fmt) }
+const RecordKit = {
+    _reg: [],
+    best(players, label, valFn, fmt, better, opts) {
+        const all = [];
+        players.forEach(p => { const r = valFn(p); if (r) all.push({ p, val: r.val, ex: r.extra || null, bd: r.bd || null }); });
+        if (!all.length) return null;
+        all.sort((a, b) => better(a.val, b.val) ? -1 : better(b.val, a.val) ? 1 : String(a.p.name).localeCompare(String(b.p.name)));
+        const bv = all[0].val, holders = all.filter(h => h.val === bv);
+        all.forEach(h => { h.value = fmt(h.val); });
+        opts = opts || {};
+        return { label, holders, p: holders[0].p, ps: holders.map(h => h.p), value: fmt(bv), short: opts.short ? opts.short(bv) : fmt(bv),
+            sub: holders.length === 1 ? holders[0].ex : null, top: all.slice(0, Math.max(5, holders.length)), opts };
+    },
+    mk(players, label, valFn, fmt, opts) { return this.best(players, label, valFn, fmt, (a, b) => a > b, opts); },
+    // counts are plain numbers: never through UI.money, which converts currency and rounds to tens
+    num(v) { return Math.round(v).toLocaleString('en-US'); },
+    inGames(n) { return I18n.t('records.inGames', { n }); },
+    who(h) { return `${UI.flag(h.p.nationality)} ${UI.esc(h.p.name)}`; },
+    // the holder line: one name with his extra line, or every name of a shared record
+    holderLine(r) {
+        // a record shared by many: the first three names and "+N" (the record's sheet lists them all)
+        if (r.holders.length > 1) {
+            const more = r.holders.length - 3;
+            return `${r.holders.slice(0, 3).map(h => this.who(h)).join(', ')}${more > 0 ? ` +${more}` : ''} <span class="muted">· ${I18n.t('records.sharedN', { n: r.holders.length })}</span>`;
+        }
+        const h = r.holders[0];
+        return `${this.who(h)}${h.ex ? ` <span class="muted">· ${h.ex}</span>` : ''}`;
+    },
+    _open(r) { if (this._reg.length > 500) this._reg = []; this._reg.push(r); return `RecordKit.open(${this._reg.length - 1})`; },
+    // a record as a row: the number, then its name and holder
+    card(r) {
+        return `<button type="button" class="rk-row" onclick="${this._open(r)}"><span class="rk-val">${r.short}</span>
+            <span class="rk-txt"><span class="rk-label">${r.label}</span><span class="rk-who">${this.holderLine(r)}</span></span><i class="ti ti-chevron-right rk-chev"></i></button>`;
+    },
+    tile(r) {
+        const h = r.holders[0], last = String(h.p.name).split(' ').slice(-1)[0];
+        const who = r.holders.length > 1 ? I18n.t('records.sharedN', { n: r.holders.length }) : `${UI.esc(last)}${h.ex ? ' · ' + h.ex : ''}`;
+        if (r.opts.wide) return `<button type="button" class="rk-tile rk-tile--wide" onclick="${this._open(r)}"><span class="rk-tval">${r.short}</span>
+            <span class="rk-txt"><span class="rk-label">${r.opts.tile}</span><span class="rk-who">${this.holderLine(r)}</span></span><i class="ti ti-chevron-right rk-chev"></i></button>`;
+        return `<button type="button" class="rk-tile" onclick="${this._open(r)}"><span class="rk-tcomp">${UI.esc(r.opts.tile)}</span><span class="rk-tval">${r.short}</span><span class="rk-twho">${who}</span></button>`;
+    },
+    // the headline record: big number, its holder, and who comes second and third
+    hero(r) {
+        const h = r.holders[0], pos = r.holders.length === 1 ? `<span class="rk-hsub">${UI.esc(h.p.position)}${h.ex ? ' · ' + h.ex : ''}</span>` : '';
+        const rest = r.top.filter(x => x.val !== r.top[0].val).slice(0, 2);
+        const runners = rest.map((x, i) => `<div class="rk-runner"><span class="rk-rank">${r.holders.length + i + 1}</span><span class="rk-rname">${this.who(x)}${x.ex ? ` <span class="muted">· ${x.ex}</span>` : ''}</span><span class="rk-rval">${x.value}</span></div>`).join('');
+        return `<button type="button" class="rk-hero" onclick="${this._open(r)}"><span class="rk-hhead"><span class="rk-htxt"><span class="rk-label rk-caps">${r.label}</span>
+            <span class="rk-hname">${r.holders.length > 1 ? this.holderLine(r) : this.who(h)}</span>${pos}</span><span class="rk-hval">${r.value}</span></span>
+            ${runners ? `<span class="rk-runners">${runners}</span>` : ''}</button>`;
+    },
+    // the record's sheet: the top five with the games each took, and a breakdown of the leader's number
+    open(i) {
+        const r = this._reg[i]; if (!r) return;
+        const rows = r.top.map((x, k) => {
+            const rank = r.top.findIndex(y => y.val === x.val) + 1;
+            return `<a href="${Router.link('client', x.p.id)}" class="rk-srow" onclick="Router.closeSheet && Router.closeSheet()"><span class="rk-rank${rank === 1 ? ' rk-rank--1' : ''}">${rank}</span>
+                <span class="rk-txt"><span class="rk-label">${this.who(x)}</span><span class="rk-who">${UI.esc(x.p.position)}${x.ex ? ' · ' + x.ex : ''}</span></span><span class="rk-sval${rank === 1 ? ' rk-sval--1' : ''}">${x.value}</span></a>`;
+        }).join('');
+        const lead = r.holders[0], bd = lead.bd && lead.bd.length ? lead.bd : null, max = bd ? Math.max(...bd.map(b => b[1])) || 1 : 1;
+        const bars = bd ? `<div class="section-label">${I18n.t('records.holderBy', { name: UI.esc(lead.p.name) })}</div><div class="rk-bars">${bd.map(([k, v, ex]) =>
+            `<div class="rk-bar"><span class="rk-bk">${UI.esc(k)}</span><span class="rk-bt"><span style="width:${Math.max(4, Math.round(v / max * 100))}%"></span></span><span class="rk-bv">${this.num(v)}</span></div>${ex ? `<div class="rk-bex">${ex}</div>` : ''}`).join('')}</div>` : '';
+        Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title" style="text-align:left">${r.label}</div>
+            <p class="hint" style="margin:0 0 var(--space-2)">${I18n.t('records.yourClientsEver')}</p><div class="rk-sheet">${rows}</div>${bars}
+            <button class="btn btn--ghost" style="width:100%;margin-top:var(--space-3)" onclick="Router.closeSheet()">${I18n.t('common.done')}</button>`);
+    },
+    emptyHTML() { return `<div class="empty"><div class="empty__icon"><i class="ti ti-award"></i></div><div class="empty__title">${I18n.t('records.noRecords')}</div><div class="empty__hint">${I18n.t('records.noRecordsSub')}</div></div>`; },
+    // a whole page: the headline record, then each section in order (rows, or tiles for competitions)
+    listHTML(recs) {
+        const list = recs.filter(Boolean);
+        if (!list.length) return this.emptyHTML();
+        let html = '', i = 0;
+        if (list[0].opts.hero) { html += this.hero(list[0]); i = 1; }
+        while (i < list.length) {
+            const sec = list[i].opts.sec || 'other', tiles = !!list[i].opts.tile, group = [];
+            while (i < list.length && (list[i].opts.sec || 'other') === sec && !!list[i].opts.tile === tiles) group.push(list[i++]);
+            const title = sec === 'other' ? '' : `<div class="section-label rk-sec">${I18n.t('records.sec.' + sec)}</div>`;
+            html += title + (tiles ? `<div class="rk-tiles">${group.map(r => this.tile(r)).join('')}</div>` : `<div class="rk-list">${group.map(r => this.card(r)).join('')}</div>`);
+        }
+        return html;
+    },
+};
+
 // ---------------- Client Records ----------------
-// The headline marks set by any of your clients (past or present) — presented as a clean
-// leaderboard of single-best records, each linking to the player who holds it.
+// The headline marks set by any of your clients (past or present), in categories picked top right.
 const ClientRecords = {
+    state: { cat: 'apps' },
+    CATS: ['apps', 'goals', 'assists', 'involvements', 'cs', 'trophies', 'careers'],
+    // the big five leagues, and the home country's top flight when it isn't one of them (generic names
+    // via compName, so imported real names show up automatically)
+    TOP5: ['PREM', 'BUNDES', 'LaLiga', 'SerieA', 'Ligue1'],
+    homeTop() {
+        const divs = COUNTRY_DIVS[GameState.homeCountry];
+        const d = divs && divs[0];
+        return d && !this.TOP5.includes(d) ? d : null;
+    },
     render(el) {
         const players = GameState.players.filter(p => p.everClient);
         if (!players.length) { el.innerHTML = `<div class="empty"><div class="empty__icon"><i class="ti ti-award"></i></div><div class="empty__title">${I18n.t('records.noRecords')}</div><div class="empty__hint">${I18n.t('records.noRecordsSub')}</div></div>`; return; }
-        const recs = this.compute(players);
-        el.innerHTML = `<p class="hint" style="margin-bottom:var(--space-4)">${I18n.t('records.subtitle')}</p>
-            <div style="display:grid;grid-template-columns:1fr;gap:var(--space-2)">${recs.map(r => this.card(r)).join('')}</div>`;
+        if (!this.CATS.includes(this.state.cat)) this.state.cat = 'apps';
+        // the categories as chips (all six in view, one tap to switch), not a dropdown
+        const chips = this.CATS.map(c => `<button type="button" class="rk-chip${this.state.cat === c ? ' is-on' : ''}" onclick="ClientRecords.setCat('${c}')">${I18n.t('records.cat.' + c)}</button>`).join('');
+        el.innerHTML = `<div class="rk-chips">${chips}</div>${RecordKit.listHTML(this.compute(players, this.state.cat))}`;
     },
-    card(r) {
-        // shared records: every holder named and linked (a card can't be one link then)
-        if (r.ps && r.ps.length > 1) {
-            const names = r.ps.map(q => `<a href="${Router.link('client', q.id)}" style="color:var(--text)">${UI.flag(q.nationality)} ${UI.esc(q.name)}</a>`).join(', ');
-            return `<div class="fcard" style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px">
-            <div style="min-width:0"><div style="font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:var(--tracking-caps);color:var(--text-secondary)">${r.label} <span class="muted" style="text-transform:none">· ${I18n.t('records.sharedN', { n: r.ps.length })}</span></div><div style="font-size:var(--fs-md);line-height:1.5">${names}</div></div>
-            <div style="font-size:var(--fs-xl);font-weight:var(--weight-semibold);color:var(--gold);flex:none;margin-left:12px">${r.value}</div></div>`;
-        }
-        return `<a href="${Router.link('client', r.p.id)}" class="fcard" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;padding:11px 14px">
-            <div style="min-width:0"><div style="font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:var(--tracking-caps);color:var(--text-secondary)">${r.label}</div><div style="font-size:var(--fs-lg);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${UI.flag(r.p.nationality)} ${UI.esc(r.p.name)}${r.sub ? ` <span class="muted">· ${r.sub}</span>` : ''}</div></div>
-            <div style="font-size:var(--fs-xl);font-weight:var(--weight-semibold);color:var(--gold);flex:none;margin-left:12px">${r.value}</div></a>`;
+    setCat(c) { this.state.cat = c; Router.refresh(); },
+    // every number a category needs, worked out once per player
+    _data(players) {
+        const D = new Map();
+        players.forEach(p => {
+            const comp = {}; careerByComp(p).forEach(m => { comp[m.compId] = m.agg; });
+            const intl = {}, intlTot = blankComp();
+            Object.values(p.intlStats || {}).forEach(s => Object.entries(s).forEach(([cid, c]) => { addComp(intl[cid] = intl[cid] || blankComp(), c); addComp(intlTot, c); }));
+            D.set(p, { comp, intl, intlTot, tot: careerTotal(p) });
+        });
+        return p => D.get(p);
     },
-    compute(players) {
-        // a record is held by EVERY player sharing the best value (ps); `p` is the first of them. The
-        // extra line (a season, a club...) only shows when one player holds it alone.
-        const best = (label, valFn, fmt, better) => {
-            let bv = null, holders = [];
-            players.forEach(p => {
-                const r = valFn(p); if (!r) return;
-                if (bv === null || better(r.val, bv)) { bv = r.val; holders = [{ p, ex: r.extra || null }]; }
-                else if (r.val === bv) holders.push({ p, ex: r.extra || null });
-            });
-            if (!holders.length) return null;
-            holders.sort((a, b) => String(a.p.name).localeCompare(String(b.p.name)));
-            return { label, p: holders[0].p, ps: holders.map(h => h.p), value: fmt(bv), sub: holders.length === 1 ? holders[0].ex : null };
+    card(r) { return RecordKit.card(r); },
+    // one category's records; with no category, every record in category order
+    compute(players, cat) {
+        if (!cat) return this.CATS.reduce((a, c) => a.concat(this.compute(players, c)), []);
+        return this._compute(players, cat).filter(Boolean);   // a record nobody holds yet isn't listed
+    },
+    _compute(players, cat) {
+        const d = this._data(players), K = RecordKit, num = v => K.num(v), euro = v => UI.euro(v);
+        const mk = (label, fn, fmt, opts) => K.mk(players, label, fn, fmt || num, opts);
+        const S = sec => ({ sec }), H = { hero: true };
+        const cn = id => compName(id);
+        const top5 = this.TOP5, home = this.homeTop();
+        // one competition: `key` with the games it took; apps on their own
+        // a stat by key; 'ga' = goal involvements (goals + assists)
+        const V = (a, key) => key === 'ga' ? (a.goals || 0) + (a.assists || 0) : (a[key] || 0);
+        const inComp = (src, id, key) => p => { const a = d(p)[src][id]; return a && V(a, key) > 0 ? { val: V(a, key), extra: key === 'apps' ? null : K.inGames(a.apps) } : null; };
+        // the top five combined, with each league folding out
+        const top5Sum = key => p => {
+            let v = 0, n = 0; const bd = [];
+            top5.forEach(id => { const a = d(p).comp[id]; if (a && a.apps) { v += V(a, key); n += a.apps; bd.push([cn(id), V(a, key), key === 'apps' ? '' : K.inGames(a.apps)]); } });
+            return v > 0 ? { val: v, extra: key === 'apps' ? null : K.inGames(n), bd } : null;
         };
-        const mk = (label, valFn, fmt) => best(label, valFn, fmt, (a, b) => a > b);   // the LARGEST value
-        const mkMin = (label, valFn, fmt) => best(label, valFn, fmt, (a, b) => a < b); // the SMALLEST value
-        const seasonMax = key => p => { let v = 0, y = null; Object.keys(p.stats || {}).forEach(yy => { const t = seasonTotals(p, +yy); if (t[key] > v) { v = t[key]; y = +yy; } }); return v > 0 ? { val: v, extra: y != null ? GameState.seasonLabelFor(y) : null } : null; };
-        const careerKey = key => p => { const t = careerTotal(p); return t[key] > 0 ? { val: t[key] } : null; };
-        const moves = (p, type) => { const n = (p.movements || []).filter(m => m.type === type).length; return n > 0 ? { val: n } : null; };
-        // a league title in any non-top division is itself a promotion (the champion goes up) — it isn't
-        // recorded as a promo "movement" (that would double up with the trophy arrow on the player page),
-        // so add those titles to the promotions tally here. Youth-league titles never count (can't go up).
-        const isTopDiv = div => { const c = divCountry(div); return !!(COUNTRY_DIVS[c] && COUNTRY_DIVS[c][0] === div); };
-        const promoCount = p => (p.movements || []).filter(m => m.type === 'promo').length
-            + (p.trophies || []).filter(t => _isLeagueComp(t.compId) && !isYouthComp(t.compId) && !isTopDiv(t.compId)).length;
-        // age in a past season (integer years; ages step by season)
-        const ageIn = (p, y) => (p.age || 0) - (GameState.seasonStartYear - y);
-        const scoringYears = p => Object.keys(p.stats || {}).map(Number).filter(y => seasonTotals(p, y).goals > 0);
+        const career = key => p => { const t = d(p).tot; return V(t, key) > 0 ? { val: V(t, key), extra: key === 'apps' ? null : K.inGames(t.apps) } : null; };
+        const intlAll = key => p => { const t = d(p).intlTot; return V(t, key) > 0 ? { val: V(t, key), extra: key === 'apps' ? null : K.inGames(t.apps) } : null; };
+        const seasonMax = key => p => { let v = 0, y = null, n = 0; Object.keys(p.stats || {}).forEach(yy => { const t = seasonTotals(p, +yy); if (V(t, key) > v) { v = V(t, key); y = +yy; n = t.apps; } }); return v > 0 ? { val: v, extra: GameState.seasonLabelFor(y) + ' · ' + K.inGames(n) } : null; };
+        // per game, over a career (at least MIN_PER games) or within one season (at least MIN_PER_SEASON
+        // senior games), so a one-game wonder can't hold it; the extra line says over how many games
+        const MIN_PER = 50, MIN_PER_SEASON = 15;
+        const rate = (v, n) => Math.round(v / n * 100) / 100;
+        const perGame = (key, gkOnly) => p => { if (gkOnly && p.position !== 'GK') return null; const t = d(p).tot; return t.apps >= MIN_PER && V(t, key) > 0 ? { val: rate(V(t, key), t.apps), extra: K.inGames(t.apps) } : null; };
+        const perGameSeason = (key, gkOnly) => p => {
+            if (gkOnly && p.position !== 'GK') return null;
+            let best = 0, y = null, n = 0;
+            Object.keys(p.stats || {}).forEach(yy => { const t = seasonTotals(p, +yy); if (t.apps >= MIN_PER_SEASON && V(t, key) > 0 && rate(V(t, key), t.apps) > best) { best = rate(V(t, key), t.apps); y = +yy; n = t.apps; } });
+            return best > 0 ? { val: best, extra: GameState.seasonLabelFor(y) + ' · ' + K.inGames(n) } : null;
+        };
+        const perFmt = v => v.toFixed(2);
+        const perLabel = (k, n) => I18n.t(k) + ` <span class="muted" style="text-transform:none">(${I18n.t('records.minGames', { n: n || MIN_PER })})</span>`;
+        // the competitions as tiles: the top five combined first (full width), each league, the home
+        // top flight, the European Champions Cup and the World Cup
+        const T = (id, name) => ({ sec: 'comp', tile: name || cn(id) });
+        const statSet = (key, label) => [
+            mk(I18n.t('records.top5.' + key), top5Sum(key), null, { sec: 'comp', tile: I18n.t('records.top5Tile'), wide: true }),
+            ...top5.map(id => mk(I18n.t(label, { comp: cn(id) }), inComp('comp', id, key), null, T(id))),
+            home ? mk(I18n.t(label, { comp: cn(home) }), inComp('comp', home, key), null, T(home)) : null,
+            mk(I18n.t(label, { comp: cn('UCL') }), inComp('comp', 'UCL', key), null, T('UCL')),
+            mk(I18n.t(label, { comp: cn('INTL_WC') }), inComp('intl', 'INTL_WC', key), null, T('INTL_WC')),
+        ];
+        if (cat === 'apps') return [
+            mk(I18n.t('records.mostApps'), career('apps'), null, H),
+            ...statSet('apps', 'records.mostCompApps'),
+            mk(I18n.t('records.mostCaps'), intlAll('apps'), null, S('intl')),
+        ];
+        if (cat === 'goals') return [
+            mk(I18n.t('records.mostGoals'), career('goals'), null, H),
+            mk(I18n.t('records.mostGoalsSeason'), seasonMax('goals'), null, S('season')),
+            mk(perLabel('records.goalsPerGameSeason', MIN_PER_SEASON), perGameSeason('goals'), perFmt, S('season')),
+            mk(perLabel('records.goalsPerGame'), perGame('goals'), perFmt, S('career')),
+            ...statSet('goals', 'records.mostCompGoals'),
+            mk(I18n.t('records.mostIntlGoals'), intlAll('goals'), null, S('intl')),
+            mk(I18n.t('records.mostGoalsOneWc', { comp: cn('INTL_WC') }), p => { let v = 0, y = null, n = 0; Object.keys(p.intlStats || {}).forEach(yy => { const c = p.intlStats[yy].INTL_WC; if (c && c.goals > v) { v = c.goals; y = +yy + 1; n = c.apps; } }); return v > 0 ? { val: v, extra: cn('INTL_WC') + ' ' + y + ' · ' + K.inGames(n) } : null; }, null, S('intl')),
+        ];
+        if (cat === 'assists') return [
+            mk(I18n.t('records.mostAssists'), career('assists'), null, H),
+            mk(I18n.t('records.mostAssistsSeason'), seasonMax('assists'), null, S('season')),
+            mk(perLabel('records.assistsPerGameSeason', MIN_PER_SEASON), perGameSeason('assists'), perFmt, S('season')),
+            mk(perLabel('records.assistsPerGame'), perGame('assists'), perFmt, S('career')),
+            ...statSet('assists', 'records.mostCompAssists'),
+            mk(I18n.t('records.mostIntlAssists'), intlAll('assists'), null, S('intl')),
+        ];
+        // goal involvements (goals + assists): their own category, like goals and assists
+        if (cat === 'involvements') return [
+            mk(I18n.t('records.mostInvolvements'), career('ga'), null, H),
+            mk(I18n.t('records.mostInvolvementsSeason'), seasonMax('ga'), null, S('season')),
+            mk(perLabel('records.involvementsPerGameSeason', MIN_PER_SEASON), perGameSeason('ga'), perFmt, S('season')),
+            mk(perLabel('records.involvementsPerGame'), perGame('ga'), perFmt, S('career')),
+            ...statSet('ga', 'records.mostCompInvolvements'),
+            mk(I18n.t('records.mostIntlInvolvements'), intlAll('ga'), null, S('intl')),
+        ];
+        if (cat === 'cs') return [
+            mk(I18n.t('records.mostCS'), career('cs'), null, H),
+            mk(I18n.t('records.mostCsSeason'), seasonMax('cs'), null, S('season')),
+            mk(perLabel('records.csPerGameSeason', MIN_PER_SEASON), perGameSeason('cs', true), perFmt, S('season')),
+            mk(perLabel('records.csPerGame'), perGame('cs', true), perFmt, S('career')),
+            ...statSet('cs', 'records.mostCompCS'),
+            mk(I18n.t('records.mostIntlCS'), intlAll('cs'), null, S('intl')),
+        ];
+        if (cat === 'trophies') {
+            const isTopDiv = id => { const c = divCountry(id); return !!(COUNTRY_DIVS[c] && COUNTRY_DIVS[c][0] === id); };
+            const count = test => p => { const n = (p.trophies || []).filter(t => test(t.compId)).length; return n > 0 ? { val: n } : null; };
+            const type = id => (COMPETITIONS[id] || {}).type;
+            const isTopFlight = id => type(id) === 'league' && !isYouthComp(id) && isTopDiv(id);
+            // a league title in any non-top division is itself a promotion (the champion goes up) — it isn't
+            // recorded as a promo "movement" (that would double up with the trophy arrow on the player page),
+            // so add those titles to the promotions tally here. Youth-league titles never count (can't go up).
+            const promoCount = p => (p.movements || []).filter(m => m.type === 'promo').length
+                + (p.trophies || []).filter(t => _isLeagueComp(t.compId) && !isYouthComp(t.compId) && !isTopDiv(t.compId)).length;
+            return [
+                mk(I18n.t('records.mostTrophies'), p => { const n = (p.trophies || []).length + (p.intlTrophies || []).length; return n > 0 ? { val: n } : null; }, null, H),
+                mk(I18n.t('records.mostTopDivTitles'), count(isTopFlight), null, S('league')),
+                mk(I18n.t('records.top5.titles'), p => {
+                    const bd = []; let v = 0;
+                    top5.forEach(id => { const n = (p.trophies || []).filter(t => t.compId === id).length; if (n) { v += n; bd.push([cn(id), n, '']); } });
+                    return v > 0 ? { val: v, bd } : null;
+                }, null, { sec: 'comp', tile: I18n.t('records.top5Tile'), wide: true }),
+                ...top5.map(id => mk(I18n.t('records.mostCompTitles', { comp: cn(id) }), count(c => c === id), null, T(id))),
+                home ? mk(I18n.t('records.mostCompTitles', { comp: cn(home) }), count(c => c === home), null, T(home)) : null,
+                mk(I18n.t('records.mostCupTitles'), count(c => type(c) === 'cup' || type(c) === 'super'), null, S('cups')),
+                mk(I18n.t('records.mostEuroTitles'), count(c => type(c) === 'cont'), null, S('cups')),
+                mk(I18n.t('records.mostIntlTrophies'), p => { const n = (p.intlTrophies || []).length; return n > 0 ? { val: n } : null; }, null, S('intl')),
+                mk(I18n.t('records.mostCompTitles', { comp: cn('INTL_WC') }), p => { const n = (p.intlTrophies || []).filter(t => t.comp === 'INTL_WC').length; return n > 0 ? { val: n } : null; }, null, S('intl')),
+                mk(I18n.t('records.mostPromotions'), p => { const n = promoCount(p); return n > 0 ? { val: n } : null; }, null, S('movement')),
+                mk(I18n.t('records.mostRelegations'), p => { const n = (p.movements || []).filter(m => m.type === 'releg').length; return n > 0 ? { val: n } : null; }, null, S('movement')),
+            ];
+        }
+        // careers
         // senior (non-youth, non-reserve) years with real appearances, grouped by club
         const seniorYearsByClub = p => {
             const byClub = {};
@@ -308,33 +632,11 @@ const ClientRecords = {
             }));
             return byClub;
         };
-        // counts are plain numbers: never through UI.money, which converts currency and rounds to tens
-        const num = v => Math.round(v).toLocaleString('en-US'), euro = v => UI.euro(v), yrs = v => v + I18n.t('common.yearsShort');
+        // money shortens in the gold column (€85.0M); the record's sheet shows the exact figure
+        const money = { sec: 'money', short: v => UI.eabbr(v) };
         return [
-            mk(I18n.t('records.mostGoalsSeason'), seasonMax('goals'), num),
-            mk(I18n.t('records.mostAssistsSeason'), seasonMax('assists'), num),
-            mk(I18n.t('records.mostInvolvements'), p => { const t = careerTotal(p); const v = t.goals + t.assists; return v > 0 ? { val: v } : null; }, num),
-            mk(I18n.t('records.mostTrophies'), p => { const n = (p.trophies || []).length; return n > 0 ? { val: n } : null; }, num),
-            mk(I18n.t('records.mostGoals'), careerKey('goals'), num),
-            mk(I18n.t('records.mostAssists'), careerKey('assists'), num),
-            mk(I18n.t('records.mostApps'), careerKey('apps'), num),
-            mk(I18n.t('records.mostCS'), careerKey('cs'), num),
-            // the best single season (at least 15 senior games), not the career average
-            mk(I18n.t('records.highestAvg'), p => { let v = 0, y = null, n = 0; Object.keys(p.stats || {}).forEach(yy => { const t = seasonTotals(p, +yy); if (t.apps >= 15 && t.avg > v) { v = t.avg; y = +yy; n = t.apps; } }); return v > 0 ? { val: Math.round(v * 100) / 100, extra: GameState.seasonLabelFor(y) + ' · ' + n + ' ' + I18n.t('common.appsShort') } : null; }, v => v.toFixed(2)),
-            mk(I18n.t('records.mostYellow'), careerKey('yellow'), num),
-            mk(I18n.t('records.mostRed'), careerKey('red'), num),
-            mk(I18n.t('records.mostCaps'), p => { const t = typeof NationScreen !== 'undefined' ? NationScreen.intlTotal(p) : null; return t && t.apps > 0 ? { val: t.apps } : null; }, num),
-            mk(I18n.t('records.mostIntlGoals'), p => { const t = typeof NationScreen !== 'undefined' ? NationScreen.intlTotal(p) : null; return t && t.goals > 0 ? { val: t.goals } : null; }, num),
-            mk(I18n.t('records.mostIntlAssists'), p => { const t = typeof NationScreen !== 'undefined' ? NationScreen.intlTotal(p) : null; return t && t.assists > 0 ? { val: t.assists } : null; }, num),
-            mk(I18n.t('records.mostGoalsOneWc', { comp: compName('INTL_WC') }), p => { let v = 0, y = null; Object.keys(p.intlStats || {}).forEach(yy => { const c = p.intlStats[yy].INTL_WC; if (c && c.goals > v) { v = c.goals; y = +yy + 1; } }); return v > 0 ? { val: v, extra: y != null ? compName('INTL_WC') + ' ' + y : null } : null; }, num),
-            mk(I18n.t('records.mostIntlTrophies'), p => { const n = (p.intlTrophies || []).length; return n > 0 ? { val: n } : null; }, num),
-            mk(I18n.t('records.mostIntlCS'), p => { const t = typeof NationScreen !== 'undefined' ? NationScreen.intlTotal(p) : null; return t && t.cs > 0 ? { val: t.cs } : null; }, num),
-            mk(I18n.t('records.highestWage'), p => { let m = p.wage || 0; ((p.history && p.history.wage) || []).forEach(h => { if (h.value > m) m = h.value; }); return m > 0 ? { val: m } : null; }, euro),
-            mk(I18n.t('records.highestSponsor'), p => { const active = (p.sponsorDeals || []).reduce((a, d) => a + (d.weekly || 0), 0); const v = Math.max(p.sponsorIncome || 0, active); return v > 0 ? { val: v } : null; }, v => euro(v) + '/wk'),
-            mk(I18n.t('records.highestFee'), p => { let m = 0; ((p.history && p.history.fees) || []).forEach(h => { if (h.value > m) m = h.value; }); return m > 0 ? { val: m } : null; }, euro),
-            mk(I18n.t('records.highestFeeSum'), p => { const fees = (p.history && p.history.fees) || []; const s = fees.reduce((a, h) => a + (h.value || 0), 0); return s > 0 ? { val: s, extra: fees.length + ' ' + I18n.t('records.movesShort') } : null; }, euro),
-            mk(I18n.t('records.mostSeasons'), p => { const n = seasonsActiveLeague(p); return n > 0 ? { val: n } : null; }, num),
-            mk(I18n.t('records.mostClubs'), p => { const n = Object.keys(seniorYearsByClub(p)).length; return n > 0 ? { val: n } : null; }, num),
+            mk(I18n.t('records.mostSeasons'), p => { const n = seasonsActiveLeague(p); return n > 0 ? { val: n, extra: K.inGames(d(p).tot.apps) } : null; }, null, S('longevity')),
+            mk(I18n.t('records.mostClubs'), p => { const n = Object.keys(seniorYearsByClub(p)).length; return n > 0 ? { val: n } : null; }, null, S('longevity')),
             mk(I18n.t('records.longestSpell'), p => {
                 let best = 0, club = null;
                 Object.entries(seniorYearsByClub(p)).forEach(([cid, yset]) => {
@@ -344,10 +646,16 @@ const ClientRecords = {
                     if (mx > best) { best = mx; club = cid; }
                 });
                 return best > 0 ? { val: best, extra: UI.clubName(club) } : null;
-            }, v => I18n.t('records.spanN', { n: v })),
-            mk(I18n.t('records.mostPromotions'), p => { const n = promoCount(p); return n > 0 ? { val: n } : null; }, num),
-            mk(I18n.t('records.mostRelegations'), p => moves(p, 'releg'), num),
-        ].filter(Boolean);
+            }, v => I18n.t('records.spanN', { n: v }), { sec: 'longevity', short: v => v + I18n.t('common.yearsShort') }),
+            mk(I18n.t('records.highestFee'), p => { let m = 0; ((p.history && p.history.fees) || []).forEach(h => { if (h.value > m) m = h.value; }); return m > 0 ? { val: m } : null; }, euro, money),
+            mk(I18n.t('records.highestFeeSum'), p => { const fees = (p.history && p.history.fees) || []; const s = fees.reduce((a, h) => a + (h.value || 0), 0); return s > 0 ? { val: s, extra: fees.length + ' ' + I18n.t('records.movesShort') } : null; }, euro, money),
+            mk(I18n.t('records.highestWage'), p => { let m = p.wage || 0; ((p.history && p.history.wage) || []).forEach(h => { if (h.value > m) m = h.value; }); return m > 0 ? { val: m } : null; }, euro, money),
+            mk(I18n.t('records.highestSponsor'), p => { const active = (p.sponsorDeals || []).reduce((a, x) => a + (x.weekly || 0), 0); const v = Math.max(p.sponsorIncome || 0, active); return v > 0 ? { val: v } : null; }, v => euro(v) + '/wk', money),
+            // the best single season (at least 15 senior games), not the career average
+            mk(I18n.t('records.highestAvg'), p => { let v = 0, y = null, n = 0; Object.keys(p.stats || {}).forEach(yy => { const t = seasonTotals(p, +yy); if (t.apps >= 15 && t.avg > v) { v = t.avg; y = +yy; n = t.apps; } }); return v > 0 ? { val: Math.round(v * 100) / 100, extra: GameState.seasonLabelFor(y) + ' · ' + K.inGames(n) } : null; }, v => v.toFixed(2), S('form')),
+            mk(I18n.t('records.mostYellow'), career('yellow'), null, S('form')),
+            mk(I18n.t('records.mostRed'), career('red'), null, S('form')),
+        ];
     }
 };
 Router.register('records', { isMain: false, parent: 'clienthist', title: () => I18n.t('records.title'), render(el) { ClientRecords.render(el); } });

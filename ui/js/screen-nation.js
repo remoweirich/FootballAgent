@@ -4,7 +4,16 @@
 //  at it) and its matches of the last 104 weeks. Read-only.
 // ============================================================
 const NationScreen = {
-    state: { tab: 'overview', mode: 'season', sort: 'apps' },
+    state: { tab: 'overview', mode: 'season', sort: 'apps', col: 'apps', dir: 'desc' },
+    // the Clients tab's views: the same table as Client History (GridTable)
+    VIEWS: {
+        apps: [['apps', 'gcs', 'assists', 'avg'], 'apps'],
+        goals: [['apps', 'goals', 'gpg', 'gapg', 'avg'], 'goals'],
+        assists: [['apps', 'assists', 'apg', 'gapg', 'avg'], 'assists'],
+        cs: [['apps', 'cs', 'gpcs', 'assists', 'avg'], 'cs'],
+        avg: [['apps', 'gcs', 'assists', 'yellow', 'red', 'avg'], 'avg'],
+        discipline: [['apps', 'yellow', 'red', 'disc'], 'disc'],
+    },
     // honours key -> competition (titles)
     TITLES: [['WC', 'INTL_WC'], ['EURO', 'INTL_EURO'], ['NL', 'INTL_NL'], ['COPA', 'INTL_COPA'], ['FINALISSIMA', 'INTL_FINALISSIMA'],
         ['GOLD', 'INTL_GOLD'], ['CNL_A', 'INTL_CNL'], ['AFCON', 'INTL_AFCON'], ['ANL', 'INTL_ANL'], ['AC', 'INTL_AC'], ['AFCNL', 'INTL_AFCNL'], ['ONC', 'INTL_ONC']],
@@ -41,8 +50,8 @@ const NationScreen = {
         const y = GameState.seasonStartYear, rep = Internationals.repAt(nid, y);
         const head = `<div class="flex-row" style="margin-bottom:var(--space-4);gap:10px">${UI.flag(n.name)}<span style="font-size:var(--fs-2xl);font-weight:var(--weight-semibold)">${UI.esc(n.name)}</span></div>
             <p class="hint" style="margin-top:-8px">${IntlScreen.confName(n.confederation)} · ${I18n.t('common.reputation')} ${Math.round(rep)}${Math.round(rep) !== n.reputation ? ` <span class="muted">(${n.reputation})</span>` : ''}${n.fifaMember === false ? ' · ' + I18n.t('nat.nonFifa') : ''}</p>`;
-        const tabs = `<div class="tab-bar" style="margin:var(--space-3) 0 var(--space-4)">${[['overview', I18n.t('nat.tab.overview')], ['matches', I18n.t('nat.tab.matches')]].map(([k, l]) => `<button class="tab ${tab === k ? 'is-active' : ''}" onclick="NationScreen.setTab('${nid}','${k}')">${l}</button>`).join('')}</div>`;
-        el.innerHTML = head + tabs + (tab === 'matches' ? this.matchesHTML(nid) : this.overviewHTML(nid));
+        const tabs = `<div class="tab-bar tab-bar--sticky" style="margin:var(--space-3) 0 var(--space-4)">${[['overview', I18n.t('nat.tab.overview')], ['matches', I18n.t('nat.tab.matches')], ['clients', I18n.t('club.tab.clients')]].map(([k, l]) => `<button class="tab ${tab === k ? 'is-active' : ''}" onclick="NationScreen.setTab('${nid}','${k}')">${l}</button>`).join('')}</div>`;
+        el.innerHTML = head + tabs + (tab === 'matches' ? this.matchesHTML(nid) : tab === 'clients' ? this.clientsHTML(nid) : this.overviewHTML(nid));
     },
     overviewHTML(nid) {
         let html = '';
@@ -60,7 +69,7 @@ const NationScreen = {
         html += `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('nat.past')}</div>` + (past.length
             ? `<div class="fcard" style="margin-top:var(--space-2);max-height:300px;overflow-y:auto">${past.map(r => `<div class="frow"><span class="frow__k">${trophyLink(r.comp, compName(r.comp))} ${r.label}</span><span class="frow__v"${r.won ? ' style="color:var(--gold)"' : ''}>${r.won ? '🏆 ' : ''}${r.text}</span></div>`).join('')}</div>`
             : `<p class="muted">${I18n.t('nat.noPast')}</p>`);
-        return html + this.clientsHTML(nid);
+        return html;
     },
     NL_COMPS: { INTL_NL: 1, INTL_CNL: 1, INTL_AFCNL: 1 },
     // newest first: { comp, label (year or season), text, won, key (season start, for sorting) }
@@ -82,7 +91,7 @@ const NationScreen = {
             return { comp: e.comp, label: e.label, text: bits.join(' · '), won: e.stage === 'W', key: e.key };
         });
     },
-    // your clients at this national team: this season or all time, like a club page
+    // your clients at this national team: this season or all time, in the same table as a club page
     clientsHTML(nid) {
         const mode = this.state.mode, y = GameState.seasonStartYear, season = GameState.week <= 2 ? y - 1 : y;
         const sum = (p, yrs) => { const t = blankComp(); yrs.forEach(yy => Object.values((p.intlStats || {})[yy] || {}).forEach(c => addComp(t, c))); t.avg = t.apps ? t.ratingSum / t.apps : 0; return t; };
@@ -92,21 +101,37 @@ const NationScreen = {
             if (p.intlNation !== nid && !nowHere) return;
             const agg = mode === 'season' ? sum(p, [season]) : sum(p, Object.keys(p.intlStats || {}));
             if (!agg.apps && !nowHere) return;
-            rows.push({ p, agg, role: nowHere });
+            const status = nowHere ? PlayerTable.statusPill(I18n.t('nat.withSquad'), true) : p.retired ? PlayerTable.statusPill(I18n.t('club.retired')) : '';
+            rows.push({ p, apps: agg.apps, goals: agg.goals, assists: agg.assists, cs: agg.cs || 0, yellow: agg.yellow, red: agg.red, avg: agg.avg, current: nowHere, status });
         });
-        const S = { apps: (a, b) => b.agg.apps - a.agg.apps, goals: (a, b) => b.agg.goals - a.agg.goals, assists: (a, b) => b.agg.assists - a.agg.assists, avg: (a, b) => b.agg.avg - a.agg.avg };
-        rows.sort((a, b) => (!!b.role - !!a.role) || (S[this.state.sort] || S.apps)(a, b));
-        const list = rows.length ? rows.map(d => `<a href="${Router.link('client', d.p.id)}" class="frow" style="cursor:pointer;${d.role ? 'background:var(--accent-fill);border-radius:var(--radius-sm)' : ''}">
-            <span class="frow__k">${UI.esc(d.p.name)}${d.role ? ` <span class="pill pill--accent" style="padding:1px 6px;font-size:10px">${I18n.t('nat.withSquad')}</span>` : ''}${d.p.retired ? ` <span class="pill" style="padding:1px 6px;font-size:10px">${I18n.t('club.retired')}</span>` : ''}</span>
-            <span class="frow__v">${d.agg.apps} ${I18n.t('common.appsShort')} · ${d.agg.goals}${I18n.t('common.goalsShort')} · ${d.agg.assists}${I18n.t('common.assistsShort')} · ${UI.ratingText(d.agg.avg)}</span></a>`).join('')
-            : `<p class="muted">${mode === 'season' ? I18n.t('nat.noneSeason') : I18n.t('nat.noneAll')}</p>`;
+        const view = this.VIEWS[this.state.sort] ? this.state.sort : 'apps';
+        if (!this.state.col) this.state.col = this.VIEWS[view][1];
         const nid2 = UI.esc(nid);
-        return `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('club.yourClients')}</div>
-            <div class="chip-row" style="margin:var(--space-2) 0 var(--space-3)">
+        const table = rows.length ? GridTable.html({ rows: GridTable.sort(rows, this.VIEWS[view][0], this.state), cols: this.VIEWS[view][0], st: this.state,
+                onSort: `NationScreen.sortBy.bind(NationScreen,'${nid2}')`, current: r => r.current, sub: r => r.status })
+            : `<p class="muted">${mode === 'season' ? I18n.t('nat.noneSeason') : I18n.t('nat.noneAll')}</p>`;
+        return `<div class="flex-row" style="justify-content:space-between;margin:0 0 var(--space-3);flex-wrap:wrap;gap:var(--space-2)">
+            <div class="chip-row">
                 <button class="htog ${mode === 'season' ? 'is-on' : ''}" onclick="NationScreen.setMode('${nid2}','season')">${I18n.t('club.currentSeason')}</button>
                 <button class="htog ${mode === 'all' ? 'is-on' : ''}" onclick="NationScreen.setMode('${nid2}','all')">${I18n.t('club.allTime')}</button></div>
-            <div class="chip-row" style="margin:0 0 var(--space-3)">${['apps', 'goals', 'assists', 'avg'].map(k => `<button class="htog ${this.state.sort === k ? 'is-on' : ''}" onclick="NationScreen.setSort('${nid2}','${k}')">${I18n.t({ apps: 'club.apps', goals: 'club.goals', assists: 'club.assists', avg: 'club.rating' }[k])}</button>`).join('')}</div>
-            <div class="fcard">${list}</div>`;
+            <button class="gbtn" onclick="NationScreen.pickView()" style="flex:none"><i class="ti ti-adjustments"></i>${I18n.t('clienthist.sort.' + view)}<i class="ti ti-chevron-down" style="color:var(--text-faint)"></i></button></div>
+            ${table}`;
+    },
+    sortBy(nid, col) { GridTable.nextSort(this.state, col); Router.refresh(); },
+    pickView() {
+        Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${I18n.t('clienthist.viewTitle')}</div>
+            <div id="sortPickerBody">${this.viewRows()}</div>
+            <button class="btn btn--ghost" style="width:100%;margin-top:var(--space-3)" onclick="Router.closeSheet()">${I18n.t('common.done')}</button>`);
+    },
+    viewRows() {
+        const v = this.VIEWS[this.state.sort] ? this.state.sort : 'apps';
+        return Object.keys(this.VIEWS).map(id => `<button class="list-row" style="width:100%;background:none;border:0;cursor:pointer;text-align:left" onclick="NationScreen.setView('${id}')"><span style="flex:1;color:var(--text)">${I18n.t('clienthist.sort.' + id)}</span>${v === id ? `<i class="ti ${this.state.dir === 'asc' ? 'ti-sort-ascending' : 'ti-sort-descending'}" style="color:var(--accent-text)"></i>` : ''}</button>`).join('');
+    },
+    setView(k) {
+        if (this.state.sort === k) this.state.dir = this.state.dir === 'asc' ? 'desc' : 'asc';
+        else { this.state.sort = k; this.state.col = this.VIEWS[k][1]; this.state.dir = 'desc'; }
+        const body = document.getElementById('sortPickerBody'); if (body) body.innerHTML = this.viewRows();
+        Router.refresh();
     },
     // the fixtures already set (soonest first), then the last 104 weeks (newest first). A match a
     // client played in is marked, and opens what your clients did in it.
@@ -134,23 +159,19 @@ const NationScreen = {
         if (list.length) html += '</div>';
         return html + `<p class="hint">${I18n.t('nat.matchesHint')}</p>`;
     },
-    // what your clients did in one match (a sheet)
+    // what your clients did in one match: the shared match sheet (MatchView), opened on this nation's side
     openMatch(nid, L, opp) {
-        const r = Internationals.nationResults(nid).find(x => x.L === L && x.opp === opp); if (!r) return;
-        const card = c => c.card === 2 ? ' <span class="card-chip card-chip--red"></span>' : c.card === 1 ? ' <span class="card-chip card-chip--yellow"></span>' : '';
-        const rows = r.clients.map(c => {
-            const p = GameState.getPlayer(c.id); if (!p) return '';
-            const gk = p.position === 'GK';
-            return `<a href="${Router.link('client', p.id)}" class="frow" style="cursor:pointer" onclick="Router.closeSheet && Router.closeSheet()"><span class="frow__k">${UI.esc(p.name)} <span class="muted" style="font-size:var(--fs-xs)">${UI.posChip(p.position)} · ${c.full ? I18n.t('nat.started') : I18n.t('nat.sub')}</span></span>
-                <span class="frow__v">${gk ? (r.ga === 0 ? I18n.t('nat.cleanSheet') + ' · ' : '') : c.g + ' ' + I18n.t('common.goalsShort') + ' · '}${c.a} ${I18n.t('common.assistsShort')} · ${UI.ratingText(c.rating)}${card(c)}</span></a>`;
-        }).join('');
-        Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${IntlScreen.nation(nid)} ${r.gf}–${r.ga} ${IntlScreen.nation(opp)}</div>
-            <p class="hint" style="margin:0 0 var(--space-3)">${compName(r.comp)} · ${GameState.seasonLabelFor(r.season)} · ${I18n.t('leagues.wkShort')} ${r.week}</p>
-            <div class="section-label">${I18n.t('nat.yourClientsGame')}</div><div class="fcard">${rows}</div>`);
+        const I = Internationals.state(), e = ((I && I.res) || []).find(x => x[0] === L && ((x[1] === nid && x[2] === opp) || (x[2] === nid && x[1] === opp)));
+        if (!e || typeof MatchView === 'undefined') return;
+        const season = Math.floor((L - 3) / 52); let wk = L - season * 52; if (wk > 52) wk -= 52;
+        const entry = MatchView.intlEntry(e[1], e[2], wk, season); if (!entry) return;
+        const tg = e[8], tag = typeof tg === 'string' && tg !== 'e' ? ` (${I18n.t('leagues.pens')} ${tg.replace('-', '–')})` : tg === 'e' ? ` (${I18n.t('leagues.etTag')})` : '';
+        const i = MatchView._reg1({ intl: true, h: e[1], a: e[2], hg: e[3], ag: e[4], week: wk, season, label: compName(Internationals._compOf(e[5])) + ' · ' + GameState.seasonLabelFor(season), scoreText: `${e[3]}–${e[4]}${tag}`, entry });
+        MatchView.open(i, e[1] === nid ? 'home' : 'away');
     },
     setTab(nid, t) { this.state.tab = t; Router.refresh(); },
     setMode(nid, m) { this.state.mode = m; Router.refresh(); },
-    setSort(nid, k) { this.state.sort = k; Router.refresh(); },
+    setSort(nid, k) { this.setView(k); },
 
     // ---------------- a client's international career (player card, History tab) ----------------
     // rows open and close like the club history (closed by default)
