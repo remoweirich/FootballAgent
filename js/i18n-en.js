@@ -936,4 +936,18 @@ I18n.register('en', {
     'inj.region.upper-body': "Shoulder & arm",
     // ---- Dec 2026: parting chat ----
     'dlg.note.partedWell': "{name} will speak well of you. That still counts for something.",
+    // ---- Dec 2026: league records (Achievements tab) ----
+    'lr.type.apps': "Appearances",
+    'lr.type.goals': "Goals",
+    'lr.type.assists': "Assists",
+    'lr.type.cs': "Clean sheets",
+    'lr.type.titles': "League titles",
+    'lr.type.goalsSeason': "Goals in a season",
+    'lr.type.assistsSeason': "Assists in a season",
+    'lr.type.csSeason': "Clean sheets in a season",
+    'lr.event': "{name} broke the {league} record for {rec}: {v} (the real-life record is {target}).",
+    'lr.eventNew': "{name} set a new {league} record for {rec}: {v} (previously {target}).",
+    'lr.mailSubj': "Record broken: {name}",
+    'lr.mailBody': "{name} has broken the {league} record for {rec} with {v}. The real-life record stands at {target}. Collect your +1 reputation in the league's Achievements tab under Competitions.",
+    'lr.mailBodyNew': "{name} now holds the {league} record for {rec} with {v}, past the previous mark of {target}.",
 });

@@ -948,4 +948,18 @@ I18n.register('nl', {
     'inj.region.upper-body': "Schouder & arm",
     // ---- Dec 2026: parting chat ----
     'dlg.note.partedWell': "{name} zal positief over u praten. Dat telt nog steeds.",
+    // ---- Dec 2026: league records (Achievements tab) ----
+    'lr.type.apps': "Wedstrijden",
+    'lr.type.goals': "Goals",
+    'lr.type.assists': "Assists",
+    'lr.type.cs': "Clean sheets",
+    'lr.type.titles': "Landstitels",
+    'lr.type.goalsSeason': "Goals in één seizoen",
+    'lr.type.assistsSeason': "Assists in één seizoen",
+    'lr.type.csSeason': "Clean sheets in één seizoen",
+    'lr.event': "{name} heeft het record van de {league} voor {rec} gebroken: {v} (het echte record is {target}).",
+    'lr.eventNew': "{name} heeft een nieuw record van de {league} voor {rec} gevestigd: {v} (eerder {target}).",
+    'lr.mailSubj': "Record gebroken: {name}",
+    'lr.mailBody': "{name} heeft met {v} het record van de {league} voor {rec} gebroken. Het echte record staat op {target}. Haal uw +1 aanzien op in het tabblad Prestaties van de competitie, onder Competities.",
+    'lr.mailBodyNew': "{name} houdt nu het record van de {league} voor {rec} met {v}, voorbij de vorige stand van {target}.",
 });

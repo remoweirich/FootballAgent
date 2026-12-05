@@ -181,7 +181,7 @@ const Agency = {
     },
 
     // ================= Prestige =================
-    // What transfers, retirements and trophies would have added to a reputation already at its limit
+    // What transfers, retirements, trophies and league records would have added to a reputation already at its limit
     // is kept as Prestige, up to 5. It never turns back into reputation (an office upgrade does not
     // absorb it) and it never fades: it is spent in the Prestige shop on the Reputation screen.
     PRESTIGE_CAP: 5,
@@ -195,7 +195,7 @@ const Agency = {
         if (c.type === 'cont') return this.TROPHY_REP.cont;
         return 0;
     },
-    PRESTIGE_SOURCES: ['transfer', 'retirement', 'trophy'],
+    PRESTIGE_SOURCES: ['transfer', 'retirement', 'trophy', 'record'],   // 'record': a broken league record (js/league-records.js)
     PRESTIGE_ITEM_MAX: 2,   // stored items (insider tips, network bonuses, instant reports): at most 2 of each
     PRESTIGE_SHOP: {
         mediaDay: { cost: 2 },          // used at once: 3 clients, 0.5-2 weeks of office rent each (max 4)

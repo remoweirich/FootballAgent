@@ -105,6 +105,10 @@ const START = [
   "Ein Ball über die Kette und es ist ein Sprintduell: der Angreifer gegen XY…",
   "yx (opposition team) kontert drei gegen zwei, und XY muss Zeit gewinnen, die seine Mitspieler nicht haben…",
   "Dieser Angriff von yx (opposition team) sieht vielversprechend aus…",
+  "XY hebt im Mittelkreis den Kopf, und für einen Moment scheint das ganze Spiel um ihn herum langsamer zu werden…",
+  "XY zieht von der anderen Seite in den Strafraum, während xy (player's team) den Ball nach außen spielen, den Arm gehoben, er fordert ihn…",
+  "Freistoß auf außen für xy (player's team), und XY schlendert nach vorne in den Strafraum und reibt sich die Hände…",
+  "Der Außenverteidiger stürmt schon wieder die Linie entlang, und XY ahnt es früh und löst sich von seinem Gegenspieler Richtung Strafraum…",
 ];
 
 const MIDDLE = [
@@ -195,6 +199,12 @@ const MIDDLE = [
   "die Verteidiger von xy (players team) müssen auf den überlappenden Lauf auf der rechten Seite achten…",
   "die Verteidiger von xy (players team) müssen auf den überlappenden Lauf auf der linken Seite achten…",
   "sie suchen nach einer Lücke in der Abwehr…",
+  "der Ball wird an den zweiten Pfosten gehoben, und er steigt hoch…",
+  "er wird flach durch den Fünfmeterraum gezogen, und er spekuliert auf den ersten Pfosten…",
+  "die Hereingabe kommt scharf an den Elfmeterpunkt, genau dorthin, wo er lauert…",
+  "der überlaufende Außenverteidiger hebt ihn an den zweiten Pfosten, genau in seine Richtung…",
+  "der Außenverteidiger zieht ihn flach und scharf durch den Fünfmeterraum, und er ist unterwegs…",
+  "der Außenverteidiger stoppt, schaut auf und legt ihn zurück Richtung Elfmeterpunkt…",
 ];
 
 const END = [
@@ -446,7 +456,7 @@ const END = [
   "er zieht im allerletzten Moment zurück… und der Stürmer fällt trotzdem! Der Schiedsrichter lässt weiterlaufen, wütend über die Schauspielerei. Gelb wegen SCHWALBE!",
   "und die Fahne des Assistenten beendet den Sprint. Abseits. XY war ohnehin bereit, würde er sagen.",
   "…und der Angreifer wird mit einem perfekt dosierten Ball in den Lauf geschickt, XY folgt ihm dicht… und trifft seine Hacke! Das gibt Freistoß knapp außerhalb des Strafraums und Rote Karte für XY.",
-  "…und der Angreifer wird mit einem perfekt dosierten Ball in den Lauf geschickt, XY folgt ihm dicht… und trifft seine Hacke! Das gibt Freistoß knapp außerhalb des Strafraums und Rote Karte für XY.",
+  "…und der Angreifer wird mit einem perfekt dosierten Ball in den Lauf geschickt, aber XY hat ihn die ganze Zeit verfolgt und spitzelt ihm den Ball im letzten Moment vom Fuß. Herausragende Defensivarbeit im Rückwärtsgang.",
   "es sieht aus, als würde er abschließen… aber XY schiebt sich gerade rechtzeitig herüber und blockt, das gibt Ecke.",
   "es sieht aus, als würde er abschließen… aber XY schiebt sich gerade rechtzeitig herüber und blockt, aber ich glaube, er hat mehr den Angreifer als den Ball getroffen… Der Schiedsrichter sieht es genauso und zeigt XY Gelb. Freistoß für yx (opposition team).",
   "er versucht einen Pass durch die Linien… aber XY liest die Situation meisterhaft und fängt den Ball ab, bevor er Schaden anrichtet.",
@@ -457,6 +467,12 @@ const END = [
   "oh, und der Ball geht zum überlappenden Spieler, der jetzt durch ist! XY stürmt aus seinem Tor heraus, um den Angreifer zu stellen… und schlägt den Ball ins Aus, räumt aber auch den Angreifer ab! Oh nein, der Schiedsrichter greift in die Gesäßtasche, XY fliegt vom Platz! Das gibt Freistoß für yx (opposition team), das jetzt einen Gegner weniger vor sich hat.",
   "oh, und der Ball geht zum überlappenden Spieler, der jetzt durch ist! XY kommt heraus, um den Winkel zu verkürzen… und der Angreifer versucht den Heber, scheitert aber kläglich! Gut gemacht von XY, der herauskam, um den Angreifer einzuschüchtern, und dann abgeklärt den Ball aus der Luft pflückt!",
   "aber der Angriff wird früh durch die Aggressivität von XY gestoppt, der aus dieser Distanz offenbar lieber einen Freistoß in Kauf nimmt. Für seine Taktik wird er mit Gelb belohnt.",
+  "…der Stürmer umkurvt den Torwart und schiebt ihn ins leere Tor! Tooor! Er läuft sofort zurück, um sich bei dem Mann zu bedanken, der das Schloss geknackt hat.",
+  "…er knallt von der Unterkante der Latte nach unten, und der Schiedsrichter zeigt auf seine Uhr! Die Torlinientechnik sagt: drin! Tor, und XY sprintet schon zur Eckfahne!",
+  "…Tor! Oder doch nicht? Der Schiedsrichter hat den Finger am Ohr. Der Videobeweis findet ein Abseits in der Entstehung, und der Treffer wird aberkannt. XY kann nur ungläubig lachen.",
+  "Die Fans sind verstummt, als er antritt… und er drischt ihn genau in die Mitte! Der Torwart ist gesprungen, der Ball nicht. Tor!",
+  "der Schütze zielt in die Mitte, aber XY ist auf der Linie stehen geblieben, und der Ball prallt ihm direkt gegen die Schienbeine! Pariert, auf die unspektakulärste Art überhaupt!",
+  "der Ball ist sauber erobert, und der gegnerische Kapitän redet sofort auf den Schiedsrichter ein und fordert eine Karte. Den Schiedsrichter interessiert das nicht. XY auch nicht.",
 ];
 
 // --- zip with the English source, validate placeholders, emit the overlay ------------------

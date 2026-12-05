@@ -106,6 +106,10 @@ const START = [
   "Un pallone oltre la linea ed è una corsa: l'attaccante contro XY…",
   "Il yx (opposition team) riparte tre contro due, e XY deve comprare il tempo che i compagni non hanno…",
   "Questa azione del yx (opposition team) si fa pericolosa…",
+  "XY alza la testa nel cerchio di centrocampo, e per un attimo tutta la partita sembra rallentare attorno a lui…",
+  "XY si accentra dal lato opposto mentre xy (player's team) allargano il gioco, braccio alzato, chiede palla…",
+  "Punizione larga per xy (player's team), e XY si avvia in area sfregandosi le mani…",
+  "Il terzino sta di nuovo spingendo sulla fascia, e XY lo legge in anticipo, si stacca dal marcatore e punta l'area…",
 ];
 
 const MIDDLE = [
@@ -196,6 +200,12 @@ const MIDDLE = [
   "i difensori del xy (players team) devono stare attenti alla sovrapposizione a destra…",
   "i difensori del xy (players team) devono stare attenti alla sovrapposizione a sinistra…",
   "cercano un varco nella difesa…",
+  "la palla viene alzata verso il secondo palo, e lui sale a prenderla…",
+  "viene messa rasoterra davanti alla porta, e lui si butta sul primo palo…",
+  "il cross arriva teso sul dischetto, proprio dove lui è in agguato…",
+  "il terzino in sovrapposizione la alza verso il palo lontano, dritta verso di lui…",
+  "il terzino la mette bassa e forte per l'area piccola, e lui è già in movimento…",
+  "il terzino si ferma, alza la testa e la rimette all'indietro verso il dischetto…",
 ];
 
 const END = [
@@ -447,7 +457,7 @@ const END = [
   "si tira indietro all'ultimo istante… e l'attaccante cade comunque! L'arbitro fa proseguire, furioso per la sceneggiata. Giallo per SIMULAZIONE!",
   "e la bandierina del guardalinee mette fine allo scatto. Fuorigioco. XY era pronto comunque, te lo dirà lui.",
   "… e l'attaccante viene servito da un pallone misurato con cura sul suo cammino, XY lo segue da vicino… e gli tocca il tallone! Sarà punizione appena fuori area e cartellino rosso per XY.",
-  "… e l'attaccante viene servito da un pallone misurato con cura sul suo cammino, XY lo segue da vicino… e gli tocca il tallone! Sarà punizione appena fuori area e cartellino rosso per XY.",
+  "… e l'attaccante viene servito da un pallone misurato con cura sul suo cammino, ma XY lo ha seguito per tutto il tempo e gli sfila il pallone dal piede all'ultimo istante. Splendido recupero difensivo.",
   "sembra che voglia calciare… ma XY si è spostato appena in tempo per murarla, sarà angolo.",
   "sembra che voglia calciare… ma XY si è spostato appena in tempo per murarla, solo che credo abbia preso più l'attaccante che il pallone… L'arbitro è d'accordo con me e dà un cartellino giallo a XY. Punizione per il yx (opposition team)",
   "cerca un passaggio che spacchi le linee… ma XY ha letto la situazione magnificamente e intercetta il pallone prima che crei problemi.",
@@ -458,6 +468,12 @@ const END = [
   "oh e il pallone viene giocato per chi si sovrappone, che adesso è dietro la difesa! XY esce dalla porta a tutta velocità per andare incontro all'attaccante… e manda il pallone di lato, ma travolge anche l'attaccante! Oh no, l'arbitro mette la mano nella tasca posteriore, XY è espulso! Sarà punizione per il yx (opposition team), che inoltre adesso ha un avversario in meno.",
   "oh e il pallone viene giocato per chi si sovrappone, che adesso è dietro la difesa! XY esce a chiudere l'angolo… e l'attaccante prova il pallonetto, ma lo sbaglia clamorosamente! Bravo XY, che è uscito a spaventare l'attaccante e poi prende il pallone a mezz'aria con tutta la calma!",
   "ma l'azione viene fermata presto dall'aggressività di XY, che a quanto pare preferisce concedere una punizione da questa distanza. Sarà premiato con un cartellino giallo per la sua tattica.",
+  "…l'attaccante salta il portiere e la deposita a porta vuota! GOOOOL! Corre subito a ringraziare chi ha scassinato la serratura.",
+  "…sbatte sulla parte inferiore della traversa e rimbalza giù, e l'arbitro indica l'orologio! La tecnologia sulla linea di porta dice che è entrata! GOL, e XY sta già correndo verso la bandierina!",
+  "…GOL! O forse no? L'arbitro si porta il dito all'auricolare. La revisione video trova un fuorigioco nell'azione, e il gol viene annullato. XY può solo ridere, incredulo.",
+  "I tifosi sono in silenzio mentre si avvicina… e la scaraventa centrale! Il portiere si è tuffato, il pallone no. GOL!",
+  "il rigorista la calcia centrale, ma XY è rimasto piantato sulla linea e il pallone gli sbatte dritto sugli stinchi! PARATA, nel modo meno elegante possibile!",
+  "pallone recuperato in modo pulito, e il capitano avversario è subito addosso all'arbitro a chiedere il cartellino. All'arbitro non interessa. E nemmeno a XY.",
 ];
 
 // --- zip with the English source, validate placeholders, emit the overlay ------------------

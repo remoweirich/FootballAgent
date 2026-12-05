@@ -109,6 +109,10 @@ const START = [
   "Uma bola por cima e é uma corrida: o avançado contra XY…",
   "O yx (opposition team) sai a três contra dois, e XY tem de ganhar o tempo que os colegas não têm…",
   "Este ataque do yx (opposition team) está a ficar perigoso…",
+  "XY levanta a cabeça no círculo central e, por um momento, o jogo inteiro parece abrandar à sua volta…",
+  "XY aparece vindo do lado contrário enquanto xy (player's team) abrem o jogo na ala, de braço no ar, a pedir a bola…",
+  "Livre lateral para xy (player's team), e XY avança para a área a esfregar as mãos…",
+  "O lateral volta a subir pelo flanco, e XY lê o lance cedo e solta-se da marcação em direção à área…",
 ];
 
 const MIDDLE = [
@@ -199,6 +203,12 @@ const MIDDLE = [
   "os defesas do xy (players team) têm de estar atentos ao apoio pela direita…",
   "os defesas do xy (players team) têm de estar atentos ao apoio pela esquerda…",
   "procuram uma brecha na defesa…",
+  "a bola é levantada para o segundo poste, e ele sobe para a atacar…",
+  "é passada rasteira à frente da baliza, e ele aposta no primeiro poste…",
+  "o cruzamento chega tenso à marca de penálti, exatamente onde ele está à espreita…",
+  "o lateral que sobe levanta-a para o poste mais distante, direitinha a ele…",
+  "o lateral bate-a rasteira e forte pela pequena área, e ele já vai em movimento…",
+  "o lateral trava, levanta a cabeça e devolve-a para trás, em direção à marca de penálti…",
 ];
 
 const END = [
@@ -450,7 +460,7 @@ const END = [
   "recua no último instante… e o ponta de lança cai de qualquer forma! O árbitro manda seguir, furioso com a comédia. Amarelo por SIMULAÇÃO!",
   "e a bandeirola do fiscal de linha põe fim ao sprint. Fora de jogo. XY estava pronto de qualquer maneira, dir-te-á ele.",
   "… e o atacante é encontrado por uma bola meticulosamente medida no seu caminho, XY segue-o de perto… e toca-lhe no talão! Vai ser livre à entrada da área e cartão vermelho para XY.",
-  "… e o atacante é encontrado por uma bola meticulosamente medida no seu caminho, XY segue-o de perto… e toca-lhe no talão! Vai ser livre à entrada da área e cartão vermelho para XY.",
+  "… e o atacante é encontrado por uma bola meticulosamente medida no seu caminho, mas XY acompanhou-o o tempo todo e tira-lhe a bola do pé no último instante. Uma recuperação defensiva soberba.",
   "parece que vai rematar… mas XY deslocou-se a tempo de fazer o bloqueio, vai ser canto.",
   "parece que vai rematar… mas XY deslocou-se a tempo de fazer o bloqueio, só que acho que apanhou mais o atacante do que a bola… O árbitro concorda comigo e dá cartão amarelo a XY. Livre para o yx (opposition team)",
   "vai procurar um passe que rompa linhas… mas XY leu a situação com mestria e interceta a bola antes que cause qualquer problema.",
@@ -461,6 +471,12 @@ const END = [
   "oh e a bola é jogada para o jogador que sobe, que está agora nas costas da defesa! XY sai da baliza a toda a pressa para ir ao encontro do atacante… e manda a bola para o lado, mas também atropela o atacante! Oh não, o árbitro leva a mão ao bolso de trás, XY é expulso! Vai ser livre para o yx (opposition team), que além disso passa a ter um adversário a menos.",
   "oh e a bola é jogada para o jogador que sobe, que está agora nas costas da defesa! XY sai a fechar o ângulo… e o atacante tenta o chapéu, mas falha redondamente! Bem jogado por XY, que saiu para assustar o atacante e depois agarra a bola no ar com toda a calma!",
   "mas o ataque é travado cedo pela agressividade de XY, que parece preferir conceder um livre desta distância. Vai ser recompensado com um cartão amarelo pela sua táctica.",
+  "…o avançado contorna o guarda-redes e empurra-a para a baliza deserta! GOLOOO! Corre logo de volta para agradecer a quem abriu a fechadura.",
+  "…bate na parte de baixo da trave e ressalta para baixo, e o árbitro aponta para o relógio! A tecnologia da linha de golo diz que entrou! GOLO, e XY já corre para a bandeirola de canto!",
+  "…GOLO! Ou será que não? O árbitro leva o dedo ao ouvido. A revisão de vídeo encontra um fora de jogo na construção, e o golo é anulado. XY só consegue rir, incrédulo.",
+  "Os adeptos calaram-se enquanto ele se aproxima… e ele rebenta-a pelo meio! O guarda-redes atirou-se, a bola não. GOLO!",
+  "o marcador atira pelo meio, mas XY manteve-se grande na linha e a bola bate-lhe em cheio nas canelas! DEFENDIDA, da maneira menos glamorosa possível!",
+  "a bola é recuperada de forma limpa, e o capitão adversário já está ao ouvido do árbitro a pedir cartão. O árbitro não quer saber. Nem XY.",
 ];
 
 // --- zip with the English source, validate placeholders, emit the overlay ------------------

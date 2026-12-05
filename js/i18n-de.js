@@ -919,4 +919,18 @@ I18n.register('de', {
     'inj.region.upper-body': "Schulter & Arm",
     // ---- Dec 2026: parting chat ----
     'dlg.note.partedWell': "{name} wird gut über Sie sprechen. Das ist immer noch etwas wert.",
+    // ---- Dec 2026: league records (Achievements tab) ----
+    'lr.type.apps': "Einsätze",
+    'lr.type.goals': "Tore",
+    'lr.type.assists': "Vorlagen",
+    'lr.type.cs': "Zu-null-Spiele",
+    'lr.type.titles': "Meistertitel",
+    'lr.type.goalsSeason': "Tore in einer Saison",
+    'lr.type.assistsSeason': "Vorlagen in einer Saison",
+    'lr.type.csSeason': "Zu-null-Spiele in einer Saison",
+    'lr.event': "{name} hat den Rekord der {league} für {rec} gebrochen: {v} (der echte Rekord liegt bei {target}).",
+    'lr.eventNew': "{name} hat einen neuen Rekord der {league} für {rec} aufgestellt: {v} (bisher {target}).",
+    'lr.mailSubj': "Rekord gebrochen: {name}",
+    'lr.mailBody': "{name} hat mit {v} den Rekord der {league} für {rec} gebrochen. Der echte Rekord liegt bei {target}. Holen Sie sich Ihr +1 Ansehen im Tab «Erfolge» der Liga unter Wettbewerbe ab.",
+    'lr.mailBodyNew': "{name} hält jetzt mit {v} den Rekord der {league} für {rec}, über der bisherigen Bestmarke von {target}.",
 });

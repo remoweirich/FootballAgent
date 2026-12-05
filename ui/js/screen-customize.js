@@ -596,6 +596,9 @@ const CustomizeScreen = {
             Object.entries(map).forEach(([key, nm]) => {
                 if (!nm) return;
                 // "short:<id>": a club's short name (history tables) or a competition's abbreviation
+                // "record:<div>:<key>": a league record's real holder (js/league-records.js)
+                const rm = /^record:(.+)$/.exec(key);
+                if (rm) { if (typeof LeagueRecords !== 'undefined' && LeagueRecords.has(rm[1].split(':')[0]) && typeof nm === 'string') { (this.db.records || (this.db.records = {}))[rm[1]] = nm.slice(0, 200); n++; } return; }
                 const sm = /^short:(.+)$/.exec(key), id = sm ? sm[1] : key;
                 if (Clubs.getClubById(id)) { const v = this._packName(nm, false); if (v) { this._setOverride(id, sm ? { short: v.slice(0, SHORT_NAME_MAX) } : { name: v }); n++; } }
                 else if (typeof COMPETITIONS !== 'undefined' && COMPETITIONS[id]) { const v = this._packName(nm, true); if (v) { comp(id)[sm ? 'short' : 'name'] = v; n++; } }
@@ -809,6 +812,9 @@ const CustomizeScreen = {
                 // the same file carries both clubs and competitions — route each id to the right one
                 // (a competition may name itself once per language; a club has one name)
                 // "short:<id>": a club's short name (history tables) or a competition's abbreviation
+                // "record:<div>:<key>": a league record's real holder (js/league-records.js)
+                const rm = /^record:(.+)$/.exec(id);
+                if (rm) { if (typeof LeagueRecords !== 'undefined' && typeof nm === 'string' && LeagueRecords.setRecordHolder(rm[1], nm)) n++; return; }
                 const sm = /^short:(.+)$/.exec(id), tid = sm ? sm[1] : id;
                 if (typeof Clubs !== 'undefined' && Clubs.getClubById(tid)) { const v = this._packName(nm, false); if (v) { if (sm) GameState.setClubShort(tid, v); else GameState.setClubName(tid, v); n++; } }
                 else if (typeof COMPETITIONS !== 'undefined' && COMPETITIONS[tid]) { const v = this._packName(nm, true); if (v) { if (sm) GameState.setCompShort(tid, v); else GameState.setCompName(tid, v); n++; } }
@@ -882,6 +888,7 @@ const CustomizeScreen = {
             if (ov && typeof ov === 'object' && Object.keys(ov).length) n++;
         });
         n += Object.keys(db.competitions || {}).length;   // renamed competitions
+        n += Object.keys(db.records || {}).length;        // record holders from a names pack
         n += Object.keys(db.countries || {}).length;      // countries built from scratch
         return n;
     },

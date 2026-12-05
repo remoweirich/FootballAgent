@@ -82,16 +82,18 @@ const LeaguesScreen = {
             const divs = COUNTRY_DIVS[country];
             if (!divs.includes(this.state.division)) this.state.division = divs[0];
             const div = this.state.division;
-            // Table · Fixtures · Play-offs (when this division has any) · Stats
+            // Table · Fixtures · Play-offs (when this division has any) · Stats · Achievements (when
+            // the division has real-life records to break)
             const hasPo = this.divPlayoffBlocks(div).length > 0;
-            let view = ['fixtures', 'stats', 'po'].includes(this.state.leagueView) ? this.state.leagueView : 'table';
-            if (view === 'po' && !hasPo) view = 'table';
+            const hasRec = typeof LeagueRecords !== 'undefined' && LeagueRecords.has(div);
+            let view = ['fixtures', 'stats', 'po', 'ach'].includes(this.state.leagueView) ? this.state.leagueView : 'table';
+            if ((view === 'po' && !hasPo) || (view === 'ach' && !hasRec)) view = 'table';
             const vt = (k, label) => `<button class="tab ${view === k ? 'is-active' : ''}" onclick="LeaguesScreen.setLeagueView('${k}')">${label}</button>`;
-            const toggle = `<div class="tab-bar" style="margin-bottom:var(--space-3);overflow-x:auto;white-space:nowrap">${vt('table', I18n.t('leagues.tableTab'))}${vt('fixtures', I18n.t('leagues.fixturesTab'))}${hasPo ? vt('po', I18n.t('leagues.playoffs')) : ''}${vt('stats', I18n.t('leagues.statsTab'))}</div>`;
+            const toggle = `<div class="tab-bar" style="margin-bottom:var(--space-3);overflow-x:auto;white-space:nowrap">${vt('table', I18n.t('leagues.tableTab'))}${vt('fixtures', I18n.t('leagues.fixturesTab'))}${hasPo ? vt('po', I18n.t('leagues.playoffs')) : ''}${vt('stats', I18n.t('leagues.statsTab'))}${hasRec ? vt('ach', I18n.t('leagues.achTab') + this.countPill(LeagueRecords.counts(div).claimable)) : ''}</div>`;
             body.innerHTML = `<select class="select-input" style="margin-bottom:var(--space-4)" onchange="LeaguesScreen.setDivision(this.value)">
                 ${divs.map(d => `<option value="${d}" ${div === d ? 'selected' : ''}>${COMPETITIONS[d].name}</option>`).join('')}</select>
                 ${toggle}
-                <div id="lgStandings">${view === 'fixtures' ? this.leagueFixtures(div) : view === 'stats' ? this.leagueStats(div) : view === 'po' ? this.divPlayoffs(div) : this.standingsTable(div)}</div>${this.compHistLink(div)}`;
+                <div id="lgStandings">${view === 'fixtures' ? this.leagueFixtures(div) : view === 'stats' ? this.leagueStats(div) : view === 'po' ? this.divPlayoffs(div) : view === 'ach' ? this.leagueRecords(div) : this.standingsTable(div)}</div>${this.compHistLink(div)}`;
         } else {
             const key = tab, label = compName(this.CUP_KEY_COMP[tab]) || tab;
             const comp = GameState.league && GameState.league[key];
@@ -392,6 +394,73 @@ const LeaguesScreen = {
     },
     setLgStat(k) { const v = this.STAT_VIEWS[k]; this.state.lgStat = { stat: k, col: v ? v[1] : 'goals', dir: 'desc' }; this.renderSection(); },
     sortLgStat(col) { GridTable.nextSort(this.state.lgStat, col); this.renderSection(); },
+
+    // ---- Achievements tab: the league's real-life records, for your clients to break ----
+    // All-time records add up a client's whole career in this division; season records this season's.
+    // Each broken record pays +1 Prestige, collected here (js/league-records.js).
+    LR_GROUPS: [['allTime', ['apps', 'goals', 'assists', 'cs', 'titles']], ['season', ['goalsSeason', 'assistsSeason', 'csSeason']]],
+    LR_ICONS: { apps: 'ti-shirt', goals: 'ti-target-arrow', assists: 'ti-send', cs: 'ti-shield-check', titles: 'ti-trophy',
+        goalsSeason: 'ti-target-arrow', assistsSeason: 'ti-send', csSeason: 'ti-shield-check' },
+    leagueRecords(div) {
+        const LR = LeagueRecords, D = LR.data()[div]; if (!D) return '';
+        const s = LR.state(), best = LR.best(div), c = LR.counts(div), full = LR.prestigeFull();
+        const pct = c.total ? Math.round(c.broken / c.total * 100) : 0;
+        const claimIds = LR.claimable(div);
+        const head = `<div class="lr-head">
+            <div class="lr-prog"><div class="lr-bar"><span style="width:${pct}%"></span></div>
+            <span class="lr-progtxt">${I18n.t('lr.progress', { n: c.broken, total: c.total })}</span></div>
+            <p class="lr-intro">${I18n.t('lr.intro')}</p>
+            ${claimIds.length > 1 && !full ? `<button class="btn btn--primary" style="width:100%;margin-top:var(--space-2)" onclick="LeaguesScreen.collectAllRecords('${div}')"><i class="ti ti-sparkles"></i>${I18n.t('lr.collectAll', { n: claimIds.length })}</button>` : ''}
+            ${claimIds.length && full ? `<p class="lr-full"><i class="ti ti-info-circle"></i> ${I18n.t('lr.fullHint', { cap: Agency.PRESTIGE_CAP })}</p>` : ''}
+        </div>`;
+        const row = (k, labelKey) => {
+            const rec = LR.record(div, k), id = LR.id(div, k), br = s.broken[id], got = !!s.collected[id];
+            const b = best[k], chaser = b && !(br && b.p.id === br.pid) ? b : null;
+            const lines = [];
+            if (br) {
+                // the record is now a client's: his number, and what the real one was
+                lines.push(`<span class="lr-who lr-who--held"><i class="ti ti-award"></i>${I18n.t('lr.heldBy', { name: UI.esc(br.name), season: GameState.seasonLabelFor(br.year) })}</span>`);
+                lines.push(`<span class="lr-real">${I18n.t('lr.realWas', { v: rec.real })}</span>`);
+            } else if (rec.name) {
+                lines.push(`<span class="lr-real">${UI.esc(this.lrHolders(rec.name))}</span>`);
+            }
+            if (chaser) {
+                const w = Math.min(100, Math.round(chaser.v / rec.v * 100));
+                lines.push(`<span class="lr-who"><a href="${Router.link('client', chaser.p.id)}">${UI.esc(chaser.p.name)}</a> · ${chaser.v} / ${rec.v}</span><span class="lr-mini"><span style="width:${w}%"></span></span>`);
+            } else if (!br) {
+                lines.push(`<span class="lr-who lr-who--none">${I18n.t('lr.noClient')}</span>`);
+            }
+            const right = !br ? `<span class="lr-reward">+${LR.REWARD} <i class="ti ti-star"></i></span>`
+                : got ? `<span class="lr-done"><i class="ti ti-circle-check"></i>${I18n.t('lr.collected')}</span>`
+                : `<button class="lr-collect" ${full ? 'disabled' : ''} onclick="LeaguesScreen.collectRecord('${div}','${k}')">${I18n.t('lr.collect', { n: LR.REWARD })}</button>`;
+            const state = br ? (got ? ' lr-row--done' : ' lr-row--claim') : '';
+            return `<div class="lr-row${state}">
+                <i class="ti ${this.LR_ICONS[k]} lr-ico"></i>
+                <div class="lr-main"><div class="lr-name">${I18n.t(labelKey)}</div>${lines.join('')}</div>
+                <div class="lr-side"><span class="lr-target">${rec.v}</span>${right}</div></div>`;
+        };
+        const groups = this.LR_GROUPS.map(([g, keys]) => `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('lr.grp.' + g)}</div>
+            <div class="card lr-card">${keys.filter(k => k in D).map(k => row(k, 'lr.type.' + (LR.SEASON_KEYS[k] || k))).join('')}</div>`).join('');
+        return head + groups + `<p class="hint" style="margin-top:var(--space-3)">${I18n.t('lr.hint')}</p>`;
+    },
+    // an imported holder line ("A, B, C, D") kept to two names: "A, B +2"
+    lrHolders(str) {
+        const names = String(str).split(/\s*,\s*/).filter(Boolean);
+        return names.length > 2 ? names.slice(0, 2).join(', ') + ' +' + (names.length - 2) : names.join(', ');
+    },
+    // only #lgSection is redrawn, so the screen keeps its scroll position; the row turning to
+    // "Collected" (and the Prestige count on the Reputation screen) is the feedback
+    collectRecord(div, key) {
+        const r = LeagueRecords.collect(div, key);
+        if (r.ok) { GameState.save(); if (typeof Sound !== 'undefined') Sound.play('cash'); }
+        this.renderSection();
+    },
+    collectAllRecords(div) {
+        let n = 0;
+        LeagueRecords.claimable(div).forEach(id => { if (LeagueRecords.collect(div, id.split(':')[1]).ok) n++; });
+        if (n) { GameState.save(); if (typeof Sound !== 'undefined') Sound.play('cash'); }
+        this.renderSection();
+    },
 
     // ---- bracket boxes: both sides of a tie, the winner in green, each with its goals ----
     // A club's goals in a tie (both legs for a two-legged one), or null when not played / hidden.

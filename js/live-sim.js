@@ -87,7 +87,7 @@ const LiveSim = {
     },
 
     // corner cues, matched against a start piece's prose (see init)
-    CORNER_ATTACK_RE: /corner\s+(for|won)|up come the giants|plants the ball in the quadrant/i,
+    CORNER_ATTACK_RE: /corner\s+(for|won)|up come the giants|plants the ball in the quadrant|run-up to the corner/i,
     CORNER_DEFEND_RE: /corner against/i,
 
     // ---------------------------------------------------------------- data indexing (once)

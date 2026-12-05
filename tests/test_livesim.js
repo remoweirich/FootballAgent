@@ -710,6 +710,47 @@ check('sent off: the OTHER team clients are unaffected and still feature normall
   return otherFeatured>0;
 `));
 
+// ---------------- workbook regressions (Dec 2026 update) ----------------
+// (every overlay translating every piece is covered by test_livesim_overlays.js)
+check('workbook: no piece text contains an em dash', run(`
+  const P = LIVE_SIM_DATA.pieces; return ['start','middle','end'].every(b => P[b].every(p => p.t.indexOf('—') < 0));
+`));
+check('workbook: a Z1/Z2 chain ends in a red card well under half the time (it was every time)', run(`
+  const ends = LIVE_SIM_DATA.pieces.end.filter(p => p.k.charAt(0) === 'Z');
+  return [1, 2].every(br => {
+    const fit = ends.filter(p => LiveSim.keysLink(p.k, 'Z' + br));
+    const tot = fit.reduce((s, p) => s + p.w, 0), red = fit.filter(p => /\\b(RC|Y2C):/.test(p.r || '')).reduce((s, p) => s + p.w, 0);
+    return tot > 0 && red / tot < 0.35;
+  });
+`));
+check('workbook: the parser patches nothing any more (the sheet itself is right)', (() => {
+  const src = fs.readFileSync(root + 'scripts/parse-live-sim-xlsx.mjs', 'utf8');
+  return /const TAG_FIXES = \[\];/.test(src) && /const TEXT_FIXES = \[\];/.test(src) && /const CODE_FIXES = \[\];/.test(src);
+})());
+check('workbook: the run-up-to-the-corner start counts as a corner', run(`
+  return LIVE_SIM_DATA.pieces.start.filter(p => /run-up to the corner/i.test(p.t)).every(p => LIVE_SIM.CORNER_ATTACK_RE ? LIVE_SIM.CORNER_ATTACK_RE.test(p.t) : LiveSim.CORNER_ATTACK_RE.test(p.t));
+`));
+
+check('workbook: every start, middle and end piece can appear in some chain (no dead pieces)', run(`
+  // A piece WITHOUT XY is carried by whoever was on the ball before it, so its role codes must fit that
+  // carrier; a piece WITH XY may bind any client whose role it lists (up to two clients, one or two middles).
+  const I = LiveSim.init(), used = { start: new Set(), middle: new Set(), end: new Set() }, dead = [];
+  const tryEnds = (s, seq, carry) => { for (const e of I.end) {
+    if (!LiveSim.keysLink(seq[seq.length - 1].keys, e.keys) || !LiveSim.chainBranch([s, ...seq, e].map(x => x.keys))) continue;
+    if (e.names ? e.codes.size > 0 : carry.some(c => e.codes.has(c))) { used.start.add(s.id); seq.forEach(m => used.middle.add(m.id)); used.end.add(e.id); } } };
+  for (const s of I.start) for (const t of s.codes) for (const m of I.middle) {
+    if (!LiveSim.keysLink(s.keys, m.keys) || !LiveSim.chainBranch([s.keys, m.keys]) || !(m.names || m.codes.has(t))) continue;
+    const carry = m.names ? [...m.codes] : [t]; tryEnds(s, [m], carry);
+    for (const m2 of I.middle) {
+      if (m2 === m || !LiveSim.keysLink(m.keys, m2.keys) || !LiveSim.chainBranch([s.keys, m.keys, m2.keys])) continue;
+      if (!(m2.names || carry.some(c => m2.codes.has(c)))) continue;
+      tryEnds(s, [m, m2], m2.names ? [...m2.codes] : carry.filter(c => m2.codes.has(c)));
+    } }
+  for (const b of ['start', 'middle', 'end']) for (const p of I[b]) if (!used[b].has(p.id)) dead.push(b + ' row ' + (p.id + 4));
+  if (dead.length) console.error('dead pieces: ' + dead.join(', '));
+  return dead.length === 0;
+`));
+
 check('no engine errors, got: ' + JSON.stringify(errs.slice(0, 2)), errs.length === 0);
 console.log(failed ? '\n*** SOME CHECKS FAILED ***' : '\nAll live-sim checks passed.');
 process.exitCode = failed ? 1 : 0;

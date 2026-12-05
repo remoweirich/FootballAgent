@@ -941,4 +941,18 @@ I18n.register('es', {
     'inj.region.upper-body': "Hombro y brazo",
     // ---- Dec 2026: parting chat ----
     'dlg.note.partedWell': "{name} hablará bien de usted. Eso todavía cuenta.",
+    // ---- Dec 2026: league records (Achievements tab) ----
+    'lr.type.apps': "Partidos",
+    'lr.type.goals': "Goles",
+    'lr.type.assists': "Asistencias",
+    'lr.type.cs': "Porterías a cero",
+    'lr.type.titles': "Títulos de liga",
+    'lr.type.goalsSeason': "Goles en una temporada",
+    'lr.type.assistsSeason': "Asistencias en una temporada",
+    'lr.type.csSeason': "Porterías a cero en una temporada",
+    'lr.event': "{name} ha batido el récord de {league} de {rec}: {v} (el récord real es {target}).",
+    'lr.eventNew': "{name} ha establecido un nuevo récord de {league} de {rec}: {v} (antes {target}).",
+    'lr.mailSubj': "Récord batido: {name}",
+    'lr.mailBody': "{name} ha batido el récord de {league} de {rec} con {v}. El récord real es de {target}. Recoja su +1 de reputación en la pestaña Logros de la liga, en Competiciones.",
+    'lr.mailBodyNew': "{name} tiene ahora el récord de {league} de {rec} con {v}, por encima de la marca anterior de {target}.",
 });

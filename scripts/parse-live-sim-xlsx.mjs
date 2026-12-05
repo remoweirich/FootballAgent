@@ -126,21 +126,15 @@ const BLOCKS = {
 //
 // Fix the cell in the sheet and this entry can be deleted; it throws if the piece stops matching,
 // so it cannot silently rot.
-const TAG_FIXES = [
-    { match: /cleverly created by XY/, was: 'GOAL:E; ASSIST:M', now: 'GOAL:T; ASSIST:E' },
-];
+const TAG_FIXES = [];   // empty: the A1 "cleverly created by XY" end is now tagged GOAL:T; ASSIST:E in the sheet itself
 
 // Typo corrections, same deal: fix the sheet and delete the entry. Each throws if it stops
 // matching, so a corrected cell fails the build loudly instead of being silently patched forever.
-const TEXT_FIXES = [
-    { was: 'he is completely focused on the as the ref is giving', now: 'he is completely focused on the ball as the ref is giving' },
-];
+const TEXT_FIXES = [];   // empty: the missing "ball" (middle N2) is now fixed in the sheet itself
 
 // Role-code typos. The Z family (defensive interceptions) lists all three keeper codes; the third
 // was written CKSST for GKSST (shot_stopper) — a G typed as C, sitting right after GKSWK/GKCKE.
-const CODE_FIXES = [
-    { was: 'CKSST', now: 'GKSST' },
-];
+const CODE_FIXES = [];   // empty: CKSST is now GKSST in the sheet itself
 
 const pieces = {};
 for (const [name, b] of Object.entries(BLOCKS)) {

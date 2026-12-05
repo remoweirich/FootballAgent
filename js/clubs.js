@@ -1547,6 +1547,8 @@ const Clubs = {
         // COMPETITIONS is a shared global mutated by name overlays; reset it to the shipped generic names
         // so a previous save's real-name import never bleeds into this game (mirrors the clean club rebuild)
         if (typeof resetCompetitionNames === 'function') resetCompetitionNames();
+        if (typeof LeagueRecords !== 'undefined') LeagueRecords._dbHolders = null;   // a database's record holders, likewise
+        if (typeof Badges !== 'undefined') Badges._dbAlters = false;   // ...and whether it changes play (all-time badges)
         // ...then give each competition its own country's name. Must follow the reset, which
         // restores the English generics, and precede any imported real-names pack, which wins.
         if (typeof applyNativeCompNames === 'function') applyNativeCompNames();
@@ -1683,6 +1685,10 @@ const Clubs = {
         // competition-name overrides (rename a league or cup — featured or created)
         this._compOverlay = db.competitions || null; this._compIdentity = identity;
         this.applyCompOverlay();
+        // real record holders ("record:<div>:<key>" in a names pack), shown in the leagues' Achievements tab
+        if (typeof LeagueRecords !== 'undefined') LeagueRecords._dbHolders = (identity && db.records) || null;
+        // a database that changes play (reputations, divisions, created countries) shuts the save out of the all-time badges
+        if (typeof Badges !== 'undefined') Badges._dbAlters = Badges.dbAltersPlay(db);
         if (!db.overrides) return;
         Object.entries(db.overrides).forEach(([id, ov]) => {
             const c = this.getClubById(id); if (!c || !ov) return;

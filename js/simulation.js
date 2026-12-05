@@ -369,6 +369,9 @@ const Sim = {
                 GameState.addMail({ kind: 'news', cat: 'general', subject: I18n.t('ach.mailSubj', { n: newAch.length }), body: I18n.t('ach.mailBody', { n: newAch.length }), ttl: 6 });
             }
         }
+        // real-life league records (js/league-records.js): a client who goes past one earns +1 Prestige
+        if (typeof LeagueRecords !== 'undefined' && !GameState.demoMode) LeagueRecords.announce(LeagueRecords.refresh(), events);
+        if (typeof Badges !== 'undefined') Badges.refresh();   // titles won this week + the all-time ledger
         GameState.save();
         Storage.flush();   // a completed week is a meaningful checkpoint — don't leave it debounced
         const attend = (typeof Attend !== 'undefined') ? Attend.windowFinals() : [];

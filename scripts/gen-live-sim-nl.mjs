@@ -106,6 +106,10 @@ const START = [
   "Eén bal over de linie en het is een sprint: de aanvaller tegen XY…",
   "yx (opposition team) breekt door met drie tegen twee, en XY moet tijd kopen die zijn ploeggenoten niet hebben…",
   "Deze aanval van yx (opposition team) ziet gevaarlijk uit…",
+  "XY kijkt op in de middencirkel, en even lijkt de hele wedstrijd om hem heen te vertragen…",
+  "XY komt vanaf de andere kant binnen terwijl xy (player's team) de bal breed spelen, arm omhoog, hij vraagt erom…",
+  "Vrije trap aan de zijkant voor xy (player's team), en XY wandelt naar voren de zestien in en wrijft in zijn handen…",
+  "De vleugelverdediger stormt alweer langs de lijn op, en XY ziet het vroeg en maakt zich los van zijn man richting de zestien…",
 ];
 
 const MIDDLE = [
@@ -196,6 +200,12 @@ const MIDDLE = [
   "de verdedigers van xy (players team) moeten opletten op de overlap aan de rechterkant…",
   "de verdedigers van xy (players team) moeten opletten op de overlap aan de linkerkant…",
   "ze zoeken een opening in de verdediging…",
+  "de bal wordt hoog naar de tweede paal gegeven, en hij gaat de lucht in…",
+  "hij wordt laag voor het doel langs gesneden, en hij gokt op de eerste paal…",
+  "de voorzet komt scherp op de strafschopstip, precies waar hij op de loer ligt…",
+  "de opkomende vleugelverdediger geeft hem hoog naar de verre paal, recht op hem af…",
+  "de vleugelverdediger schiet hem laag en hard door het vijfmetergebied, en hij is al onderweg…",
+  "de vleugelverdediger houdt in, kijkt op en legt hem terug richting de strafschopstip…",
 ];
 
 const END = [
@@ -447,7 +457,7 @@ const END = [
   "hij trekt zich op het allerlaatste moment terug… en de spits gaat toch naar het gras! De scheidsrechter laat doorspelen, woedend over de theatervoorstelling. Geel voor SCHWALBE!",
   "en de vlag van de assistent maakt een eind aan de sprint. Buitenspel. XY stond er toch klaar voor, zal hij zeggen.",
   "… en de aanvaller wordt gevonden met een zorgvuldig gedoseerde bal in zijn loop, XY volgt hem vlak op de hielen… en hij tikt zijn hak! Dat wordt een vrije trap net buiten de zestien en een rode kaart voor XY.",
-  "… en de aanvaller wordt gevonden met een zorgvuldig gedoseerde bal in zijn loop, XY volgt hem vlak op de hielen… en hij tikt zijn hak! Dat wordt een vrije trap net buiten de zestien en een rode kaart voor XY.",
+  "… en de aanvaller wordt gevonden met een zorgvuldig gedoseerde bal in zijn loop, maar XY is hem de hele weg gevolgd en tikt de bal op het laatste moment van zijn voet. Schitterend terugverdedigen.",
   "het lijkt erop dat hij gaat schieten… maar XY schuifelt er net op tijd voor om hem te blokken, dat wordt een corner.",
   "het lijkt erop dat hij gaat schieten… maar XY schuifelt er net op tijd voor om hem te blokken, alleen denk ik dat hij meer de aanvaller dan de bal raakte… De scheidsrechter is het met me eens en geeft XY een gele kaart. Vrije trap voor yx (opposition team)",
   "hij zoekt een pass die de linies doorbreekt… maar XY las die situatie meesterlijk en onderschept de bal voordat die problemen oplevert.",
@@ -458,6 +468,12 @@ const END = [
   "oh en de bal gaat naar de speler die in de overlap komt, die nu achter de verdediging zit! XY stormt zijn doel uit om de aanvaller op te zoeken… en hij werkt de bal weg, maar loopt ook de aanvaller omver! Oh nee, de scheidsrechter grijpt naar zijn achterzak, XY moet eraf! Dat wordt een vrije trap voor yx (opposition team), dat er ook nog een tegenstander minder tegenover zich heeft.",
   "oh en de bal gaat naar de speler die in de overlap komt, die nu achter de verdediging zit! XY stapt uit om de hoek te verkleinen… en de aanvaller probeert het stiftje, maar mislukt volledig! Goed gedaan door XY, die uitstapte om de aanvaller bang te maken en de bal daarna rustig uit de lucht plukt!",
   "maar de aanval wordt vroeg gestopt door de felheid van XY, die naar het lijkt liever een vrije trap weggeeft vanaf deze afstand. Hij wordt voor die tactiek beloond met een gele kaart.",
+  "…de spits rondt de keeper en schuift hem in het lege doel! GOAAL! Hij rent meteen terug om de man te bedanken die het slot openbrak.",
+  "…hij ketst via de onderkant van de lat naar beneden, en de scheidsrechter wijst naar zijn horloge! De doellijntechnologie zegt dat hij erover was! GOAL, en XY sprint al naar de cornervlag!",
+  "…GOAL! Of toch niet? De scheidsrechter heeft een vinger bij zijn oor. De videobeelden tonen buitenspel in de opbouw, en het doelpunt wordt afgekeurd. XY kan er alleen ongelovig om lachen.",
+  "De supporters zijn stil geworden terwijl hij aanlegt… en hij knalt hem keihard door het midden! De keeper dook, de bal niet. GOAL!",
+  "de nemer schiet door het midden, maar XY is groot gebleven op zijn lijn en de bal knalt recht tegen zijn schenen! GEPAKT, op de minst glamoureuze manier denkbaar!",
+  "de bal is zuiver veroverd, en de aanvoerder van de tegenstander staat meteen bij de scheidsrechter om een kaart te eisen. De scheidsrechter heeft er geen boodschap aan. XY ook niet.",
 ];
 
 // --- zip with the English source, validate placeholders, emit the overlay ------------------

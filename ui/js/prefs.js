@@ -23,6 +23,23 @@ const Prefs = {
     },
 };
 
+// Device-wide achievement ledger: every achievement and league record any save on this device has
+// reached, so several saves can add up to a full set (shown from the Start screen). Ids are
+// 'ach:<achievement id>' and 'lr:<division>:<record>'. Values: { t: first reached (ms), s: agency name }.
+// It only ever grows: deleting or overwriting a save keeps what that save earned.
+const AchLedger = {
+    KEY: 'achLedger',
+    all() { const v = Prefs.get(this.KEY, null); return (v && typeof v === 'object') ? v : {}; },
+    has(id) { return !!this.all()[id]; },
+    count(prefix) { return Object.keys(this.all()).filter(id => !prefix || id.indexOf(prefix) === 0).length; },
+    addAll(ids, saveName) {
+        const L = this.all(); let added = 0;
+        (ids || []).forEach(id => { if (id && !L[id]) { L[id] = { t: Date.now(), s: saveName || '' }; added++; } });
+        if (added) Prefs.set(this.KEY, L);
+        return added;
+    },
+};
+
 // Theme: 'dark' (default — the app's original look), 'light', or 'system' (follow the OS).
 // The resolved value ('dark' | 'light') is stamped on <html data-theme> and drives the
 // [data-theme="light"] token overrides in design-tokens.css.

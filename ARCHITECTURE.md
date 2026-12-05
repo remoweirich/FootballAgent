@@ -35,7 +35,8 @@ resources/          source art: app logo (FAS-Logo.png), upgrade artwork, plaque
 docs/               design specs per feature (europe, internationals, negotiation, dialogue, ...)
 legacy-desktop/     the old desktop UI. Not shipped, not maintained. Ignore it.
 *.xlsx              game-data workbooks (clubs by region, dialogue lines, injuries, live-sim
-                    events, national teams, UEFA access list). Scripts turn them into js/ files.
+                    events, national teams, UEFA access list, real-life league records). Scripts turn
+                    them into js/ files.
 dist/mobile/        BUILD OUTPUT (gitignored): what Capacitor packages. Never edit by hand.
 ```
 
@@ -77,7 +78,7 @@ Load order matters: files are classic scripts sharing globals. The order is `ENG
 | World | `clubs.js`, `players.js`, `names-data.js`, `world-ext.js` | ~850 clubs in 9 countries from `LEAGUES_DATA`, player generation, created (custom) countries. |
 | Season and matches | `league.js`, `simulation.js`, `live-sim*.js`, `attend.js` | Fixtures, tables, cups, play-offs, promotion/relegation, the weekly tick `Sim.advanceWeek()`, the watchable live match. |
 | Europe and internationals | `europe*.js`, `nations.js`, `intl-*.js`, `internationals.js` | Club competitions and national-team football with call-ups. |
-| The agency | `agency.js`, `scouting.js`, `scouts.js`, `upgrades.js`, `achievements.js` | Clients, contracts, negotiations, transfers, loans, scouting, reputation, prestige, upgrades. |
+| The agency | `agency.js`, `scouting.js`, `scouts.js`, `upgrades.js`, `achievements.js`, `league-records*.js`, `badges.js` | Clients, contracts, negotiations, transfers, loans, scouting, reputation, prestige, upgrades, league records, titles and the device-wide badge ledger (AchLedger in `ui/js/prefs.js`). |
 | Story | `dialogue*.js` | Client conversations, career moments (data files generated from `dialogue_lines.xlsx`). |
 | Text | `i18n.js`, `i18n-<lang>.js` | Engine strings (formal register: Sie/vous/Lei/u). |
 

@@ -947,4 +947,18 @@ I18n.register('it', {
     'inj.region.upper-body': "Spalla e braccio",
     // ---- Dec 2026: parting chat ----
     'dlg.note.partedWell': "{name} parlerà bene di Lei. Conta ancora qualcosa.",
+    // ---- Dec 2026: league records (Achievements tab) ----
+    'lr.type.apps': "Presenze",
+    'lr.type.goals': "Gol",
+    'lr.type.assists': "Assist",
+    'lr.type.cs': "Porte inviolate",
+    'lr.type.titles': "Titoli di campionato",
+    'lr.type.goalsSeason': "Gol in una stagione",
+    'lr.type.assistsSeason': "Assist in una stagione",
+    'lr.type.csSeason': "Porte inviolate in una stagione",
+    'lr.event': "{name} ha battuto il record di {league} per {rec}: {v} (il record reale è {target}).",
+    'lr.eventNew': "{name} ha stabilito un nuovo record di {league} per {rec}: {v} (prima {target}).",
+    'lr.mailSubj': "Record battuto: {name}",
+    'lr.mailBody': "{name} ha battuto il record di {league} per {rec} con {v}. Il record reale è di {target}. Riscuota il suo +1 di reputazione nella scheda Obiettivi del campionato, in Competizioni.",
+    'lr.mailBodyNew': "{name} detiene ora il record di {league} per {rec} con {v}, oltre il precedente primato di {target}.",
 });

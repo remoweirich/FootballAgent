@@ -34,6 +34,8 @@ const ClientsScreen = {
     },
     sorted() {
         const rows = this.filtered(), key = this.state.sort, dir = this.state.dir === 'asc' ? 1 : -1;
+        // the Injury view always lists the longest lay-off first: who most needs a treatment
+        if (this.state.filter === 'injury') return rows.sort((a, b) => this.injLeft(b.p) - this.injLeft(a.p) || String(a.p.name).localeCompare(String(b.p.name)));
         // scouted potential: by the scout's ceiling verdict (its tier's range: top end, then bottom end),
         // then alphabetically, so the sort never leaks who is really better within the same verdict
         if (key === 'potential') {
@@ -62,7 +64,9 @@ const ClientsScreen = {
                 <a class="gbtn" href="#clienthist"><i class="ti ti-history"></i>${I18n.t('clients.history')}</a>
                 <a class="gbtn" href="#bestxi"><i class="ti ti-shirt"></i>${I18n.t('clients.bestXI')}</a>
             </div>
-            <button class="gbtn" onclick="ClientsScreen.pickSort()"><i class="ti ti-arrows-sort"></i>${I18n.t('clients.sort.' + this.state.sort)}<i class="ti ti-chevron-down" style="color:var(--text-faint)"></i></button>
+            ${this.state.filter === 'injury'
+                ? `<button class="gbtn" disabled style="opacity:.75"><i class="ti ti-arrows-sort"></i>${I18n.t('clients.stat.injLeft')}</button>`
+                : `<button class="gbtn" onclick="ClientsScreen.pickSort()"><i class="ti ti-arrows-sort"></i>${I18n.t('clients.sort.' + this.state.sort)}<i class="ti ti-chevron-down" style="color:var(--text-faint)"></i></button>`}
         </div>
         <div class="chip-row" style="margin-bottom:var(--space-4)" data-wt="cl-filters">
             ${chip('all', 'ti-users', I18n.t('common.all'))}${chip('offers', 'ti-currency-euro', I18n.t('clients.filter.offers'))}${chip('sponsors', 'ti-tag', I18n.t('clients.filter.sponsors'))}${chip('injury', 'ti-bandage', I18n.t('clients.filter.injury'))}${chip('listed', 'ti-list-check', I18n.t('clients.filter.listed'))}<button class="cl-chip ${this.state.positions.length ? 'cl-on' : ''}" onclick="ClientsScreen.pickPositions()"><i class="ti ti-user-pin" style="font-size:13px"></i>${I18n.t('clients.filter.position')}${this.state.positions.length ? ` <span class="cl-ct">${this.state.positions.length}</span>` : ''}<i class="ti ti-chevron-down" style="font-size:12px;color:var(--text-faint)"></i></button>
@@ -92,7 +96,7 @@ const ClientsScreen = {
                 <div class="flex-row" style="gap:3px;margin-right:9px" data-wt="cl-morale">${this.moraleDots(p)}</div>
                 ${UI.abilityBadge(p.ability)}
             </div>
-            <div class="cl-stats">${this.statCells(r) || `
+            <div class="cl-stats">${this.injuryCells(r) || this.statCells(r) || `
                 <div class="cl-st"><b>${r.tot.apps}</b><span>${I18n.t('common.appsShort')}</span></div>
                 <div class="cl-st"><b style="color:var(${UI.ratingVar(r.tot.avg)})">${r.tot.avg ? r.tot.avg.toFixed(1) : '—'}</b><span>${I18n.t('clients.stat.rating')}</span></div>
                 ${this.state.sort === 'repterm'
@@ -101,6 +105,19 @@ const ClientsScreen = {
                 <div class="cl-st"><b>${Agency.isFreeAgent(p) ? '—' : UI.eabbr(p.wage)}</b><span>${I18n.t('clients.stat.wage')}</span></div>`}
             </div>
         </a>`;
+    },
+    // weeks still out (a physio session can leave a half week)
+    injLeft(p) { return p.injury ? Math.max(0, Math.round((p.injury.weeksOut || 0) * 2) / 2) : 0; },
+    // The Injury view's four boxes: appearances, rating, contract, and the weeks he is still out
+    // (instead of wage), so you can see whom to spend treatments on. Any other view returns ''.
+    injuryCells(r) {
+        if (this.state.filter !== 'injury') return '';
+        const p = r.p, t = r.tot;
+        const contract = p.retiringThisSeason ? I18n.t('clients.retiring') : Agency.isFreeAgent(p) ? I18n.t('clients.free') : r.contractLeft <= 0 ? I18n.t('clients.finalYr') : (r.contractLeft + 1) + I18n.t('common.yearsShort');
+        return `<div class="cl-st"><b>${t.apps}</b><span>${I18n.t('common.appsShort')}</span></div>
+                <div class="cl-st"><b style="color:var(${UI.ratingVar(t.avg)})">${t.avg ? t.avg.toFixed(1) : '—'}</b><span>${I18n.t('clients.stat.rating')}</span></div>
+                <div class="cl-st"><b>${contract}</b><span>${I18n.t('clients.stat.contract')}</span></div>
+                <div class="cl-st"><b style="color:var(--danger)">${this.injLeft(p)}</b><span>${I18n.t('clients.stat.injLeft')}</span></div>`;
     },
     // Sorted by a match stat, the card's four boxes show the numbers that go with it (this season)
     // instead of contract and wage. Any other sort keeps the standard boxes (returns '').

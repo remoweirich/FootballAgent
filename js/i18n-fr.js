@@ -944,4 +944,18 @@ I18n.register('fr', {
     'inj.region.upper-body': "Épaule & bras",
     // ---- Dec 2026: parting chat ----
     'dlg.note.partedWell': "{name} dira du bien de vous. Cela compte encore.",
+    // ---- Dec 2026: league records (Achievements tab) ----
+    'lr.type.apps': "Matches joués",
+    'lr.type.goals': "Buts",
+    'lr.type.assists': "Passes décisives",
+    'lr.type.cs': "Clean sheets",
+    'lr.type.titles': "Titres de champion",
+    'lr.type.goalsSeason': "Buts en une saison",
+    'lr.type.assistsSeason': "Passes décisives en une saison",
+    'lr.type.csSeason': "Clean sheets en une saison",
+    'lr.event': "{name} a battu le record de {league} pour {rec} : {v} (le record réel est de {target}).",
+    'lr.eventNew': "{name} a établi un nouveau record de {league} pour {rec} : {v} (auparavant {target}).",
+    'lr.mailSubj': "Record battu : {name}",
+    'lr.mailBody': "{name} a battu le record de {league} pour {rec} avec {v}. Le record réel est de {target}. Récupérez votre +1 de réputation dans l'onglet Succès du championnat, sous Compétitions.",
+    'lr.mailBodyNew': "{name} détient désormais le record de {league} pour {rec} avec {v}, au-delà de l'ancienne marque de {target}.",
 });

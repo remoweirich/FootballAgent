@@ -106,6 +106,10 @@ const START = [
   "Un ballon par-dessus et c'est une course : l'attaquant contre XY…",
   "Le yx (opposition team) part à trois contre deux, et XY doit gagner le temps que ses coéquipiers n'ont pas…",
   "Cette attaque du yx (opposition team) sent le danger…",
+  "XY lève la tête dans le rond central, et l'espace d'un instant, tout le match semble ralentir autour de lui…",
+  "XY repique depuis le côté opposé pendant que xy (player's team) écartent le jeu, le bras levé, il réclame le ballon…",
+  "Coup franc excentré pour xy (player's team), et XY monte tranquillement dans la surface en se frottant les mains…",
+  "Le latéral repart à l'abordage sur son côté, et XY le sent venir, il se défait de son marquage en direction de la surface…",
 ];
 
 const MIDDLE = [
@@ -196,6 +200,12 @@ const MIDDLE = [
   "les défenseurs du xy (players team) doivent se méfier du débordement à droite…",
   "les défenseurs du xy (players team) doivent se méfier du débordement à gauche…",
   "ils cherchent une faille dans la défense…",
+  "le ballon est levé vers le second poteau, et il s'élève pour le reprendre…",
+  "le ballon fuse à ras de terre devant le but, et il tente sa chance au premier poteau…",
+  "le centre arrive fort au point de penalty, exactement là où il rôde…",
+  "le latéral en débordement la lève vers le poteau opposé, droit sur lui…",
+  "le latéral la frappe basse et puissante devant les six mètres, et il est déjà lancé…",
+  "le latéral ralentit, lève la tête et la remet en retrait vers le point de penalty…",
 ];
 
 const END = [
@@ -447,7 +457,7 @@ const END = [
   "il se retire au tout dernier instant… et l'attaquant tombe quand même ! L'arbitre fait jouer, furieux de la comédie. Un jaune pour SIMULATION !",
   "et le drapeau du juge de ligne met fin au sprint. Hors-jeu. XY était prêt de toute façon, il vous le dira.",
   "… et l'attaquant est trouvé par un ballon méticuleusement dosé dans sa course, XY le suit de près… et il lui touche le talon ! Ce sera coup franc juste à l'entrée de la surface et carton rouge pour XY.",
-  "… et l'attaquant est trouvé par un ballon méticuleusement dosé dans sa course, XY le suit de près… et il lui touche le talon ! Ce sera coup franc juste à l'entrée de la surface et carton rouge pour XY.",
+  "… et l'attaquant est trouvé par un ballon méticuleusement dosé dans sa course, mais XY l'a suivi tout du long et lui chipe le ballon du bout du pied au dernier moment. Superbe retour défensif.",
   "il semble qu'il va frapper… mais XY s'est décalé juste à temps pour faire le contre, ce sera corner.",
   "il semble qu'il va frapper… mais XY s'est décalé juste à temps pour faire le contre, sauf que je pense qu'il a pris plus l'attaquant que le ballon… L'arbitre est d'accord avec moi et donne un carton jaune à XY. Coup franc pour le yx (opposition team)",
   "il cherche une passe qui casse les lignes… mais XY a lu la situation à merveille et intercepte le ballon avant qu'il ne cause le moindre problème.",
@@ -458,6 +468,12 @@ const END = [
   "oh et le ballon est joué pour le joueur qui déborde, qui est maintenant dans le dos de la défense ! XY se précipite hors de son but pour aller au contact de l'attaquant… et il dégage le ballon sur le côté, mais percute aussi l'attaquant ! Oh non, l'arbitre porte la main à sa poche arrière, XY est expulsé ! Ce sera coup franc pour le yx (opposition team), qui affronte en plus un adversaire de moins.",
   "oh et le ballon est joué pour le joueur qui déborde, qui est maintenant dans le dos de la défense ! XY sort pour fermer l'angle… et l'attaquant tente le lob, mais le rate lamentablement ! Bien joué par XY, qui est sorti pour effrayer l'attaquant, puis capte le ballon en plein vol avec tout son calme !",
   "mais l'attaque est stoppée tôt par l'agressivité de XY, qui préfère visiblement concéder un coup franc depuis cette distance. Il sera récompensé d'un carton jaune pour sa tactique.",
+  "…l'attaquant efface le gardien et la pousse dans le but vide ! BUUUT ! Il court aussitôt remercier celui qui a crocheté la serrure.",
+  "…elle heurte le dessous de la barre et rebondit vers le sol, et l'arbitre montre sa montre ! La technologie sur la ligne de but confirme qu'elle est entrée ! BUT, et XY file déjà vers le poteau de corner !",
+  "…BUT ! Ou pas ? L'arbitre a le doigt sur l'oreillette. La vidéo repère un hors-jeu dans la construction, et le but est annulé. XY ne peut qu'en rire, incrédule.",
+  "Les supporters se sont tus pendant qu'il s'avance… et il la frappe en force plein axe ! Le gardien a plongé, le ballon non. BUT !",
+  "le tireur la met plein axe, mais XY est resté grand sur sa ligne et le ballon lui percute les tibias ! ARRÊTÉ, de la façon la moins glamour qui soit !",
+  "le ballon est récupéré proprement, et le capitaine adverse est déjà dans l'oreille de l'arbitre pour réclamer un carton. L'arbitre ne veut rien savoir. XY non plus.",
 ];
 
 // --- zip with the English source, validate placeholders, emit the overlay ------------------

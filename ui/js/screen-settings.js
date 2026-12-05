@@ -166,7 +166,20 @@ const SettingsScreen = {
         if (typeof Main !== 'undefined' && Main.afterLoad) Main.afterLoad();
     },
     toggleInsights() { if (typeof Monetization !== 'undefined') { Monetization.setInsights(!Monetization.insightsOn()); this._reshow(); } },
-    openSandbox() { if (typeof Sandbox !== 'undefined') Sandbox.show(); },
+    // The in-game editor is switched on per save, once: the first time, a warning says the save stops
+    // counting towards the all-time badges (js/badges.js). What it earned before stays.
+    openSandbox() {
+        if (typeof Sandbox === 'undefined') return;
+        if (typeof GameState === 'undefined' || GameState.editorUsed || GameState.demoMode || typeof Badges === 'undefined') { Sandbox.show(); return; }
+        this._overlay(I18n.t('settings.editorWarnTitle'), `<p class="set-note">${I18n.t('settings.editorWarnBody')}</p>
+            <button class="btn btn--primary" style="width:100%;margin-top:12px" onclick="SettingsScreen._enableEditor()">${I18n.t('settings.editorWarnBtn')}</button>`);
+    },
+    _enableEditor() {
+        this._closeOverlay();
+        Badges.useEditor();
+        GameState.save();
+        Sandbox.show();
+    },
     openStore() { if (typeof StoreScreen !== 'undefined') StoreScreen.show('game'); },
     // re-render in place, keeping the scroll position (toggles live deep in the list — a full
     // show() would otherwise snap the page back to the top on every tap)

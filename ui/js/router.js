@@ -110,6 +110,7 @@ const Router = {
     OVERLAY_BACK: {
         settings: () => typeof SettingsScreen !== 'undefined' && SettingsScreen.close(),
         achievements: () => typeof AchievementsScreen !== 'undefined' && AchievementsScreen.back(),
+        badges: () => typeof BadgesScreen !== 'undefined' && BadgesScreen.back(),
         store: () => typeof StoreScreen !== 'undefined' && StoreScreen.back(),
         customize: () => typeof CustomizeScreen !== 'undefined' && CustomizeScreen.exit(),
         sandbox: () => typeof Sandbox !== 'undefined' && Sandbox.back(),

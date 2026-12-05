@@ -65,6 +65,7 @@ const Setup = {
                 <i class="ti ti-chevron-down select-wrap__chevron"></i>
             </div>
             <p class="hint" style="margin-top:var(--space-3)">${I18n.t('setup.dbHint')}</p>
+            <p class="hint" id="setupDbNote" style="margin-top:var(--space-2);color:var(--state-mid);display:none"><i class="ti ti-info-circle"></i> ${I18n.t('setup.dbNoBadges')}</p>
         </div>
         <div class="setup-cta"><button class="btn btn--primary" id="setupStart" disabled><i class="ti ti-player-play"></i>${I18n.t('setup.start')}</button></div>
         </div>`;
@@ -79,7 +80,7 @@ const Setup = {
         startBtn.addEventListener('click', () => this.start());
         this._loadDatabaseOptions();
         const dbSel = document.getElementById('setupDatabase');
-        if (dbSel) dbSel.addEventListener('change', () => this._refreshCountryOptions(dbSel.value));
+        if (dbSel) dbSel.addEventListener('change', () => { this._refreshCountryOptions(dbSel.value); this._refreshDbNote(dbSel.value); });
     },
 
     // When a database with created countries is selected, add its playable (regions-built) countries to
@@ -100,6 +101,17 @@ const Setup = {
         const cur = sel.value, all = base.concat(created.filter(c => base.indexOf(c) < 0));
         sel.innerHTML = all.map(c => `<option value="${UI.esc(c)}">${UI.esc(c)}${created.indexOf(c) >= 0 ? ' ★' : ''}</option>`).join('');
         if (all.indexOf(cur) >= 0) sel.value = cur;
+    },
+
+    // A database that changes play (reputations, divisions, created countries) means the game will
+    // not count towards the all-time badges (Badges.dbAltersPlay): say so under the picker.
+    async _refreshDbNote(dbId) {
+        const el = document.getElementById('setupDbNote'); if (!el) return;
+        let alters = false;
+        if (dbId && typeof Storage !== 'undefined' && Storage.getDatabase && typeof Badges !== 'undefined') {
+            try { alters = Badges.dbAltersPlay(await Storage.getDatabase(dbId)); } catch (e) { alters = false; }
+        }
+        el.style.display = alters ? '' : 'none';
     },
 
     // Populate the Select Database dropdown from the player's saved customization databases (async —

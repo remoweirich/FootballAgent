@@ -12,6 +12,7 @@ const StartScreen = {
     CREST: `<img src="assets/img/fa-logo.webp" alt="" style="height:140px;width:auto;display:block;margin:0 auto">`,
     GEAR: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`,
     WAND: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4 5 5L8 21l-5 1 1-5Z"/><path d="m14 5 5 5"/><path d="M19 3v2M21 8h-2"/></svg>`,
+    MEDAL: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6"/><path d="m8.5 13.8-1.5 7.2 5-2.5 5 2.5-1.5-7.2"/></svg>`,
     BAG: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>`,
 
     // ---- supporter plaques -------------------------------------------------------------------
@@ -80,6 +81,7 @@ const StartScreen = {
         document.getElementById('app').innerHTML = `<div class="ss-wrap" data-screen="start"><div class="ss-inner${plaques.n ? ' ss-inner--plaques' : ''}" style="${plaques.n ? `--ss-plaquepull:${plaques.pull}px` : ''}">
             ${plaques.html}
             <div class="ss-brand">${this.CREST}<h1 class="ss-title">${UI.esc(this.TITLE)}</h1><div class="ss-tag">${I18n.t('start.tagline')}</div></div>
+            ${this._earnedHTML()}
             <div class="ss-menu">
                 <button class="ss-btn ss-btn--primary" id="ssContinue" ${this._hasSave ? '' : 'disabled'} onclick="StartScreen.resume()">
                     <span class="ss-btn__label">${I18n.t('start.continue')}</span>${this._hasSave && saveLabel ? `<span class="ss-btn__sub">${UI.esc(saveLabel)}</span>` : ''}
@@ -92,6 +94,7 @@ const StartScreen = {
             <div class="ss-foot">
                 <button class="ss-icon" onclick="StartScreen.settings()" aria-label="${I18n.t('common.settings')}">${this.GEAR}<span>${I18n.t('common.settings')}</span></button>
                 <button class="ss-icon" onclick="StartScreen.help()" aria-label="${I18n.t('common.howToPlay')}"><span class="ss-q">?</span><span>${I18n.t('common.howToPlay')}</span></button>
+                <button class="ss-icon" onclick="StartScreen.badges()" aria-label="${I18n.t('start.badges')}">${this.MEDAL}<span>${I18n.t('start.badges')}</span></button>
                 <button class="ss-icon" onclick="StartScreen.customize()" aria-label="${I18n.t('common.customize')}">${this.WAND}<span>${I18n.t('common.customize')}</span></button>
                 <button class="ss-icon" onclick="StartScreen.store()" aria-label="${I18n.t('store.title')}">${this.BAG}<span>${I18n.t('store.title')}</span></button>
             </div>
@@ -303,6 +306,16 @@ const StartScreen = {
         return new Date(ts).toLocaleDateString();
     },
     settings() { if (typeof SettingsScreen !== 'undefined') SettingsScreen.show('start'); },
+    badges() { if (typeof BadgesScreen !== 'undefined') BadgesScreen.show(null); },
+    // the badges earned on this phone (js/badges.js), shown under the title like medals; nothing at
+    // all until the first one, and a tap opens the collection
+    _earnedHTML() {
+        if (typeof Badges === 'undefined' || typeof AchLedger === 'undefined') return '';
+        const codes = Badges.unlocked();
+        if (!codes.length) return '';
+        return `<button class="ss-earned${codes.length > 5 ? ' ss-earned--many' : ''}" onclick="StartScreen.badges()" aria-label="${I18n.t('start.badges')}">${codes.map(c =>
+            `<img src="assets/img/badges/${c}.webp" alt="${UI.esc(Badges.country(c))}">`).join('')}</button>`;
+    },
     store() { if (typeof StoreScreen !== 'undefined') StoreScreen.show('start'); },
     help() { if (typeof Setup !== 'undefined' && Setup.openHelpOverlay) Setup.openHelpOverlay(); },
     customize() {
@@ -371,8 +384,12 @@ const StartScreen = {
         .ss-btn:disabled{opacity:.45;cursor:default}
         .ss-btn--primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#04140c)}
         .ss-btn__sub{font-weight:var(--weight-regular);font-size:var(--fs-xs);opacity:.85}
-        .ss-foot{display:flex;justify-content:space-around;gap:8px;margin-top:22px}
-        .ss-icon{background:none;border:none;color:var(--text-secondary);display:flex;flex-direction:column;align-items:center;gap:5px;font:inherit;font-size:var(--fs-xs);cursor:pointer;padding:8px 10px;border-radius:12px}
+        .ss-foot{display:flex;justify-content:space-around;gap:4px;margin-top:22px}
+        .ss-icon{flex:1 1 0;min-width:0;background:none;border:none;color:var(--text-secondary);display:flex;flex-direction:column;align-items:center;gap:5px;font:inherit;font-size:var(--fs-xs);cursor:pointer;padding:8px 2px;border-radius:12px;text-align:center;line-height:1.2;overflow-wrap:anywhere}
+        /* earned badges (option B): only what you have, overlapping like medals; nine fit in one row */
+        .ss-earned{display:flex;justify-content:center;flex-wrap:wrap;margin:18px auto 0;padding:0 6px;background:none;border:none;cursor:pointer;max-width:100%}
+        .ss-earned img{width:58px;height:58px;margin:0 -6px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))}
+        .ss-earned--many img{width:40px;height:40px;margin:0 -3px}
         .ss-icon:active{background:var(--surface)}
         .ss-q{width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:var(--fs-xl);font-weight:var(--weight-bold);border:1.7px solid currentColor;border-radius:50%}
         .ss-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:118;padding:22px}

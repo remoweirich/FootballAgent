@@ -126,6 +126,11 @@ const GameState = {
         this.clubNames = null; this.clubLogos = null; this.compNames = null; this.clubShorts = null; this.compShorts = null;   // a fresh game carries no imported real names/logos
         this.genericIdentity = false;
         this.lastSeasonReport = null; this.attendWindow = null; this.league = null; this.intl = null;
+        // per-save milestones too: reaching New game from the in-game menu keeps the old game in memory
+        this.achievements = null; this.leagueRecords = null; this.bestXI = null;
+        this.titlesWon = null; this.editorUsed = null; this.recordHolders = null;
+        // started on a database that changes play: never counts towards the all-time badges (js/badges.js)
+        this.customStart = (database && typeof Badges !== 'undefined' && Badges.dbAltersPlay(database)) ? true : null;
         this.players = PlayerGen.generatePool();
         Agency.init();
         this.agency.name = (name && name.trim()) ? name.trim() : 'Your Agency';
@@ -213,6 +218,11 @@ const GameState = {
             saveName: this.saveName || null,  // player-given name for this game (Settings > Save game)
             bestXI: this.bestXI || null,      // the player's hall-of-fame XI (Clients > Best XI)
             achievements: this.achievements || null,   // unlocked/collected achievements + reward state (persist so rewards can't be re-collected each reload)
+            leagueRecords: this.leagueRecords || null, // real-life league records your clients broke + collected rewards (js/league-records.js)
+            titlesWon: this.titlesWon || null,         // every title a client won in this save (js/badges.js)
+            editorUsed: this.editorUsed || undefined,  // the in-game editor was switched on: no more all-time badges from this save
+            customStart: this.customStart || undefined, // started on a database that changes play: no all-time badges from this save
+            recordHolders: this.recordHolders || null, // real record holders from an imported names pack ("record:<div>:<key>")
             namedClean: !!this.namedClean,    // true = this exact state is backed up to a named slot
             savedAt: Date.now(),              // when this snapshot was taken (shown in the Load list)
             rngSeed: this.rngSeed,            // this game's fixed seed (anchors background-squad regen)
@@ -290,6 +300,7 @@ const GameState = {
     // names pack or logos again brings them back.
     clearImportedIdentity() {
         this.clubNames = null; this.compNames = null; this.clubLogos = null; this.clubShorts = null; this.compShorts = null;
+        this.recordHolders = null;
         this.genericIdentity = true;
     },
     _applyClubNames() {
@@ -344,6 +355,11 @@ const GameState = {
             this.saveName = d.saveName || null;
             this.bestXI = d.bestXI || null;
             this.achievements = d.achievements || null;   // restore collected-reward state (Achievements.state() re-creates it if a legacy save lacks it)
+            this.leagueRecords = d.leagueRecords || null;
+            this.titlesWon = d.titlesWon || null;
+            this.editorUsed = d.editorUsed || null;
+            this.customStart = d.customStart || null;
+            this.recordHolders = d.recordHolders || null;
             this.namedClean = !!d.namedClean;
             this.clubLogos = d.clubLogos || null;
             this.clubNames = d.clubNames || null;

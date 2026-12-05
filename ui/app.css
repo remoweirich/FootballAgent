@@ -95,6 +95,36 @@ button { font-family: inherit; }
 .pr-item > .ti { font-size: 18px; color: var(--gold); width: 22px; text-align: center; }
 .pr-shop { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: .5px solid var(--line-faint); }
 .pr-shop:last-child { border-bottom: none; }
+/* League Achievements tab: real-life records for clients to break (LeaguesScreen.leagueRecords) */
+.lr-head { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px 14px; }
+.lr-prog { display: flex; align-items: center; gap: 10px; }
+.lr-bar { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-sunken); overflow: hidden; }
+.lr-bar span { display: block; height: 100%; background: var(--gold); border-radius: 4px; }
+.lr-progtxt { font-size: var(--fs-sm); color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lr-intro { font-size: var(--fs-sm); color: var(--text-secondary); line-height: 1.45; margin: 8px 0 0; }
+.lr-full { font-size: var(--fs-xs); color: var(--text-dim); margin: 8px 0 0; line-height: 1.4; }
+.lr-card { padding: 0; overflow: hidden; }
+.lr-row { display: flex; align-items: center; gap: 11px; padding: 11px 14px; border-bottom: .5px solid var(--line-faint); }
+.lr-row:last-child { border-bottom: none; }
+.lr-ico { font-size: 20px; color: var(--text-dim); flex: none; width: 22px; text-align: center; }
+.lr-row--claim .lr-ico, .lr-row--done .lr-ico { color: var(--gold); }
+.lr-main { flex: 1; min-width: 0; }
+.lr-name { font-size: var(--fs-sm); font-weight: var(--weight-semibold); color: var(--text); }
+.lr-who { display: block; font-size: var(--fs-xs); color: var(--text-secondary); margin-top: 2px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.lr-who a { color: inherit; text-decoration: none; font-weight: var(--weight-semibold); }
+.lr-who--none { color: var(--text-dim); }
+.lr-who--held { color: var(--text); font-weight: var(--weight-semibold); }
+.lr-who--held .ti { color: var(--gold, #E5C07B); margin-right: 4px; }
+.lr-real { display: block; font-size: var(--fs-xs); color: var(--text-dim); margin-top: 2px; overflow-wrap: anywhere; }
+.lr-mini { display: block; height: 4px; border-radius: 2px; background: var(--surface-sunken); overflow: hidden; margin-top: 5px; max-width: 180px; }
+.lr-mini span { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+.lr-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.lr-target { font-size: var(--fs-lg); font-weight: var(--weight-bold); color: var(--text); font-variant-numeric: tabular-nums; line-height: 1; }
+.lr-row--done .lr-target { color: var(--text-dim); text-decoration: line-through; }
+.lr-reward { font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; }
+.lr-done { font-size: var(--fs-xs); color: var(--state-good); white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; }
+.lr-collect { background: var(--gold); border: none; color: #1a1406; border-radius: 999px; padding: 5px 11px; font: inherit; font-size: var(--fs-xs); font-weight: var(--weight-semibold); cursor: pointer; white-space: nowrap; }
+.lr-collect:disabled { opacity: .45; cursor: default; }
 .cta-split { display: flex; gap: var(--space-2); }
 .cta-split .btn { flex: 1; min-width: 0; }
 .info { background: var(--surface-raised); border-radius: var(--radius-md); padding: 9px 11px; }

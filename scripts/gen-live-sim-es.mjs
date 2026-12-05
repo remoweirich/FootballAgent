@@ -106,6 +106,10 @@ const START = [
   "Un balón por encima y es una carrera: el delantero contra XY…",
   "El yx (opposition team) sale tres contra dos, y XY tiene que comprar el tiempo que sus compañeros no tienen…",
   "Este ataque del yx (opposition team) pinta peligroso…",
+  "XY levanta la cabeza en el círculo central, y por un momento todo el partido parece ralentizarse a su alrededor…",
+  "XY entra desde el lado contrario mientras xy (player's team) abren el balón a la banda, con el brazo en alto, pidiéndola…",
+  "Falta escorada para xy (player's team), y XY se acerca al área frotándose las manos…",
+  "El lateral vuelve a subir como un tiro por la banda, y XY lo lee antes que nadie y se desmarca hacia el área…",
 ];
 
 const MIDDLE = [
@@ -196,6 +200,12 @@ const MIDDLE = [
   "los defensas del xy (players team) tienen que estar atentos a la superposición por la derecha…",
   "los defensas del xy (players team) tienen que estar atentos a la superposición por la izquierda…",
   "buscan un hueco en la defensa…",
+  "la levantan hacia el segundo palo, y él sube a por ella…",
+  "la pasan rasa por delante de la portería, y él se la juega al primer palo…",
+  "el centro llega con veneno al punto de penalti, justo donde está al acecho…",
+  "el lateral que sube la levanta al palo lejano, justo hacia él…",
+  "el lateral la pone rasa y fuerte por el área pequeña, y él ya está en carrera…",
+  "el lateral frena, levanta la cabeza y la devuelve hacia el punto de penalti…",
 ];
 
 const END = [
@@ -447,7 +457,7 @@ const END = [
   "se retira en el último instante… ¡y el delantero se cae de todas formas! El árbitro manda seguir, furioso con el teatro. ¡Amarilla por SIMULAR!",
   "y el banderín del juez de línea termina el sprint. Fuera de juego. XY estaba preparado igualmente, ya te lo dirá él.",
   "… y el atacante recibe un balón medido con precisión a su camino, XY lo sigue de cerca por detrás… ¡y le toca el talón! Eso va a ser falta justo en la frontal del área y tarjeta roja para XY.",
-  "… y el atacante recibe un balón medido con precisión a su camino, XY lo sigue de cerca por detrás… ¡y le toca el talón! Eso va a ser falta justo en la frontal del área y tarjeta roja para XY.",
+  "… y el atacante recibe un balón medido con precisión a su camino, pero XY lo ha seguido todo el rato y se la quita del pie en el último momento. Un repliegue defensivo soberbio.",
   "parece que va a disparar… pero XY se ha desplazado justo a tiempo para bloquearla; eso va a ser saque de esquina.",
   "parece que va a disparar… pero XY se ha desplazado justo a tiempo para bloquearla, aunque creo que le ha dado más al atacante que al balón… El árbitro está de acuerdo conmigo y le saca tarjeta amarilla a XY. Falta para el yx (opposition team)",
   "va a buscar un pase que rompa líneas… pero XY ha leído la situación a la perfección e intercepta el balón antes de que cause problemas.",
@@ -458,6 +468,12 @@ const END = [
   "¡ay, y el balón va al jugador que se superpone, que ya está a la espalda de la defensa! XY sale de su portería a toda prisa para salir al encuentro del atacante… ¡y manda el balón fuera, pero también arrolla al atacante! Ay, no, el árbitro se lleva la mano al bolsillo de atrás, ¡XY es expulsado! Eso va a ser falta para el yx (opposition team), que además se enfrenta ahora a un rival menos.",
   "¡ay, y el balón va al jugador que se superpone, que ya está a la espalda de la defensa! XY sale a cerrar el ángulo… ¡y el atacante va a picarla, pero le sale rematadamente mal! Bien jugado por XY, que ha dado un paso al frente para asustar al atacante y luego atrapa el balón en el aire con toda la calma.",
   "pero el ataque se corta pronto por la agresividad de XY, que parece preferir conceder una falta desde esta distancia. Se lo van a premiar con una tarjeta amarilla por su táctica.",
+  "…¡el delantero regatea al portero y la empuja a puerta vacía! ¡GOOOOL! Corre directo a dar las gracias al que abrió la cerradura.",
+  "…¡se estrella en la parte inferior del larguero y bota hacia abajo, y el árbitro se señala el reloj! ¡La tecnología de línea de gol dice que ha entrado! ¡GOL, y XY ya corre hacia el banderín de córner!",
+  "…¡GOL! ¿O no? El árbitro se lleva el dedo al oído. La revisión de vídeo encuentra un fuera de juego en la jugada, y se anula. XY solo puede reírse sin creérselo.",
+  "La afición se ha quedado en silencio mientras se coloca… ¡y la revienta por el centro! El portero se ha tirado, el balón no. ¡GOL!",
+  "el lanzador la pone por el centro, pero XY ha aguantado en la línea ¡y el balón le da de lleno en las espinillas! ¡PARADA, de la manera menos vistosa posible!",
+  "balón recuperado con limpieza, y el capitán rival ya está encima del árbitro pidiendo tarjeta. Al árbitro no le interesa. A XY, tampoco.",
 ];
 
 // --- zip with the English source, validate placeholders, emit the overlay ------------------
