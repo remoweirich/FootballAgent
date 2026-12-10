@@ -21,7 +21,7 @@ const LANGS = JSON.parse(vm.runInContext('JSON.stringify(I18n.LANGS.map(function
 for (const c of LANGS) load('i18n-' + c + '.js');
 for (const f of ['storage.js', 'rng.js', 'names-data.js', 'clubs.js', 'players.js', 'game-state.js',
     'upgrades.js', 'scouting.js', 'league.js', 'europe-data.js', 'europe.js', 'scouts.js', 'agency.js',
-    'injuries-data.js', 'simulation.js', 'live-sim-data.js', 'live-sim.js', 'attend.js', 'dialogue-data.js']) load(f);
+    'injuries-data.js', 'simulation.js', 'live-sim-data.js', 'live-sim.js', 'attend.js', 'personality-data.js', 'dialogue-data.js']) load(f);
 // Locales shipping a dialogue pack: the file's presence on disk is the source of truth.
 const LOCALES = LANGS.filter(c => c !== 'en' && fs.existsSync(path.join(root, 'js', 'dialogue-data-' + c + '.js')));
 for (const c of LOCALES) load('dialogue-data-' + c + '.js');
@@ -33,12 +33,17 @@ const check = (l, c) => { console.log((c ? 'PASS' : 'FAIL') + '  ' + l); if (!c)
 // English oracles: the workbook itself, plus the two tables that live in dialogue.js.
 const EN_LINES = JSON.parse(run(`
   const out={};
-  for(const s of ['complaint','gifts','final','farewell','checkin','moments'])
+  for(const s of ['complaint','gifts','final','farewell','checkin','moments','opinion'])
     for(const r of DIALOGUE_DATA[s]) out[r.id]=r.text;
   return JSON.stringify(out);
 `));
 const EN_CHOICES = JSON.parse(run(`return JSON.stringify((DIALOGUE_DATA.choices||[]).map(c=>c.scene+'|'+c.choice));`));
 const EN_SAY = JSON.parse(run(`return JSON.stringify(Object.keys(Dialogue.SAY));`));
+// The spoken lines the packs must carry: every default ("scene:choice") and every other variant
+// ("scene:choice#n", the formal and friendly wordings picked by bond). An untranslated variant would
+// be said as the translated default, so nothing would show English, but the choice of tone would be lost.
+const EN_SAY_ALL = JSON.parse(run(`const o={};(DIALOGUE_DATA.say||[]).forEach(r=>{o[r.scene+':'+r.choice+(r.variant===1?'':'#'+r.variant)]=r.text;});return JSON.stringify(o);`));
+const EN_CHOICE_ROWS = JSON.parse(run(`const o={};(DIALOGUE_DATA.choices||[]).forEach(c=>{o[c.scene+'|'+c.choice]={label:c.label,hint:c.hint||''};});return JSON.stringify(o);`));
 const ids = Object.keys(EN_LINES);
 const ph = s => [...new Set(String(s).match(/\{[a-zA-Z0-9_]+\}/g) || [])].sort().join(',');
 
@@ -69,6 +74,27 @@ for (const loc of LOCALES) {
 
     const sMiss = EN_SAY.filter(k => !(pack.say || {})[k]);
     check(`${loc}: every agent spoken line is translated` + (sMiss.length ? ` — missing ${sMiss.slice(0, 4).join(' | ')}` : ''), sMiss.length === 0);
+
+    const vMiss = Object.keys(EN_SAY_ALL).filter(k => !(pack.say || {})[k]);
+    check(`${loc}: every formal / friendly variant of a spoken line is translated (${Object.keys(EN_SAY_ALL).length})` + (vMiss.length ? ` — missing ${vMiss.slice(0, 4).join(' | ')}` : ''), vMiss.length === 0);
+    const sExtra = Object.keys(pack.say || {}).filter(k => !(k in EN_SAY_ALL));
+    check(`${loc}: no spoken line that is not in the workbook` + (sExtra.length ? ` — ${sExtra.slice(0, 4).join(' | ')}` : ''), sExtra.length === 0);
+    const sPh = Object.keys(EN_SAY_ALL).filter(k => (pack.say || {})[k] && ph(EN_SAY_ALL[k]) !== ph(pack.say[k]));
+    check(`${loc}: every spoken line keeps the English {placeholders}` + (sPh.length ? ` — ${sPh.slice(0, 4).join(' | ')}` : ''), sPh.length === 0);
+    const cPh = EN_CHOICES.filter(k => (pack.choices || {})[k] && (ph(EN_CHOICE_ROWS[k].label) !== ph(pack.choices[k].label) || ph(EN_CHOICE_ROWS[k].hint) !== ph(pack.choices[k].hint || '')));
+    check(`${loc}: every choice button keeps the English {placeholders}` + (cPh.length ? ` — ${cPh.slice(0, 4).join(' | ')}` : ''), cPh.length === 0);
+    // sayFor() must hand out the variant, not the default, when a client and his bond pick one
+    check(`${loc}: sayFor() speaks the translated variant that fits the bond`, run(`
+      I18n.locale='${loc}';
+      const pk=Dialogue._packFor('${loc}'), mk=b=>({name:'Test Man',age:24,position:'ST',clubId:null,bond:b});
+      const seen={formal:new Set(),friendly:new Set()};
+      for(let i=0;i<60;i++){ seen.formal.add(Dialogue.sayFor('complaint:listen',mk(5))); seen.friendly.add(Dialogue.sayFor('complaint:listen',mk(60))); }
+      I18n.locale='en';
+      const all=[pk.say['complaint:listen'],pk.say['complaint:listen#2'],pk.say['complaint:listen#3']];
+      return [...seen.formal].every(t=>all.includes(t)) && [...seen.friendly].every(t=>all.includes(t))
+        && seen.formal.has(pk.say['complaint:listen#2']) && !seen.formal.has(pk.say['complaint:listen#3'])
+        && seen.friendly.has(pk.say['complaint:listen#3']) && !seen.friendly.has(pk.say['complaint:listen#2']);
+    `));
 
     // The promise and bonus sub-choices are assembled in the UI, which used to read Dialogue.SAY
     // directly and so spoke English in every locale. sayFor() is the one localised accessor.

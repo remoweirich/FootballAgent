@@ -10,6 +10,7 @@ const Main = {
         if (typeof Ads !== 'undefined') Ads.init();   // fire-and-forget: sets up the ad SDK + EU consent when present
         if (typeof initRevenueCat === 'function') initRevenueCat();   // no-op until an SDK key + plugin are present (Step 5)
         await Storage.migrateLegacy();   // one-time: pull in a pre-IndexedDB localStorage save, if any
+        if (typeof Badges !== 'undefined') Badges.keepEarned();   // one-time: badges earned before the national team records keep counting
         // Always land on the start menu: Continue/Load resume a save, New starts one (see screen-start.js).
         await StartScreen.show();
     },

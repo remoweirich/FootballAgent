@@ -1,70 +1,24 @@
 // ============================================================
 //  Competitions > International, Asia and Oceania (js/intl-afc.js): the AFC Nations League
-//  (Divisions 1-3, knockouts or the AFC play-off), the Asian Cup, OFC World Cup qualifying and the
-//  OFC Nations Cup. Read-only, like the rest of IntlScreen.
+//  (Divisions 1-3; its Asian Cup edition with knockouts, its World Cup edition = Asian Qualifying
+//  with the AFC play-off), the Asian Cup, OFC World Cup qualifying and the OFC Nations Cup with its
+//  qualifying. Read-only, like the rest of IntlScreen. Every view gets its edition from
+//  Internationals.edition (js/intl-editions.js).
 // ============================================================
 Object.assign(IntlScreen, {
-    AO_CONFS: ['AFC', 'OFC'],
-    isAo(conf) { return this.AO_CONFS.includes(conf); },
-    // the World Cup cycle running now (or the last one, until the World Cup is over)
-    aoCycle() {
-        const I = GameState.intl; if (!I || !I.ao) return null;
-        const keys = Object.keys(I.ao.cycles).sort(), y = GameState.seasonStartYear;
-        const k = keys.find(k => +k.slice(3) >= y + (GameState.week <= 2 ? 0 : 1)) || keys[keys.length - 1];
-        return k ? Object.assign({ key: k, year: +k.slice(3) }, I.ao.cycles[k]) : null;
-    },
-    // the Nations League edition to show: this season's Asian Cup edition, else the World Cup edition
-    afcNl() {
-        const S = this.season(), cyc = this.aoCycle();
-        if (S && S.ao && S.ao.nl) return S.ao.nl;
-        return cyc && cyc.nl ? cyc.nl : null;
-    },
-    aoTabs(conf) {
-        const S = this.season(), t = [], cyc = this.aoCycle(), ao = S && S.ao;
-        if (conf === 'AFC') {
-            if (this.afcNl()) t.push(['afcnl', compName('INTL_AFCNL')]);
-            if (ao && ao.ac) t.push(['ac', compName('INTL_AC') + ' ' + (S.year + 1)]);
-        } else {
-            if (cyc && cyc.ofc) t.push(['ofcq', I18n.t('intl.tab.wcq')]);
-            if (ao && ao.onc) t.push(['onc', compName('INTL_ONC') + ' ' + (S.year + 1)]);
-        }
-        // the World Cup tournament itself is shown under World (IntlScreen.worldTabs)
-        t.push(['teams', I18n.t('intl.tab.teams')]);
-        t.push(['info', I18n.t('intl.tab.info')]);
-        return t;
-    },
-    aoDefault(conf) {
-        const tabs = this.aoTabs(conf).map(t => t[0]), wk = GameState.week, tourOn = wk >= 49 || wk <= 2;
-        if (tourOn && tabs.includes('tour')) return 'tour';
-        const order = conf === 'AFC' ? (tourOn ? ['ac', 'afcnl'] : ['afcnl', 'ac']) : (tourOn ? ['onc', 'ofcq'] : ['ofcq', 'onc']);
-        return order.find(k => tabs.includes(k)) || 'teams';
-    },
-    aoSection(conf, tab) {
-        const S = this.season();
-        switch (tab) {
-            case 'afcnl': return this.afcNlView();
-            case 'ac': return S && S.ao && S.ao.ac ? this.acView(S) : '';
-            case 'ofcq': return this.ofcqView();
-            case 'onc': return S && S.ao && S.ao.onc ? this.oncView(S) : '';
-            case 'tour': return S && S.tour ? this.tournament(S) : '';
-            case 'info': return this.info(conf);
-            default: return this.confTeams(conf);
-        }
-    },
     setAfcView(v) { this.state.afcView = v; LeaguesScreen.renderSection(); },
     hTag(hosts) { return id => hosts.includes(id) ? ` <span class="pill" style="padding:0 5px;font-size:10px">H</span>` : ''; },
 
-    // ---------------- AFC Nations League ----------------
-    afcNlView() {
-        const N = this.afcNl(); if (!N) return '';
+    // ---------------- AFC Nations League (both editions) ----------------
+    // N = an edition ({ ed: 'AC' | 'WC', year, hosts, divs, ... }): Divisions 1-3 as chips
+    afcNlDivs(N) {
+        if (!N) return '';
         const C = this.COL, ac = N.ed === 'AC';
-        const views = [['1', I18n.t('intl.divX', { n: 1 })], ['2', I18n.t('intl.divX', { n: 2 })], ['3', I18n.t('intl.divX', { n: 3 })],
-            ['KO', ac ? I18n.t('intl.tab.knockouts') : I18n.t('intl.afcPlayoff')]];
+        const views = [['1', I18n.t('intl.divX', { n: 1 })], ['2', I18n.t('intl.divX', { n: 2 })], ['3', I18n.t('intl.divX', { n: 3 })]];
         const v = views.some(x => x[0] === this.state.afcView) ? this.state.afcView : '1';
         const hint = ac ? I18n.t('intl.afcnlHintAC', { comp: compName('INTL_AC'), year: N.year + 2 })
             : I18n.t('intl.afcnlHintWC', { comp: compName('INTL_WC'), year: N.year + 2, n: INTL_CONFIG.AFC_WC_DIRECT - N.hosts.length });
         let html = `<p class="hint" style="margin-bottom:var(--space-3)">${hint}</p>` + this.chips(views, v, 'IntlScreen.setAfcView');
-        if (v === 'KO') return html + (ac ? this.afcNlKo(N) : this.afcPlayoffView(N));
         const d = +v - 1, tag = this.hTag(N.hosts);
         const qf = new Set(N.qf ? N.qf.reduce((a, t) => a.concat([t.hi, t.lo]), []) : []);
         const acIn = new Set(N.acQual ? N.acQual.div2 : []);
@@ -122,26 +76,26 @@ Object.assign(IntlScreen, {
         let html = `<div class="section-label">${I18n.t('intl.afcRanking')}</div><div class="fcard" style="padding:6px 12px">${N.ranking.order.slice(0, N.ranking.direct.length + 4).map((id, i) =>
             `<div class="frow"><span class="frow__k">${i + 1}. ${this.nation(id)}</span><span class="frow__v">${direct.has(id) ? '✅' : '↗'}</span></div>`).join('')}</div>`;
         const res = N.result;
-        const zone = (r, p) => p <= INTL_CONFIG.AFC_PLAYOFF_THROUGH ? C.green : p === INTL_CONFIG.AFC_PLAYOFF_THROUGH + 1 ? C.blue : '';
-        html += `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('intl.afcPlayoff')}</div>${this.groupTable(N.playoff, 'rr', zone)}${this.groupFixtures(N.playoff)}`;
-        html += this.legend([[C.green, I18n.t('intl.wcqDirect')], [C.blue, I18n.t('intl.icPlayoff')]]);
+        if (N.playoff) {
+            const zone = (r, p) => p <= INTL_CONFIG.AFC_PLAYOFF_THROUGH ? C.green : p === INTL_CONFIG.AFC_PLAYOFF_THROUGH + 1 ? C.blue : '';
+            html += `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('intl.afcPlayoff')}</div>${this.groupTable(N.playoff, 'rr', zone)}${this.groupFixtures(N.playoff)}`;
+            html += this.legend([[C.green, I18n.t('intl.wcqDirect')], [C.blue, I18n.t('intl.icPlayoff')]]);
+        }
         if (res) html += `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('intl.wcqDirect')}</div><div class="fcard" style="padding:8px 12px;line-height:1.7">${N.hosts.concat(res.direct).map(id => this.nation(id)).join(', ')}</div>`;
         return html;
     },
 
     // ---------------- Asian Cup ----------------
-    acView(S) {
-        const A = S.ao.ac, T = A.tour, C = this.COL;
-        let html = '';
-        if (T && T.winner && IntlScreen.shown(T)) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_AC') + ' ' + (S.year + 1), nation: this.nation(T.winner) })}</div>`;
-        html += `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.tourInfo', { n: 24, hosts: A.hosts.map(id => this.nation(id)).join(', ') })}${A.fixed ? ' · ' + I18n.t('intl.acRealDraw') : ''}</p>`;
+    // the field until the draw, then the group stage and the best thirds (the bracket: Knockouts tab)
+    acMain(E) {
+        const A = E.ao.ac, T = A.tour, C = this.COL;
+        let html = `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.tourInfo', { n: 24, hosts: A.hosts.map(id => this.nation(id)).join(', ') })}${A.fixed ? ' · ' + I18n.t('intl.acRealDraw') : ''}</p>`;
         if (!T) {
             return html + `<p class="hint">${I18n.t('intl.acDrawWeek', { w: INTL_CONFIG.FINALS_DRAW_WEEK })}</p><div class="section-label">${I18n.t('intl.acField')}</div><div class="fcard" style="padding:8px 12px;line-height:1.7">${A.teams.map(id => this.nation(id)).join(', ')}</div>`;
         }
-        html += this.bracket(T);
         const thirdsIn = new Set(T.thirds || []);
         const zone = (r, p) => p <= 2 ? C.green : p === 3 ? (thirdsIn.size ? (thirdsIn.has(r.id) ? C.green : '') : C.light) : '';
-        html += `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('intl.groupStage')}</div>` + T.groups.map(g => `<div class="section-label">${I18n.t('intl.groupX', { x: g.id })}</div>${this.groupTable(g, 'rr', zone, this.hTag(T.hosts))}${this.groupFixtures(g)}`).join('');
+        html += `<div class="section-label">${I18n.t('intl.groupStage')}</div>` + T.groups.map(g => `<div class="section-label">${I18n.t('intl.groupX', { x: g.id })}</div>${this.groupTable(g, 'rr', zone, this.hTag(T.hosts))}${this.groupFixtures(g)}`).join('');
         if (T.groups[0].fx.some(f => f.hg != null)) html += this.thirdsTable(T, 4);
         return html + this.legend([[C.green, I18n.t('intl.zone.through')], [C.light, I18n.t('intl.zone.bestThird')], ['', I18n.t('intl.zone.host')]]);
     },
@@ -153,10 +107,11 @@ Object.assign(IntlScreen, {
     },
 
     // ---------------- OFC ----------------
-    ofcqView() {
-        const cyc = this.aoCycle(); if (!cyc || !cyc.ofc) return '';
-        const Q = cyc.ofc, C = this.COL;
-        let html = `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t(Q.hosts.length ? 'intl.ofcqHintHost' : 'intl.ofcqHint', { comp: compName('INTL_WC'), year: cyc.year })}</p>`;
+    // World Cup qualifying, E = { key, year, ofc }: round 3 (final four), round 2 groups, round 1
+    ofcqView(E) {
+        const Q = E && E.ofc; if (!Q) return '';
+        const C = this.COL;
+        let html = `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t(Q.hosts.length ? 'intl.ofcqHintHost' : 'intl.ofcqHint', { comp: compName('INTL_WC'), year: E.year })}</p>`;
         if (Q.result) html += `<div class="fcard" style="padding:8px 12px;line-height:1.7;margin-bottom:var(--space-3)">${Q.result.direct.length ? `<div>${I18n.t('intl.wcqDirect')}: ${this.nation(Q.result.direct[0])}</div>` : ''}<div>${I18n.t('intl.wcqIcEntrants')}: ${this.nation(Q.result.po[0])}</div></div>`;
         if (Q.r3) html += `<div class="section-label">${I18n.t('intl.roundN', { n: 3 })}</div><div class="fcard">${Q.r3.sf.map(m => this.match(m)).join('')}${Q.r3.final ? `<div class="hint" style="margin:6px 0 2px">${I18n.t('leagues.final')}</div>${this.match(Q.r3.final)}` : ''}</div>`;
         html += `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('intl.roundN', { n: 2 })}</div>` + Q.r2.groups.map(g => g.fx
@@ -166,19 +121,26 @@ Object.assign(IntlScreen, {
         if (R1.teams.length > 1) html += `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('intl.roundN', { n: 1 })}</div><div class="fcard">${(R1.sf || []).map(m => this.match(m)).join('')}${R1.final ? `<div class="hint" style="margin:6px 0 2px">${I18n.t('leagues.final')}</div>${this.match(R1.final)}` : ''}${!R1.sf && !R1.final ? `<div style="padding:8px 12px">${R1.teams.map(id => this.nation(id)).join(', ')}</div>` : ''}</div>`;
         return html;
     },
-    oncView(S) {
-        const N = S.ao.onc, T = N.tour, C = this.COL;
-        let html = '';
-        if (T && T.winner && IntlScreen.shown(T)) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_ONC') + ' ' + (S.year + 1), nation: this.nation(T.winner) })}</div>`;
-        html += `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.tourInfo', { n: 8, hosts: N.hosts.map(id => this.nation(id)).join(', ') })}</p>`;
-        if (T) {
-            const K = T.ko;
-            if (K.sf) html += `<div class="section-label">${I18n.t('leagues.sfTab')}</div><div class="fcard">${K.sf.map(m => this.match(m)).join('')}</div>`;
-            if (K.final) html += `<div class="section-label">${I18n.t('leagues.final')}</div><div class="fcard">${this.match(K.final)}</div><div class="section-label">${I18n.t('intl.third')}</div><div class="fcard">${this.match(K.third)}</div>`;
-            html += `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('intl.groupStage')}</div>` + T.groups.map(g => `<div class="section-label">${I18n.t('intl.groupX', { x: g.id })}</div>${this.groupTable(g, 'rr', (r, p) => p <= 2 ? C.green : '', this.hTag(T.hosts))}${this.groupFixtures(g)}`).join('');
-        }
-        html += `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('intl.oncQual')}</div><p class="hint" style="margin-bottom:var(--space-2)">${I18n.t('intl.oncQualHint')}</p>${this.groupTable(N.q, 'rr', (r, p) => p === 1 ? C.green : '')}${this.groupFixtures(N.q)}`;
-        return html;
+    // the Nations Cup: E.ao.onc = { tour, hosts }, the groups (semi-finals and final: Knockouts tab)
+    oncMain(E) {
+        const N = E.ao.onc, T = N.tour, C = this.COL;
+        return `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.tourInfo', { n: 8, hosts: N.hosts.map(id => this.nation(id)).join(', ') })}</p>`
+            + `<div class="section-label">${I18n.t('intl.groupStage')}</div>` + T.groups.map(g => `<div class="section-label">${I18n.t('intl.groupX', { x: g.id })}</div>${this.groupTable(g, 'rr', (r, p) => p <= 2 ? C.green : '', this.hTag(T.hosts))}${this.groupFixtures(g)}`).join('');
+    },
+    // semi-finals -> final, in the club brackets' boxes, then the third-place match
+    oncKo(T) {
+        const K = T.ko;
+        if (!K.sf) return `<p class="hint">${I18n.t('intl.bracketAfterGroups')}</p>`;
+        const col = (title, list) => `<div style="display:flex;flex-direction:column;min-width:160px;flex:none"><div style="font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:var(--tracking-caps);color:var(--text-secondary);text-align:center;margin-bottom:8px">${title}</div><div style="display:flex;flex-direction:column;justify-content:space-around;gap:8px;flex:1;min-height:200px">${list.map(m => this.koBox(m)).join('')}</div></div>`;
+        return `<div class="section-label">${I18n.t('leagues.bracketTab')}</div><div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><div style="display:flex;gap:12px;min-width:max-content;padding:2px 2px 6px">`
+            + col(I18n.t('leagues.sfTab'), K.sf) + col(I18n.t('leagues.final'), [K.final || null])
+            + `</div></div>${K.third ? `<div class="section-label" style="margin-top:var(--space-3)">${I18n.t('intl.third')}</div><div class="fcard">${this.match(K.third)}</div>` : ''}`;
+    },
+    // the Nations Cup qualifying: one round-robin of the smallest nations, the winner goes through
+    oncQual(E) {
+        const N = E.ao.onc, C = this.COL;
+        if (!N.q) return `<p class="hint">${I18n.t('leagues.toCome')}</p>`;
+        return `<p class="hint" style="margin-bottom:var(--space-2)">${I18n.t('intl.oncQualHint')}</p>${this.groupTable(N.q, 'rr', (r, p) => p === 1 ? C.green : '')}${this.groupFixtures(N.q)}`;
     },
 });
 if (typeof window !== 'undefined') window.IntlScreen = IntlScreen;

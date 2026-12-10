@@ -37,6 +37,7 @@ const PH_EXEMPT = new Set(['ach.league', 'setup.genderHint', 'nego.loanRole.fina
 // product name plus a version number: nothing to translate, and duplicating it across packs
 // just means a version bump can go stale in two languages.
 const EN_ONLY = new Set(['settings.version']);
+const enOnly = k => EN_ONLY.has(k);
 // Keys PRESENT in every pack but deliberately identical to English: proper names printed on
 // artwork. The supporter packs are named after the plaque they unlock, and that name is part of the
 // picture — translating the store entry would mean buying "Grote steunpilaar" and being handed a
@@ -55,7 +56,7 @@ for (const dir of ['js', 'ui/js']) {
     if (!fs.existsSync(path.join(root, rel))) { check(`${rel} exists`, false); continue; }
     const L = load(rel);
 
-    const missing = enK.filter(k => !(k in L) && !EN_ONLY.has(k));
+    const missing = enK.filter(k => !(k in L) && !enOnly(k));
     const extra = Object.keys(L).filter(k => !(k in EN));
     check(`${rel}: covers all ${enK.length} English keys` +
       (missing.length ? ` — missing ${missing.length}: ${missing.slice(0, 6).join(', ')}` : ''), missing.length === 0);

@@ -304,7 +304,10 @@ const Walkthrough = {
     _beatScoutReport(events) {
         const wayne = this._demoProspect();
         GameState.players.push(wayne);
-        const scout = (GameState.agency.scouts || [])[0];
+        // the scout the tour sent to the West Midlands (Gemma) made the find, not whoever was hired
+        // first: hiring Mo as well used to credit him with her report
+        const scouts = GameState.agency.scouts || [];
+        const scout = scouts.find(s => s.region === 'west-midlands') || scouts.find(s => s.id === 'wt_harris');
         const who = scout ? scout.name : 'Gemma Harris';
         GameState.addMail({
             kind: 'news',
@@ -599,7 +602,7 @@ const Walkthrough = {
     // the tour advances to the second step only after the first proposal has been rejected.
     SIGN_TERMS: {
         1: { wage: 14, sponsor: 12, term: 4 },
-        2: { wage: 11, sponsor: 9, term: 5 },
+        2: { wage: 11, sponsor: 12, term: 4 },   // his own counter to round 1 (rep 82, potential 83): taking it signs him
     },
     signTerms(round) {
         if (!this.gating('signTerms')) return null;

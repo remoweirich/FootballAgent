@@ -56,33 +56,23 @@ check('a competition without a trophy (qualifying) says so instead of showing wi
 const links = JSON.parse(run(`
     var tl = trophyLink('INTL_EURO', 'x'), el = { innerHTML: '' };
     var res = Internationals.nationResults('eng'); NationScreen.state.tab = 'matches'; NationScreen.render(el, 'eng'); NationScreen.state.tab = 'overview';
-    var keep = IntlScreen.state.conf; IntlScreen.state.conf = 'UEFA'; var hl = IntlScreen.historyLink('nl'), hq = IntlScreen.historyLink('teams'); IntlScreen.state.conf = keep;
+    var hl = IntlScreen.historyLink('INTL_NL'), hq = IntlScreen.historyLink('nations');
     return JSON.stringify({ trophy: tl.indexOf("IntlScreen.openComp('INTL_EURO')") >= 0, schedule: res.length === 0 || el.innerHTML.indexOf("IntlScreen.openComp('INTL_") >= 0, hist: hl.indexOf('#comphist/INTL_NL') >= 0 && hq === '' });`));
 check('international trophies open the competition itself (Competitions > International)', links.trophy, JSON.stringify(links));
 check('the competition abbreviations in the nation schedule open the competition too', links.schedule, JSON.stringify(links));
 check('each international competition view links to its history page', links.hist, JSON.stringify(links));
 const world = JSON.parse(run(`
     var keep = IntlScreen.state.conf, out = {};
-    IntlScreen.state.conf = 'WORLD'; out.world = IntlScreen.tabs().map(function (t) { return t[0]; });
-    out.worldInfo = IntlScreen.info('WORLD').indexOf(compName('INTL_WC')) >= 0;
+    out.tabs = IntlScreen.tabs().map(function (t) { return t[0]; });
+    out.world = IntlScreen.ENTRIES.WORLD;
+    out.worldHon = IntlScreen.honours('WORLD').indexOf(compName('INTL_WC')) >= 0;
     out.ranking = IntlScreen.confTeams('WORLD').split('<tr').length - 2;
-    IntlScreen.state.conf = 'UEFA'; out.uefaInfo = IntlScreen.info('UEFA').indexOf('>' + compName('INTL_WC') + '<') >= 0;
-    out.picker = IntlScreen.confPicker().indexOf('value="WORLD"') >= 0;
+    out.uefaHon = IntlScreen.honours('UEFA').indexOf('>' + compName('INTL_WC') + '<') >= 0;
+    out.uefa = IntlScreen.ENTRIES.UEFA; out.am = IntlScreen.ENTRIES.CONMEBOL;
     IntlScreen.state.conf = keep;
     return JSON.stringify(out);`));
-check('"World" is in the dropdown, with the world ranking (every nation) and the World Cup roll of honour', world.picker && world.world.includes('teams') && world.world.includes('info') && world.worldInfo && world.ranking > 150, JSON.stringify(world));
-check('the confederations no longer list the World Cup themselves', !world.uefaInfo, JSON.stringify(world));
-const wcTab = JSON.parse(run(`
-    // a World Cup season with its tournament drawn: the tournament shows under World, not under UEFA
-    var S = IntlScreen.season(); if (!S) return JSON.stringify({ skip: true });
-    var fake = Object.assign({}, S, { type: 'WORLD_CUP', tour: S.tour || { size: 48, hosts: [], groups: [], ko: {} } });
-    var real = IntlScreen.season; IntlScreen.season = function () { return fake; };
-    var keep = IntlScreen.state.conf; IntlScreen.state.conf = 'UEFA'; var u = IntlScreen.tabs().map(function (t) { return t[0]; });
-    IntlScreen.state.conf = 'CONMEBOL'; var c = IntlScreen.tabs().map(function (t) { return t[0]; });
-    IntlScreen.state.conf = 'WORLD'; var w = IntlScreen.tabs().map(function (t) { return t[0]; });
-    IntlScreen.season = real; IntlScreen.state.conf = keep;
-    return JSON.stringify({ u: u, c: c, w: w });`));
-check('in a World Cup year the tournament tab sits under World only', wcTab.skip || (wcTab.w.includes('tour') && !wcTab.u.includes('tour') && !wcTab.c.includes('tour')), JSON.stringify(wcTab));
+check('"World" is the first tab, with the World Cup, the play-off and the Continental Champions Match; the world ranking lists every nation; its honours list the World Cup', world.tabs[0] === 'WORLD' && world.world.join() === 'INTL_WC,INTL_WCPO,INTL_FINALISSIMA' && world.worldHon && world.ranking > 150, JSON.stringify(world));
+check('the confederations no longer list the World Cup themselves', !world.uefaHon && !world.uefa.includes('INTL_WC') && !world.am.includes('INTL_WC'), JSON.stringify(world));
 
 // ---------------- 3. red cards ----------------
 const red = JSON.parse(run(`return JSON.stringify({ normal: redShare(1), fb: redShare(1.3), hard: redShare(1.8), soft: redShare(0.7) });`));

@@ -30,6 +30,15 @@ Home.needsAttention = function () {
             if (c.dim === 'agent' && c.stage === 3 && p.repExpired) items.push({ icon: 'ti-user-x', color: 'var(--danger)', title: I18n.t('home.attn.departure'), sub: I18n.t('home.attn.departureSub', { name: p.name }), go: `client/${p.id}` });
         }
     });
+    // a client who reached out and has not had his answer yet (it lapses after a few weeks)
+    if (typeof Dialogue !== 'undefined' && Dialogue.waitingTalks) Dialogue.waitingTalks().forEach(e => {
+        const p = GameState.getPlayer(e.playerId); if (!p) return;
+        items.push({ icon: 'ti-message-circle', color: 'var(--info)', title: I18n.t('dlg2.ui.wantsWord'), sub: I18n.t('dlg2.ui.wantsWordSub', { name: p.name, talk: I18n.t('dlg2.talk.' + e.type) }), go: `client/${p.id}` });
+    });
+    // a fresh season review
+    GameState.inbox.filter(m => !m.read && m.kind === 'summary' && m.review).slice(0, 1).forEach(m => {
+        items.unshift({ icon: 'ti-trophy', color: 'var(--gold)', title: I18n.t('home.attn.review'), sub: m.subject, go: `mail/${m.id}` });
+    });
     // international call-ups (named the week before each break)
     GameState.inbox.filter(m => !m.read && m.kind === 'news' && m.cat === 'callup').slice(0, 1).forEach(m => {
         const sub = m.callup && m.callup.groups && typeof Internationals !== 'undefined' ? Internationals.callupSummary(m.callup.groups) : m.subject;
@@ -166,6 +175,16 @@ Home._doAdvance = function () {
 // announcing his retirement) — richer than a plain log line, so they get their own pop-up
 Home._afterSummary = function () {
     Router.closeModal();
+    Home._startWrapped();
+};
+// the week a season ends: Season Wrapped plays first (once; the review itself stays in the inbox)
+Home._startWrapped = function () {
+    const m = (typeof SeasonWrapped !== 'undefined' && !GameState.demoMode) ? SeasonWrapped.pendingMail() : null;
+    if (!m) { Home._startSpotlights(); return; }
+    Home._flowStep = () => SeasonWrapped.resume();
+    SeasonWrapped.show(m, Home._startSpotlights);
+};
+Home._startSpotlights = function () {
     if (Home._spotlights && Home._spotlights.length) { Home._spotIndex = 0; Home._showSpotlight(); }
     else Home._startInvites();
 };
@@ -191,6 +210,8 @@ Home._nextSpotlight = function () { Home._spotIndex++; Home._showSpotlight(); };
 // show one interstitial ad on top. Ads gates removal/frequency itself; failures never surface.
 Home._finishAdvance = function () {
     Home._flowStep = null;   // every pop-up of the week is done
+    // "Read the full review" on the last Season Wrapped card: open it now that nothing else is queued
+    if (Home._openAfter) { const id = Home._openAfter; Home._openAfter = null; if (GameState.inbox.some(m => m.id === id)) { Router.go('mail/' + id); return; } }
     Router.refresh();
     // a review request takes the slot this week; the (opportunistic) ad simply waits for the next window close
     if (Home._reviewMoment) {
@@ -247,11 +268,16 @@ Home._startFarewells = function () {
 // Queued by the sim during the week (persisted on the agency), played here one after another.
 Home._startMoments = function () {
     const q = (GameState.agency && GameState.agency.pendingScenes) || [];
-    if (!q.length || typeof Dialogue === 'undefined' || typeof DialogueView === 'undefined') { Home._finishAdvance(); return; }
-    const entry = q.shift();
+    // A talk from the talk budget (Dialogue.settleTalks) pops up once. Closed without an answer, it
+    // stays in the queue and waits on his page ("wants a word") until it lapses; everything else is
+    // played once and gone, as before.
+    const i = q.findIndex(e => !(e.talk && e.shown));
+    if (i < 0 || typeof Dialogue === 'undefined' || typeof DialogueView === 'undefined') { Home._finishAdvance(); return; }
+    const entry = q[i];
+    if (entry.talk) entry.shown = true; else q.splice(i, 1);
     GameState.save();
     const scene = Dialogue.buildMomentScene(entry);
-    if (!scene) { Home._startMoments(); return; }   // player gone or archived: skip it
+    if (!scene) { if (entry.talk) Dialogue.talkDone(entry); Home._startMoments(); return; }   // player gone or archived: skip it
     Home._flowStep = () => DialogueView.resume();
-    DialogueView.show(scene, function () { GameState.save(); Home._startMoments(); });
+    DialogueView.show(scene, function () { if (entry.talk && scene.answered) Dialogue.talkDone(entry); GameState.save(); Home._startMoments(); });
 };

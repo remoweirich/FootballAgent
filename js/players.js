@@ -45,6 +45,55 @@ function clubWageMult(club) { return club && SUPER_CLUBS.has(club.id) ? 1.00 : (
 // development pacing: deliberately slow — a top young regular gains roughly a handful of points a
 // season on his own, and agency development upgrades give a meaningful, noticeable boost on top
 const DEV_BASE = 0.08;
+// the season rating at which form neither helps nor hurts (growth and decline both read it)
+const FORM_PIVOT = 6.70;
+
+// ============================================================
+//  AGEING — every tunable number for the peak, the decline and the retirement age.
+//
+//  Four groups age differently. Keepers last longest. Centre-backs, central and defensive
+//  midfielders and strikers form the spine. The attacking midfielder sits between the spine and
+//  the wide players (full-backs and wingers), who live on their legs and go first.
+//
+//  DECLINE. Once a player is past his decline age he loses PER_YEAR points a season, times:
+//    years past his decline age   +8% a year
+//    his age itself               30 -> 0.79   33 -> 1   36 -> 1.21   38 -> 1.35
+//                                 (so a decline that starts at 30 is gentler than one that starts at 37)
+//    playing time, week by week   a week he plays 0.75, a week he sits 1.3, a week injured 1.5
+//    morale (average of the four) 70 -> 1, 90 -> 0.86, 40 -> 1.21
+//    form (season rating)         6.70 -> 1, 7.20 -> 0.80, 6.20 -> 1.20
+//    personality                  PERSONALITY_EFFECTS.declineSpeed (js/personality-data.js)
+//  Measured on real seasons (Dec 2026): a regular plays about 0.70 of his fit weeks, sits at morale
+//  73 and averages 6.75, which comes to about 0.93 of the bare rate. A rotation player lands near
+//  1.15, a fringe player near 1.4.
+//
+//  INJURIES. An injured week counts (see above), and a long injury leaves its mark for good on a
+//  player who has stopped growing: weeks out x SETBACK_PER_WEEK for the kind of injury x the age
+//  factor, halved while he is still at his peak. Under SETBACK_MIN_WEEKS nothing is lost, so
+//  treatment that brings him back sooner saves ability too. Bruises, illness and head injuries
+//  never cost any. At 33: a cruciate ligament about 3, an Achilles tendon 3 to 4, a broken leg
+//  about 2, a hamstring tear about 1.
+//
+//  RETIREMENT. The age is drawn once, from a normal distribution around RETIRE_MEAN for his
+//  position with RETIRE_SD, kept within RETIRE_BELOW years under and RETIRE_ABOVE years over it.
+//  Playing on past it is a separate roll (Sim._retirePostponeChance).
+// ============================================================
+const AGE_GROUP = { GK: 'gk', CB: 'spine', CDM: 'spine', CM: 'spine', ST: 'spine', CAM: 'cam', LB: 'wide', RB: 'wide', LW: 'wide', RW: 'wide' };
+const AGEING = {
+    PEAK: { gk: [30, 5], spine: [28, 4], cam: [27, 4], wide: [26, 4] },   // [earliest, how many ages]: 30-34, 28-31, 27-30, 26-29
+    PER_YEAR: { gk: 0.7, spine: 1.4, cam: 1.6, wide: 1.8 },
+    YEARS_PAST: 0.08,
+    AGE_MID: 33, AGE_STEP: 0.07, AGE_RANGE: [0.7, 1.6],
+    PLAY: 0.75, SIT: 1.3, INJURED: 1.5,
+    MORALE_MID: 70, MORALE_STEP: 0.007, MORALE_RANGE: [0.85, 1.25],
+    FORM_STEP: 0.4, FORM_RANGE: [0.8, 1.25], FORM_MIN_APPS: 4,
+    SETBACK_MIN_WEEKS: 8,
+    SETBACK_PER_WEEK: { Tendon: 0.10, Cartilage: 0.09, Ligament: 0.08, Muscle: 0.08, Joint: 0.06, Bone: 0.06 },
+    SETBACK_PLATEAU: 0.5,
+    RETIRE_MEAN: { GK: 39, CB: 38, CDM: 38, CM: 37, ST: 37, CAM: 36, LB: 35, RB: 35, LW: 35, RW: 35 },
+    RETIRE_SD: 1.553, RETIRE_BELOW: 3, RETIRE_ABOVE: 4,
+};
+function ageGroupOf(pos) { return AGE_GROUP[pos] || 'wide'; }
 
 const PlayerGen = {
     // Ids must never repeat: links, saves and every lookup go by id, because names do (a 5-season
@@ -75,10 +124,21 @@ const PlayerGen = {
     },
     randSquadAge() { const r = (Rng.next() + Rng.next()) / 2; return Math.round(16 + r * 18); },
 
+    // the age his growth stops, by ageing group (AGEING.PEAK). One draw, whatever the position.
     peakAgeFor(pos) {
-        if (pos === 'GK') return 30 + Math.floor(Rng.next() * 5);
-        if (pos === 'CB' || pos === 'CDM' || pos === 'CM') return 28 + Math.floor(Rng.next() * 4);
-        return 26 + Math.floor(Rng.next() * 4);
+        const [from, span] = AGEING.PEAK[ageGroupOf(pos)];
+        return from + Math.floor(Rng.next() * span);
+    },
+    // The age he means to stop at (AGEING.RETIRE_*): keepers latest, wide players earliest, and a
+    // real spread around it, so some go early and some are still there at 40.
+    // It takes three draws, the last one unused. The line this replaced took three as well, and the
+    // background squads are dealt again from the game's seed on every load (regenerateBackgroundSquads):
+    // one draw fewer here would hand every club a different squad after an update.
+    retireAgeFor(pos) {
+        const A = AGEING, mean = A.RETIRE_MEAN[pos] != null ? A.RETIRE_MEAN[pos] : 37;
+        const age = Math.round(this.gaussN(mean, A.RETIRE_SD));
+        Rng.next();
+        return Math.max(mean - A.RETIRE_BELOW, Math.min(mean + A.RETIRE_ABOVE, age));
     },
 
     // Peaking and declining are two different ages: a winger who tops out at 26 doesn't start
@@ -181,7 +241,7 @@ const PlayerGen = {
             transferListed: false, loanListed: false,
             injury: null, injuryHistory: [],
             birthWeek: 1 + Math.floor(Rng.next() * 52),
-            retireAge: Math.max(34, Math.min(41, Math.round(PlayerGen.gauss(37, 1.553)))),
+            retireAge: PlayerGen.retireAgeFor(position),
             retireDelays: 0, retiringThisSeason: false, archived: false, everClient: false,
             styleRole: (typeof Scouting !== 'undefined') ? Scouting.assignRole({ position }) : null,
             report: null, scoutQuality: null,
@@ -318,14 +378,58 @@ const PlayerDev = {
         return this.challengeFactor(p) * this.facilitiesFactor(p);
     },
 
+    // ---- decline (AGEING, top of this file) ----
+    // his age itself: the same year of decline costs more at 38 than at 30
+    ageFactor(age) {
+        const A = AGEING;
+        return Math.max(A.AGE_RANGE[0], Math.min(A.AGE_RANGE[1], 1 + (age - A.AGE_MID) * A.AGE_STEP));
+    },
+    // Everything that scales this week's decline, one number each, so a test or a tuning script can
+    // read them apart. `perYear` is the bare rate for his position; the rest multiply it.
+    declineFactors(p, appsThisWeek) {
+        const A = AGEING, clamp = (v, r) => Math.max(r[0], Math.min(r[1], v));
+        const f = { perYear: A.PER_YEAR[ageGroupOf(p.position)] };
+        f.years = 1 + Math.max(0, p.age - declineAgeOf(p)) * A.YEARS_PAST;
+        f.age = this.ageFactor(p.age);
+        // playing keeps him sharp: a start counts in full, a substitute appearance half
+        f.use = p.injury ? A.INJURED : A.SIT + (A.PLAY - A.SIT) * Math.max(0, Math.min(1, appsThisWeek || 0));
+        f.morale = (p.morale && typeof moraleAvg === 'function') ? clamp(1 + (A.MORALE_MID - moraleAvg(p)) * A.MORALE_STEP, A.MORALE_RANGE) : 1;
+        const st = (typeof seasonTotals === 'function') ? seasonTotals(p, GameState.seasonStartYear) : null;
+        f.form = (st && st.apps >= A.FORM_MIN_APPS) ? clamp(1 - (st.avg - FORM_PIVOT) * A.FORM_STEP, A.FORM_RANGE) : 1;
+        f.trait = (typeof traitMult === 'function') ? traitMult(p, 'declineSpeed') : 1;
+        f.total = f.perYear * f.years * f.age * f.use * f.morale * f.form * f.trait;
+        return f;
+    },
+    // turn what has built up in p._dev into whole points lost; returns how many
+    _settleDecline(p) {
+        let lost = 0;
+        while (p._dev <= -1 && p.ability > 20) { p.ability -= 1; p._dev += 1; lost += 1; }
+        return lost;
+    },
+    // A long injury leaves its mark on a player who has stopped growing (AGEING.SETBACK_*). Called
+    // when he is fit again, with the weeks he was really out, so treatment that shortens the lay-off
+    // shortens this too. Returns the whole points lost now; what is left over stays in p._dev and
+    // brings his next point of decline forward. `entry` is the injury's row in INJURIES.
+    injurySetback(p, entry, weeksOut) {
+        const A = AGEING;
+        if (!entry || !(weeksOut >= A.SETBACK_MIN_WEEKS) || p.peakAge == null || p.age < p.peakAge) return 0;
+        const perWeek = A.SETBACK_PER_WEEK[entry.category] || 0;
+        if (!perWeek) return 0;
+        const declining = p.age > declineAgeOf(p);
+        p._dev = (p._dev || 0) - weeksOut * perWeek * this.ageFactor(p.age) * (declining ? 1 : A.SETBACK_PLATEAU);
+        const lost = this._settleDecline(p);
+        if (lost && p.agentId === 'me') recordAbilityPoint(p);
+        return lost;
+    },
+
     // appsThisWeek: number of matches played this week (0..~2)
     weeklyTick(p, appsThisWeek) {
-        if (p.injury) return 0;
         const year = GameState.seasonStartYear;
         if (p._devSeason !== year) { p._devSeason = year; p._devGained = 0; }
         const gap = p.potential - p.ability;
         let delta = 0;
         if (p.age < p.peakAge && gap > 0) {
+            if (p.injury) return 0;                             // an injured player does not develop
             if ((p._devGained || 0) >= 11) return 0;            // season cap: at most ~11 points in a single season
             // playing time is the dominant driver; sitting out yields only light training gains
             const games = Math.min(appsThisWeek || 0, 2);
@@ -342,7 +446,7 @@ const PlayerDev = {
             // Pivot moved 6.9 -> 6.70 alongside the 0.20 cut to RATING_BASE. It has to: this reads
             // the season AVERAGE, so lowering every rating without moving the pivot would have
             // slowed development across the whole game by about 9% as a side effect.
-            if (st && st.apps >= 4) form = Math.max(0.7, Math.min(1.6, 1 + (st.avg - 6.70) * 0.45));
+            if (st && st.apps >= 4) form = Math.max(0.7, Math.min(1.6, 1 + (st.avg - FORM_PIVOT) * 0.45));
             // organic week-to-week randomness
             const rnd = 0.7 + Rng.next() * 0.6;
             const up = (typeof Upgrades !== 'undefined') ? Upgrades.devSpeedMult() : 1;
@@ -357,10 +461,9 @@ const PlayerDev = {
                 p.ability += 1; p._dev -= 1; p._devGained = (p._devGained || 0) + 1; delta += 1;
             }
         } else if (p.age > declineAgeOf(p)) {
-            const perYear = p.position === 'GK' ? 0.7 : (MID_POS.includes(p.position) || p.position === 'CB' ? 1.4 : 1.8);
-            const accel = 1 + (p.age - declineAgeOf(p)) * 0.12;
-            p._dev = (p._dev || 0) - (perYear / 45) * accel;
-            while (p._dev <= -1 && p.ability > 20) { p.ability -= 1; p._dev += 1; delta -= 1; }
+            // an injury does not pause this: an injured week is the costliest kind (AGEING.INJURED)
+            p._dev = (p._dev || 0) - this.declineFactors(p, appsThisWeek).total / 45;
+            delta -= this._settleDecline(p);
         }
         if (p.ability > (p.peakAbility || 0)) p.peakAbility = p.ability;   // remember his career-high ability
         if (delta !== 0 && p.agentId === 'me') recordAbilityPoint(p);

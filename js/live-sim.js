@@ -248,11 +248,15 @@ const LiveSim = {
     PLACEHOLDER_TEAM_RE: /xy\s*\([^)]*\)/g,
     PLACEHOLDER_OPP_RE: /yx\s*\([^)]*\)/g,
     renderPiece(piece, player, ctx) {
-        let t = (piece.tr && piece.tr[this._loc()]) || piece.text;
-        t = t.replace(this.PLACEHOLDER_OPP_RE, ctx.oppName || '');
-        t = t.replace(this.PLACEHOLDER_TEAM_RE, ctx.teamName || '');
-        if (player) t = t.split(LIVE_SIM.PLACEHOLDER_CLIENT).join(player.name);
-        return t;
+        const loc = this._loc(), own = piece.tr && piece.tr[loc];
+        let t = own || piece.text;
+        // Italian and French bend the word in front of a name ("l'Amsterdam", "d'Alex"): mark what is
+        // inserted and let I18n.agree settle it (js/i18n.js). Only for a piece that IS in that language.
+        const mk = (own && typeof I18n !== 'undefined' && I18n.mark) ? I18n.mark(loc) : '';
+        t = t.replace(this.PLACEHOLDER_OPP_RE, () => mk + (ctx.oppName || ''));
+        t = t.replace(this.PLACEHOLDER_TEAM_RE, () => mk + (ctx.teamName || ''));
+        if (player) t = t.split(LIVE_SIM.PLACEHOLDER_CLIENT).join(mk + player.name);
+        return mk ? I18n.agree(t, loc) : t;
     },
 
     // ---------------------------------------------------------------- chain assembly
@@ -584,7 +588,7 @@ const LiveSim = {
                 ledger.anon[side] -= 1;
                 units.push([{
                     kind: 'goal', side, client: req.c.player, need: 'ASSIST',
-                    lines: [`GOAL — ${nameOf(side)}! Laid on by ${req.c.player.name}.`],
+                    lines: [this._t('ls.goalLaidOn', { team: nameOf(side), name: req.c.player.name }, 'GOAL — {team}! Laid on by {name}.')],
                     events: [{ tag: 'GOAL', player: null, anonymous: true, side: 'own' }, { tag: 'ASSIST', ref: 'M', player: req.c.player, anonymous: false, side: 'own' }],
                 }]);
                 return;
@@ -666,7 +670,7 @@ const LiveSim = {
                 const forSide = rnd() < 0.5 ? 'home' : 'away';
                 units.push([
                     { kind: 'penalty-award', side: forSide, client: null, events: [],
-                        lines: [`PENALTY to ${nameOf(forSide)}! A clumsy challenge brings a man down in the box.`] },
+                        lines: [this._t('ls.penAwardAnon', { team: nameOf(forSide) }, 'PENALTY to {team}! A clumsy challenge brings a man down in the box.')] },
                     this._penaltyEvent(forSide, ledger, live(), rnd, ctxFor, statAdjust),
                 ]);
             }
@@ -753,6 +757,28 @@ const LiveSim = {
                 units.push([{ kind: 'goal', side, client: null, beatenKeeper: gk ? gk.player : null,
                     scorerName: scorer, lines: [build, line], events: ev }]);
             }
+        }
+
+        // An assist no chain could carry was narrated on its own ("Assist — X (Team)") and stamped at a
+        // minute of its own, so it read as an assist half an hour after the goal it belonged to. Every
+        // goal now exists, so hand each such assist to a goal of his side that has none yet: the goal's
+        // own beat names him, and the stray line disappears. The ledger already paid for it.
+        const ownGoal = e => (e.events || []).some(ev => ev.tag === 'GOAL' && ev.side !== 'opp');
+        const hasAssist = e => (e.events || []).some(ev => ev.tag === 'ASSIST');
+        for (const u of units.slice()) {
+            const a = u[0];
+            if (u.length !== 1 || a.kind !== 'chain' || a.need !== 'ASSIST' || a.chain || !a.client) continue;
+            let host = null;
+            for (const h of units) {
+                if (h === u) continue;
+                host = h.find(e => e.side === a.side && e.kind !== 'penalty' && ownGoal(e) && !hasAssist(e)
+                    && !(e.events || []).some(ev => ev.tag === 'GOAL' && ev.player === a.client)) || null;
+                if (host) break;
+            }
+            if (!host) continue;
+            host.events = (host.events || []).concat([{ tag: 'ASSIST', ref: 'M', player: a.client, anonymous: false, side: 'own' }]);
+            host.lines = (host.lines || []).concat([this._t('ls.assistBy', { name: a.client.name }, 'Laid on by {name}.')]);
+            units.splice(units.indexOf(u), 1);
         }
 
         // ---- corners: a live stat that ticks up, and now and then the cue for a corner event.
@@ -848,16 +874,19 @@ const LiveSim = {
         };
         stampWindow(regUnits, 1, regMinutes);
         stampWindow(etUnits, regMinutes + 1, minutes);
-        // substitutions: windows on the pitch, his events moved inside them, and a feed line each
-        const subs = this._planSubs(regUnits, clients, sentOff, spec, rnd, nameOf);
-        out.push(...subs.events);
+
+        // Three steps move minutes after stamping, in this order. The red card first, so the substitutions
+        // that follow see the final minutes (they never move a sent-off man's events). The substitutions
+        // next: the last step that moves anything freely. The assist swap last, and only where it keeps
+        // every substitute inside his time on the pitch.
 
         // A sent-off client's dismissal must be his LAST appearance. He was already kept out of every
         // stream after his card, but his own goal or assist (scored before he walked) may have landed
-        // at a later minute than the red. Permute the minutes AMONG his own events so the red takes
-        // the latest — same minute set, so nothing collides and the scoreline is untouched.
+        // at a later minute than the red, and a team-mate's move may name him in passing. Permute the
+        // minutes AMONG the events he is in so the red takes the latest — same minute set, so nothing
+        // collides and the scoreline is untouched.
         for (const player of sentOff) {
-            const idxs = out.map((e, i) => i).filter(i => out[i].client === player || (out[i].events || []).some(ev => ev.player === player));
+            const idxs = out.map((e, i) => i).filter(i => this._features(out[i], player));
             const rcIdx = idxs.find(i => (out[i].events || []).some(ev => (ev.tag === 'RC' || ev.tag === 'Y2C') && ev.player === player));
             if (rcIdx == null || idxs.length < 2) continue;
             const mins = idxs.map(i => out[i].minute).sort((a, b) => a - b);
@@ -865,6 +894,15 @@ const LiveSim = {
             others.forEach((i, k) => out[i].minute = mins[k]);   // his other events take the earlier minutes
             out[rcIdx].minute = mins[mins.length - 1];           // the red takes the latest
         }
+        // substitutions: windows on the pitch, his events moved inside them, and a feed line each. The
+        // extra-time units go along so that a man who features in extra time is never taken off.
+        const subs = this._planSubs(regUnits, clients, sentOff, spec, rnd, nameOf, etUnits);
+        // may this entry stand at minute m without putting a substitute on the pitch before he came on
+        // or after he went off
+        const inWindow = (e, m) => clients.every(c => {
+            const w = subs.windows[c.player.id];
+            return !w || !this._features(e, c.player) || ((w.on == null || m > w.on) && (w.off == null || m < w.off));
+        });
         // An assist must never appear before its goal: a standalone assist (one narrated apart from the
         // goal it set up — the goal itself being an anonymous team strike) can otherwise be stamped at an
         // earlier minute than that goal, reading as "assisted a goal" while the score is still blank.
@@ -875,9 +913,10 @@ const LiveSim = {
             for (const a of out.filter(e => e.side === side && isLoneAssist(e))) {
                 if (out.some(e => e.side === side && isPlainGoal(e) && e.minute <= a.minute)) continue;   // a goal already precedes it
                 const later = out.filter(e => e.side === side && isPlainGoal(e) && e.minute > a.minute).sort((x, y) => x.minute - y.minute)[0];
-                if (later) { const t = a.minute; a.minute = later.minute; later.minute = t; }   // swap: assist now trails a goal, minutes stay unique
+                if (later && inWindow(a, later.minute) && inWindow(later, a.minute)) { const t = a.minute; a.minute = later.minute; later.minute = t; }   // swap: assist now trails a goal, minutes stay unique
             }
         }
+        out.push(...subs.events);
         // a man coming on is announced before his first touch in that minute; a man going off after his last
         const tie = e => e.kind === 'sub' ? (e.subOn ? -1 : 1) : 0;
         out.sort((a, b) => a.minute - b.minute || tie(a) - tie(b));
@@ -890,17 +929,24 @@ const LiveSim = {
     // that feature no other substitute, so a swap never breaks someone else's window). When that cannot
     // be done the change shifts, or does not happen: the result and every banked number stand as they are.
     // Returns { windows: { playerId: { on, off } }, events: [feed lines] }.
-    _planSubs(units, clients, sentOff, spec, rnd, nameOf) {
+    // etUnits: the extra-time units (stamped after 90', never moved). A starter who features in one
+    // played on to the end, so he is never substituted.
+    _planSubs(units, clients, sentOff, spec, rnd, nameOf, etUnits) {
         const L = LIVE_SIM, windows = {}, events = [], reg = Math.min(spec.regulation || spec.minutes || 90, 90);
-        const has = (u, pl) => u.some(e => e.client === pl || e.beatenKeeper === pl || e.keeperSave === pl || (e.events || []).some(ev => ev.player === pl));
+        const has = (u, pl) => u.some(e => this._features(e, pl));
+        const inExtraTime = pl => (etUnits || []).some(u => has(u, pl));
         const minuteOf = u => u[0].minute;
         const setMinute = (u, m) => u.forEach((e, k) => { e.minute = m + k; });
         const pinned = new Set(sentOff);   // players whose events must not be moved by someone else's swap
         const free = u => ![...pinned].some(pl => has(u, pl));
+        // A move of his may feature someone already planned as well (a substitute named in it, a man sent
+        // off): it may only go where that man is on the pitch too, and a sent-off man's moves stay put.
+        const onPitch = (o, m, span) => { const w = windows[o.id]; return !w || ((w.on == null || m > w.on) && (w.off == null || m + span < w.off)); };
+        const othersFit = (u, m, pl) => [...pinned].every(o => o === pl || !has(u, o) || (!sentOff.has(o) && onPitch(o, m, u.length - 1)));
         // move every unit of `pl` that fails `ok` onto a minute that passes it, swapping with a free unit
         const fit = (pl, ok) => {
             for (const u of units.filter(x => has(x, pl) && !ok(minuteOf(x)))) {
-                const swap = units.find(f => f !== u && f.length === u.length && ok(minuteOf(f)) && free(f) && !has(f, pl));
+                const swap = units.find(f => f !== u && f.length === u.length && ok(minuteOf(f)) && free(f) && !has(f, pl) && othersFit(u, minuteOf(f), pl));
                 if (!swap) return false;
                 const m = minuteOf(u); setMinute(u, minuteOf(swap)); setMinute(swap, m);
             }
@@ -942,7 +988,7 @@ const LiveSim = {
         // starters: some are taken off
         const diff = side => side === 'home' ? (spec.hg || 0) - (spec.ag || 0) : (spec.ag || 0) - (spec.hg || 0);
         for (const c of clients.filter(c => c.started !== false)) {
-            if (c.squadRole === 'key' || sentOff.has(c.player) || c.red || count[c.side] >= L.SUB_MAX_PER_SIDE) continue;
+            if (c.squadRole === 'key' || sentOff.has(c.player) || c.red || count[c.side] >= L.SUB_MAX_PER_SIDE || inExtraTime(c.player)) continue;
             let p = L.SUB_OFF[c.player.position] != null ? L.SUB_OFF[c.player.position] : 0.25;
             if (c.player.position !== 'GK') {
                 if (c.yellow) p += L.SUB_BOOKED;
@@ -965,6 +1011,15 @@ const LiveSim = {
             events.push({ kind: 'sub', subOn: false, side: c.side, client: c.player, minute: off, events: [], lines: [lineFor(false, c)] });
         }
         return { windows, events };
+    },
+
+    // Is this player anywhere in this feed entry: its client, a keeper it is about, a named outcome,
+    // or a piece of the move that names him in passing ("...where Demir peels off his marker")?
+    _features(e, pl) {
+        if (!e || !pl) return false;
+        if (e.client === pl || e.beatenKeeper === pl || e.keeperSave === pl) return true;
+        if ((e.events || []).some(ev => ev.player === pl)) return true;
+        return !!(e.chain && e.chain.pieces && e.chain.pieces.some(x => x.player === pl));
     },
 
     // ---- the countable side of a performance -------------------------------------------------
@@ -1227,10 +1282,25 @@ const LiveSim = {
         ev.beatenKeeper = scored ? gk.player : null;
         return ev;
     },
+    // Every assist the engine awarded needs a goal of its side to set up, and a penalty has no assist.
+    // So a kick may only be converted while its side has a goal to spare beyond the assists still owed:
+    // otherwise the one goal a team-mate laid on became a penalty and his assist was left with nothing
+    // to belong to ("Assist — X" half an hour after the goal). Saved or missed instead; the taker's own
+    // goal, if he has one, is then scored in open play and assisted.
+    _penSpare(forSide, ledger, clients) {
+        let goals = ledger.anon[forSide] || 0, owed = 0;
+        for (const c of clients) {
+            if (c.side !== forSide) continue;
+            const b = ledger.byClient.get(c.player) || {};
+            goals += b.GOAL || 0; owed += b.ASSIST || 0;
+        }
+        return goals > owed;
+    },
     _penaltyEventRaw(forSide, ledger, clients, rnd, ctx, statAdjust) {
+        const spare = this._penSpare(forSide, ledger, clients);
         // A report nobody watched may not move a goal to a client (nothing would bank it): unless a taker
         // has a goal of his own to score, a converted kick goes to an unnamed team-mate. Same 75% rate.
-        if (ledger.noBorrow && ledger.anon[forSide] > 0 && !clients.some(c => c.side === forSide && ((ledger.byClient.get(c.player) || {}).GOAL || 0) > 0)
+        if (ledger.noBorrow && spare && ledger.anon[forSide] > 0 && !clients.some(c => c.side === forSide && ((ledger.byClient.get(c.player) || {}).GOAL || 0) > 0)
             && rnd() < this.PEN_CONVERSION) {
             ledger.anon[forSide] -= 1;
             const team0 = ctx(forSide).teamName;
@@ -1246,7 +1316,7 @@ const LiveSim = {
         if (taker) {
             const bal = ledger.byClient.get(taker.player) || {};
             const hasOwn = (bal.GOAL || 0) > 0;
-            const wantGoal = (hasOwn || (ledger.anon[forSide] > 0 && !ledger.noBorrow)) && rnd() < this.PEN_CONVERSION;
+            const wantGoal = spare && (hasOwn || (ledger.anon[forSide] > 0 && !ledger.noBorrow)) && rnd() < this.PEN_CONVERSION;
             // borrow an anonymous goal up front so _spend can pay for it like any other; hand it
             // back untouched if no chain can be built
             const borrowed = wantGoal && !hasOwn;
@@ -1285,7 +1355,7 @@ const LiveSim = {
         if (anyClient) {
             const name = anyClient.player.name;
             const bal2 = ledger.byClient.get(anyClient.player) || {};
-            const canScore = (bal2.GOAL || 0) > 0 || (ledger.anon[forSide] > 0 && !ledger.noBorrow);
+            const canScore = spare && ((bal2.GOAL || 0) > 0 || (ledger.anon[forSide] > 0 && !ledger.noBorrow));
             if (canScore && rnd() < this.PEN_CONVERSION) {
                 const own = (bal2.GOAL || 0) > 0;
                 if (own) bal2.GOAL -= 1; else ledger.anon[forSide] -= 1;
@@ -1302,7 +1372,7 @@ const LiveSim = {
                 events: [{ tag: savedC ? 'PENSAVE' : 'PENMISS', ref: 'S', player: anyClient.player, side: 'own' }] };
         }
         // nobody of yours on that side at all: a short anonymous line, but it still resolves
-        if (rnd() < this.PEN_CONVERSION && ledger.anon[forSide] > 0) {
+        if (rnd() < this.PEN_CONVERSION && spare && ledger.anon[forSide] > 0) {
             ledger.anon[forSide] -= 1;
             return { kind: 'penalty', side: forSide, client: null, chain: null,
                 lines: [this._t('ls.penScored', { team }, "Penalty to {team}… and it's buried. GOAL — {team}.")],
@@ -1341,9 +1411,12 @@ const LiveSim = {
     // where they go if they win (caller supplies the wording, incl. any "the").
     // ---------------------------------------------------------------- key events (pure)
     // The headline moments of a timeline, in order, for the scoreboard strip and the match report:
-    //   { minute, side: 'home'|'away', type: 'goal'|'og'|'penmiss'|'pensave'|'sub', name, assist, pen, subOn }
-    // Only clients are ever named: a goal nobody of yours scored is just its minute. A spot kick missed or
-    // saved shows only when a client took it or a client keeper saved it; subs only when the man is yours.
+    //   { minute, side: 'home'|'away', type, name, assist, pen, subOn }
+    // type: 'goal' | 'og' | 'sub' and the spot kicks of your clients:
+    //   'penmiss'   your taker missed the target        'pensaved'  your taker's kick was saved
+    //   'pensave'   your keeper saved one               'penconc'   your keeper was beaten from the spot
+    // A penalty goal is a 'goal' with pen: true (and the taker's name when he is yours).
+    // Only clients are ever named: a goal nobody of yours scored is just its minute. Subs only when the man is yours.
     // An assist narrated apart from its goal (a standalone assist beat) is pinned to the latest goal of
     // his side that has none yet, or the next one if it came first.
     keyEvents(events) {
@@ -1369,10 +1442,11 @@ const LiveSim = {
                     const goal = out.slice().reverse().find(k => k.type === 'goal' && k.side === e.side && !k.assist);
                     if (goal) goal.assist = nameOf(x.player); else waiting[e.side].push(nameOf(x.player));
                 } else if ((x.tag === 'PENMISS' || x.tag === 'PENSAVE') && x.player) {
-                    out.push({ minute: e.minute, side: e.side, type: 'penmiss', name: nameOf(x.player) });
+                    out.push({ minute: e.minute, side: e.side, type: x.tag === 'PENSAVE' ? 'pensaved' : 'penmiss', name: nameOf(x.player) });
                 }
             }
             if (e.keeperSave) out.push({ minute: e.minute, side: other(e.side), type: 'pensave', name: nameOf(e.keeperSave) });
+            else if (e.kind === 'penalty' && e.beatenKeeper) out.push({ minute: e.minute, side: other(e.side), type: 'penconc', name: nameOf(e.beatenKeeper) });
         }
         return out;
     },

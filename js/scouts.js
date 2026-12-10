@@ -325,7 +325,7 @@ const Scouts = {
         // remove him from the market; the freed slot refills at the next 2-week refresh
         if (ag.scoutMarket) ag.scoutMarket = ag.scoutMarket.filter(o => o.id !== offer.id);
         GameState.addLog(`Hired ${offer.name} (${offer.title}, quality ${offer.quality}) for €${wage}/wk on a ${term}-week minimum deal.`, 'scout');
-        return { ok: true, message: this._t('scouts.ok.hired', { name: offer.name }, '{name} hired. Assign him to a region so he can start scouting.') };
+        return { ok: true, message: this._t('scouts.ok.hired', { name: offer.name }, '{name} hired. Assign them to a region so they can start scouting.') };
     },
 
     assignRegion(scoutId, regionId) {
@@ -386,7 +386,7 @@ const Scouts = {
         if (!s.region && !s.league) return { ok: false, message: this._t('scouts.err.alreadyIdle', { name: s.name }, '{name} is already idle.') };
         s.region = null; s.league = null; s.country = null;
         GameState.addLog(`${s.name} set to idle.`, 'scout');
-        return { ok: true, message: this._t('scouts.ok.idle', { name: s.name }, "{name} is idle — no more report fees until you reassign him, though he'll still turn up the occasional find on his own.") };
+        return { ok: true, message: this._t('scouts.ok.idle', { name: s.name }, "{name} is idle — no more report fees until you reassign them, though they'll still turn up the occasional find on their own.") };
     },
 
     // reports arrive every 6-7 weeks

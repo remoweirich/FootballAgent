@@ -326,7 +326,8 @@ const ClientDetail = {
         } else if (r.status === 'walk') {
             Router.result(r.message, 'bad'); GameState.save();
         } else {
-            if (r.counter) { s.wage = r.counter.suggestWage != null ? Math.round(r.counter.suggestWage) : s.wage; s.sponsor = r.counter.suggestSponsor != null ? Math.round(r.counter.suggestSponsor) : s.sponsor; }
+            // the sliders move to the terms he just named for THIS length, so proposing them signs him
+            if (r.counter) { s.wage = Math.round(r.counter.wage); s.sponsor = Math.round(r.counter.sponsor); s.term = r.counter.term || s.term; }
             this.renderSign(id);
             Router.result(r.message, 'info');
         }
@@ -370,6 +371,7 @@ const ClientDetail = {
         return `<h3 style="margin-top:0">${I18n.t('cd.scoutingReport')}</h3>
             ${insights}
             <p style="color:var(--text-secondary);line-height:1.5">${UI.esc(Scouting.descFor(p))}</p>
+            ${r.hint && typeof Dialogue !== 'undefined' && Dialogue.hintText(p) ? `<p class="dry__line" style="margin:0 0 var(--space-3)"><i class="ti ti-eye"></i>${UI.esc(I18n.t('dlg2.ui.scoutImpression'))}: ${UI.esc(Dialogue.hintText(p))}</p>` : ''}
             <div class="fcard"><div class="frow"><span class="frow__k">${I18n.t('cd.ceiling')}</span><span class="frow__v" style="color:var(--state-good)">${UI.esc(Scouting.ceilingFor(p))}</span></div><div class="frow"><span class="frow__k">${I18n.t('cd.floor')}</span><span class="frow__v" style="color:var(--danger)">${UI.esc(Scouting.floorFor(p))}</span></div></div>
             <p class="hint">${I18n.t('cd.estimatesHint', { country: r.country })}</p>`;
     },
@@ -398,7 +400,26 @@ const ClientDetail = {
                 <div class="hint" style="margin-top:6px">${hint}</div>
             </div>`;
         }).join('');
-        return bars + this.moraleCaseCard(p) + `<div class="fcard" style="padding:11px 12px;font-size:var(--fs-sm);color:var(--text-muted);line-height:1.5;margin-bottom:var(--space-5)">${I18n.t('cd.moraleNote')}</div>` + this.bondBlock(p) + this.moraleAgentBlock(p) + this.supportBlock(p);
+        return bars + this.talkCard(p) + this.moraleCaseCard(p) + `<div class="fcard" style="padding:11px 12px;font-size:var(--fs-sm);color:var(--text-muted);line-height:1.5;margin-bottom:var(--space-5)">${I18n.t('cd.moraleNote')}</div>` + this.bondBlock(p) + this.moraleAgentBlock(p) + this.supportBlock(p);
+    },
+    // He reached out (the talk budget, js/dialogue.js) and has not had his answer: the talk waits
+    // here until it lapses.
+    talkCard(p) {
+        if (typeof Dialogue === 'undefined' || !Dialogue.waitingTalks) return '';
+        const e = Dialogue.waitingTalks(p)[0]; if (!e) return '';
+        const left = Math.max(0, (e.expiresAbs || 0) - GameState.absWeek());
+        return `<div class="fcard" style="border:1px solid var(--info);margin-bottom:var(--space-4)">
+            <div class="frow"><span class="frow__k"><i class="ti ti-message-circle" style="color:var(--info)"></i>${I18n.t('dlg2.ui.wantsWord')}</span>
+                <span class="frow__v muted">${I18n.t(left === 1 ? 'dlg2.ui.weekLeft' : 'dlg2.ui.weeksLeft', { n: left })}</span></div>
+            <div class="hint" style="margin-bottom:8px">${UI.esc(I18n.t('dlg2.ui.wantsWordSub', { name: p.name, talk: I18n.t('dlg2.talk.' + e.type) }))}</div>
+            <button class="btn btn--primary btn--sm" onclick="ClientDetail.openTalk('${UI.jsArg(p.id)}')"><i class="ti ti-message-circle"></i>${I18n.t('dlg2.ui.talkNow')}</button>
+        </div>`;
+    },
+    openTalk(id) {
+        const p = GameState.getPlayer(id), e = p && Dialogue.waitingTalks(p)[0]; if (!e) return;
+        const scene = Dialogue.buildMomentScene(e);
+        if (!scene) { Dialogue.talkDone(e); Router.refresh(); return; }
+        DialogueView.show(scene, function () { if (scene.answered) Dialogue.talkDone(e); GameState.save(); Router.refresh(); });
     },
     moraleCaseCard(p) {
         const c = p.moraleCase; if (!c) return '';
@@ -462,8 +483,8 @@ const ClientDetail = {
                 <div style="height:6px;border-radius:3px;background:var(--line-strong);margin:2px 0 9px;overflow:hidden">
                     <div style="height:100%;width:${bond}%;background:${tierCol};border-radius:3px"></div>
                 </div>
-                <div class="frow"><span class="frow__k"><i class="ti ti-user-search"></i>${I18n.t('cd.personality')}</span>
-                    <span class="frow__v">${persona || `<span class="muted">${I18n.t('cd.stillGettingToKnow')}</span>`}</span></div>
+                ${UI.diaryBlock(p, { facts: false }) || `<div class="frow"><span class="frow__k"><i class="ti ti-user-search"></i>${I18n.t('cd.personality')}</span>
+                    <span class="frow__v">${persona || `<span class="muted">${I18n.t('cd.stillGettingToKnow')}</span>`}</span></div>`}
                 ${this.factsRows(p)}
             </div>`;
     },

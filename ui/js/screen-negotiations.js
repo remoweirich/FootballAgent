@@ -66,11 +66,14 @@ Router.register('inbox', {
             <div style="flex:1;min-width:0"><div class="row-title">${I18n.t('nego.finalsToAttend')}</div><div class="row-sub">${I18n.t('nego.finalsSub', { n: w.finals.length, left: Attend.watchesLeft() })}</div></div>
             <i class="ti ti-chevron-right" style="color:var(--gold)"></i></a>` : '';
         if (!GameState.inbox.length && !banner) { el.innerHTML = `<div class="empty"><div class="empty__icon"><i class="ti ti-inbox"></i></div><div class="empty__title">${I18n.t('nego.inboxEmpty')}</div><div class="empty__hint">${I18n.t('nego.inboxEmptySub')}</div></div>`; return; }
+        // an unopened season review is pinned on top as a card, until it has been read
+        const pinned = typeof SeasonReport !== 'undefined' ? GameState.inbox.find(m => m.kind === 'summary' && m.review && !m.read) : null;
         el.innerHTML = `<div class="flex-row" style="justify-content:space-between;margin-bottom:var(--space-4)">
             <span class="hint">${I18n.t('nego.msgCount', { n: GameState.inbox.length, unread: GameState.unreadCount() })}</span>
             <div class="flex-row" style="gap:6px"><button class="gbtn" onclick="NegoInbox.markAllRead()"><i class="ti ti-checks"></i>${I18n.t('nego.markAllRead')}</button><button class="gbtn" onclick="NegoInbox.dismissAll()"><i class="ti ti-trash"></i>${I18n.t('nego.dismissAll')}</button></div>
         </div>${banner}
-        <div data-wt="inbox-list">${GameState.inbox.map(m => {
+        ${pinned ? SeasonReport.inboxCard(pinned) : ''}
+        <div data-wt="inbox-list">${GameState.inbox.filter(m => m !== pinned).map(m => {
             const off = m.offer ? Nego.mailMeta(m) : '';
             // an invitation row opens the finals overview, not a mail detail
             const href = m.kind === 'attend' ? Router.link('attendfinals') : Router.link('mail', m.id);
@@ -157,8 +160,9 @@ Nego.goPlayer = function (playerId) {
     else Router.back('inbox');
 };
 Nego.generic = function (el, m) {
-    const body = m.callup && m.callup.groups ? this.callupHTML(m) : this.linkifyPlayers(m.body || '', m);
-    el.innerHTML = `<p class="hint">W${m.week} ${m.season}</p>
+    const review = m.review && typeof SeasonReport !== 'undefined';
+    const body = review ? SeasonReport.html(m) : m.callup && m.callup.groups ? this.callupHTML(m) : this.linkifyPlayers(m.body || '', m);
+    el.innerHTML = `${review ? '' : `<p class="hint">W${m.week} ${m.season}</p>`}
         <div style="color:var(--text-secondary);line-height:1.6">${body}</div>
         <div class="flex-row" style="margin-top:var(--space-6)"><button class="btn btn--ghost" onclick="Nego.dismiss('${m.id}')"><i class="ti ti-trash"></i>${I18n.t('nego.dismiss')}</button><button class="btn btn--primary" onclick="Router.back('inbox')">${I18n.t('common.close')}</button></div>`;
 };
@@ -488,12 +492,21 @@ Nego.acceptRenewal = function (mailId) {
 // the terms on screen right now (what you are negotiating), so the stars move with the role and wage
 Nego.keenTerms = function (m) {
     const c = this.ctx[m.id]; if (!c) return null;
-    return m.kind === 'loan' ? { role: c.loanRole } : { role: c.role, wage: c.wage };
+    return m.kind === 'loan' ? { role: c.loanRole } : { role: c.role, wage: c.wage, term: c.term };
 };
 Nego.keenInner = function (m) {
     const k = UI.keenFor(m, this.keenTerms(m)); if (!k) return '';
     const why = UI.keenReasons(k);
-    return `<span class="keen-label">${I18n.t('keen.label')}</span>${UI.keenChip(k)}${why ? `<span class="keen-why">${UI.esc(why)}</span>` : ''}`;
+    // "Ask his opinion": a short talk about the move, once per offer (Dialogue.buildOpinionScene)
+    const ask = (typeof Dialogue !== 'undefined' && Dialogue.canAskOpinion && Dialogue.canAskOpinion(m))
+        ? `<button class="btn btn--ghost btn--sm keen-ask" onclick="Nego.askOpinion('${UI.jsArg(m.id)}')"><i class="ti ti-message-circle"></i>${I18n.t('dlg2.ui.askOpinion')}</button>` : '';
+    return `<span class="keen-label">${I18n.t('keen.label')}</span>${UI.keenChip(k)}${why ? `<span class="keen-why">${UI.esc(why)}</span>` : ''}${ask}`;
+};
+Nego.askOpinion = function (id) {
+    const m = GameState.inbox.find(x => x.id === id); if (!m) return;
+    const scene = Dialogue.buildOpinionScene(m, this.keenTerms(m)); if (!scene) return;
+    GameState.save();
+    DialogueView.show(scene);   // closing the chat comes back to this offer (the default: Router.refresh)
 };
 Nego.keenLine = function (m) {
     const inner = this.keenInner(m);

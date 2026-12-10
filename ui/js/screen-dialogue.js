@@ -17,7 +17,7 @@ const DialogueView = {
         // a chat opened while a pop-up chat is paused (a check-in from his card, say): the paused one is
         // set aside and put back, still paused, when this one ends
         if (this._suspended && this.scene) {
-            this._aside = { scene: this.scene, onDone: this.onDone, p: this.p, bubbles: this.bubbles, pendingChoices: this.pendingChoices };
+            this._aside = { scene: this.scene, onDone: this.onDone, p: this.p, bubbles: this.bubbles, pendingChoices: this.pendingChoices, r2: this.r2 };
             this._suspended = false;
         }
         this.scene = scene;
@@ -25,6 +25,8 @@ const DialogueView = {
         this.p = GameState.getPlayer(scene.playerId);
         this.bubbles = [];        // { side: 'client'|'me'|'sys', text }
         this.pendingChoices = null;
+        this._diaryOpen = false;  // the diary above the first message starts folded
+        this.r2 = null;           // the second round, once round 1 opens one (Dialogue.round2For)
         this._renderShell();
         if (scene.kind === 'complaint') {
             this._clientSay(scene.open ? scene.open.text : '...', () => this._offer(scene.choices));
@@ -42,7 +44,7 @@ const DialogueView = {
                 if (scene.boyhoodNote) this._sysNote(scene.boyhoodNote);
                 this._offer(scene.choices);
             });
-        } else if (scene.kind === 'checkin' || scene.kind === 'moment') {
+        } else if (scene.kind === 'checkin' || scene.kind === 'moment' || scene.kind === 'opinion') {
             (scene.notes || []).forEach(n => this._sysNote(n));
             this._clientSay(scene.open ? scene.open.text : '...', () => this._offer(scene.choices));
         }
@@ -81,6 +83,10 @@ const DialogueView = {
     },
 
     // ---------- choice handling ----------
+    // the buttons of the round being played: the scene's own in round 1, the second round's after it
+    _topChoices() {
+        return this.r2 ? this.r2.choices.concat([{ key: 'leave', label: I18n.t('dlg2.ui.leaveIt'), hint: '' }]) : this.scene.choices;
+    },
     pick(key) {
         const s = this.scene; if (!s || !this.pendingChoices) return;
         const choice = this.pendingChoices.find(c => c.key === key); if (!choice) return;
@@ -89,7 +95,7 @@ const DialogueView = {
             // promises are concrete: pick WHAT you are promising before he answers
             const labels = { move: I18n.t('dialogue.promise.move'), newContract: I18n.t('dialogue.promise.newContract'), playingTime: I18n.t('dialogue.promise.playingTime'), renegotiateRep: I18n.t('dialogue.promise.renegotiateRep') };
             const types = Agency.validPromiseTypes(this.p);
-            this.pendingChoices = types.map(t => ({ key: 'promise:' + t, label: labels[t] || t, hint: '', say: Dialogue.sayFor('promise:' + t) }))
+            this.pendingChoices = types.map(t => ({ key: 'promise:' + t, label: labels[t] || t, hint: '', say: Dialogue.sayFor('promise:' + t, this.p) }))
                 .concat([{ key: 'back', label: I18n.t('dialogue.secondThought'), hint: '' }]);
             this._paint();
             return;
@@ -97,18 +103,31 @@ const DialogueView = {
         if (s.kind === 'prematch' && key === 'bonus') {
             // pick the size of the promised gift; it only ever costs you if they win
             this.pendingChoices = ['small', 'medium', 'large'].map(t =>
-                ({ key: 'bonus:' + t, label: I18n.t('dialogue.gift.' + t, { amount: UI.money(Agency.giftCost(t, this.p)) }), hint: I18n.t('dialogue.gift.hint'), say: Dialogue.sayFor('bonus:' + t) }))
+                ({ key: 'bonus:' + t, label: I18n.t('dialogue.gift.' + t, { amount: UI.money(Agency.giftCost(t, this.p)) }), hint: I18n.t('dialogue.gift.hint'), say: Dialogue.sayFor('bonus:' + t, this.p) }))
                 .concat([{ key: 'back', label: I18n.t('dialogue.secondThought'), hint: '' }]);
             this._paint();
             return;
         }
-        if (key === 'back') { this.pendingChoices = this.scene.choices; this._paint(); return; }
+        if (s.kind === 'moment' && s.momentType === 'rival' && key === 'cut') {
+            // how many points of your commission you give up to keep him (it never goes below 1%)
+            const max = Dialogue.rivalMaxCut(this.p), now = this.p.wageCommission;
+            this.pendingChoices = Array.from({ length: max }, (x, i) => i + 1).map(n =>
+                ({ key: 'cut:' + n, label: I18n.t(n === 1 ? 'dlg2.ui.cutPoint' : 'dlg2.ui.cutPoints', { n, from: now, to: now - n }), hint: '', say: choice.say }))
+                .concat([{ key: 'back', label: I18n.t('dialogue.secondThought'), hint: '' }]);
+            this._paint();
+            return;
+        }
+        if (key === 'back') { this.pendingChoices = this._topChoices(); this._paint(); return; }
 
         this.pendingChoices = null;
         this._meSay(choice.say || choice.label);   // the agent speaks his line in full, not the button label
+        const promiseType = key.indexOf('promise:') === 0 ? key.slice(8) : null;
+        const second = !!this.r2;
         let res;
-        if (s.kind === 'complaint') {
-            const promiseType = key.indexOf('promise:') === 0 ? key.slice(8) : null;
+        if (second) {
+            // the second round: build on a good reaction, or repair a bad one (js/dialogue.js)
+            res = Dialogue.resolveRound2(this.p, s, this.r2, promiseType ? 'promise' : key, promiseType);
+        } else if (s.kind === 'complaint') {
             res = Dialogue.resolveComplaint(this.p, promiseType ? 'promise' : key, promiseType);
         } else if (s.kind === 'gift') {
             res = Dialogue.resolveGiftClose(this.p, key);
@@ -122,14 +141,22 @@ const DialogueView = {
         } else if (s.kind === 'checkin') {
             res = Dialogue.resolveCheckin(this.p, key);
         } else if (s.kind === 'moment') {
-            res = Dialogue.resolveMoment(this.p, s, key);
+            const cut = key.indexOf('cut:') === 0 ? +key.slice(4) : null;
+            res = Dialogue.resolveMoment(this.p, s, cut ? 'cut' : key, cut);
+        } else if (s.kind === 'opinion') {
+            res = Dialogue.resolveOpinion(this.p, s, key);
         }
-        if (!res || !res.ok) { this._sysNote((res && res.message) || I18n.t('dialogue.didntWork')); this._offer(s.choices); return; }
+        if (!res || !res.ok) { this._sysNote((res && res.message) || I18n.t('dialogue.didntWork')); this._offer(this._topChoices()); return; }
+        s.answered = true;   // a choice was made: an unprompted talk is over, not merely seen (Home._startMoments)
         GameState.save();
+        // a second round follows the first, never a third
+        this.r2 = second ? null : (res.round2 || null);
+        const ended = second || !this.r2;
         this._clientSay(res.reply ? res.reply.text : '…', () => {
             if (res.note) this._sysNote(res.note);
             if (res.revealed) this._sysNote(I18n.t('dialogue.gettingToKnow', { revealed: res.revealed }));
             if (res.closed) this._sysNote(I18n.t('dialogue.droppedComplaint'));
+            if (!ended) { this._offer(this._topChoices()); return; }   // round 2: push further, make amends, or leave it there
             const leaveLabel = s.kind === 'gift' ? I18n.t('dialogue.leave.gift')
                 : s.kind === 'prematch' ? I18n.t('dialogue.leave.prematch')
                 : s.kind === 'postmatch' ? (s.won ? I18n.t('dialogue.leave.winCelebrate') : I18n.t('dialogue.leave.lose'))
@@ -179,13 +206,21 @@ const DialogueView = {
                 </div>
                 <div class="dlg-ava" onclick="DialogueView.viewPlayer()">${(p.name || '?').split(' ').map(w => w[0]).slice(0, 2).join('')}</div>
             </div>
+            <div class="dlg-diary" id="dlgDiary"></div>
             <div class="dlg-chat" id="dlgChat" onclick="DialogueView.skip()"></div>
             <div class="dlg-choices" id="dlgChoices"></div>
         </div>`;
         this._injectCSS();
         this._paint();
     },
+    // what you know about him, above the first message (it grows as the talk teaches you something)
+    toggleDiary() { this._diaryOpen = !this._diaryOpen; this._paintDiary(); },
+    _paintDiary() {
+        const el = document.getElementById('dlgDiary'); if (!el || !this.p) return;
+        el.innerHTML = UI.diaryBlock(this.p, { open: this._diaryOpen, toggle: 'DialogueView.toggleDiary()' });
+    },
     _paint() {
+        this._paintDiary();
         const chat = document.getElementById('dlgChat'); if (!chat) return;
         chat.innerHTML = this.bubbles.map(b => {
             if (b.side === 'sys') return `<div class="dlg-sys">${UI.esc(b.text)}</div>`;
@@ -210,9 +245,12 @@ const DialogueView = {
         .dlg-name{font-weight:var(--weight-semibold);font-size:var(--fs-lg);color:var(--text-bright);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .dlg-sub{color:var(--text-muted);font-size:var(--fs-sm);margin-top:1px}
         .dlg-ava{width:38px;height:38px;border-radius:50%;background:var(--accent-fill);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:var(--weight-semibold);flex:none}
+        .dlg-diary{padding:8px 14px 0}
+        .dlg-diary:empty{display:none}
         .dlg-chat{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:8px}
         .dlg-b{max-width:82%;padding:9px 13px;border-radius:16px;font-size:var(--fs-md);line-height:1.45;white-space:pre-wrap}
         .dlg-b--cl{align-self:flex-start;background:#232B35;color:var(--text);border:.5px solid rgba(255,255,255,.10);border-bottom-left-radius:5px}
+        :root[data-theme="light"] .dlg-b--cl{background:var(--surface-raised);border-color:var(--line-strong)}
         .dlg-b--me{align-self:flex-end;background:var(--accent-tint);color:var(--text);border:.5px solid var(--accent-border);border-bottom-right-radius:5px}
         .dlg-sys{align-self:center;color:var(--text-secondary);font-size:var(--fs-sm);background:var(--surface-raised);border:.5px dashed var(--line-strong);border-radius:12px;padding:4px 12px;margin:2px 0}
         .dlg-dots{display:inline-flex;gap:4px;padding:3px 2px}

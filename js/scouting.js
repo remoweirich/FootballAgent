@@ -312,8 +312,11 @@ const Scouting = {
         const en = role.desc[Math.min(i, role.desc.length - 1)] || (r && r.desc) || '';
         const key = 'scout.desc.' + role.id + '.d' + (i + 1);
         const out = this._t(key, null, null);
-        const text = (out && out !== key) ? out : en;
-        return String(text).replace(/\{name\}/g, p.name);
+        const own = !!(out && out !== key), text = own ? out : en;
+        // French bends the word in front of a name ("d'Alex"): mark it and let I18n.agree settle it
+        const mk = (own && typeof I18n !== 'undefined' && I18n.mark) ? I18n.mark() : '';
+        const s = String(text).replace(/\{name\}/g, () => mk + p.name);
+        return mk ? I18n.agree(s) : s;
     },
     ceilingFor(p) {
         const r = p.report; if (!r) return '';
@@ -365,6 +368,11 @@ const Scouting = {
             estPotential: est, floorPotential: floorEst,
             country
         };
+        // A Chief scout also reads the man: a first impression of his temperament (Dialogue.rollHint).
+        // It is stored with his personality, so it reads the same once he has signed.
+        if (typeof Dialogue !== 'undefined' && Dialogue.rollHint && typeof PERSONALITY !== 'undefined' && scoutQuality >= PERSONALITY.HINT_SCOUT_QUALITY) {
+            Dialogue.rollHint(p); p.report.hint = true;
+        }
         return p.report;
     },
     ensureReport(p) { return p.report || this.generateReport(p, p.scoutQuality || 45); },

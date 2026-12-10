@@ -4,15 +4,16 @@
 const INJURY_TYPES = ['Knock', 'Muscle strain', 'Ankle sprain', 'Hamstring', 'Knee ligament'];
 
 // ============================================================
-//  INJURIES — every tunable number, calibrated (Dec 2026) to men's professional football: about 2
-//  time-loss injuries and 6 weeks out per player per season, a third of them too short to cost a
-//  match. In weekly terms (proneness 0, no facilities): ~1.3 injuries costing a week or more, ~73% of
-//  players hurt at least once, ~4.5-5 weeks out. See injury-code.md.
+//  INJURIES — every tunable number. Calibrated (Dec 2026) to men's professional football (~1.3
+//  injuries costing a week or more per player per season), then cut by a third (playtest, Dec 2026:
+//  with a full stable, treatment crowded out everything else). Now, in weekly terms (proneness 0, no
+//  facilities): ~0.87 injuries per player per season, ~58% hurt at least once, ~3 weeks out.
+//  Lengths, treatment and equipment are unchanged. See injury-code.md.
 // ============================================================
 const INJ = {
-    TRAIN_RATE: 0.012,          // per week, every fit sim-relevant player (training risk)
-    MATCH_RATE: 0.030,          // added per match appearance this week (p._weekApps: a start 1, a sub 0.5)
-    FLAT_RATE: 0.028,           // what a typical squad player averages; kept for the verification script
+    TRAIN_RATE: 0.008,          // per week, every fit sim-relevant player (training risk); real-world 0.012
+    MATCH_RATE: 0.020,          // added per match appearance this week (p._weekApps: a start 1, a sub 0.5); real-world 0.030
+    FLAT_RATE: 0.0187,          // what a typical squad player averages; kept for the verification script
     GK_MULT: 0.55,              // keepers are injured about half as often as outfield players
     PRONE_DIV: 40,              // proneness curve: x 1 + x²/40 (players.js injuryProneMult)
     REINJ_WEEKS: 8,             // re-injury window after returning to fitness...
@@ -59,6 +60,13 @@ const MORALE = {
 
     TROPHY_CLUB: 12, TROPHY_AGENT: 3, TROPHY_TIME: 6,   // a medal also eases the bench a little   // a trophy is his club's doing more than his agent's
     PROMOTION_CLUB: 10, RELEGATION_CLUB: -12,
+    // Left out of a match that mattered, fit and available (Dialogue._bigBench): a one-off drop in club
+    // morale by the occasion, in full for a key man or a starter and by half for a rotation player. The
+    // decider is the last league round for a club still in the title race. Scaled by Agency.benchPatience
+    // and PERSONALITY_EFFECTS.bigMomentMorale; from BIG_BENCH_NOTE points the agent gets a note (not after a derby).
+    BIG_BENCH_CLUB: { final: -8, decider: -6, playoff: -5, derby: -3 },
+    BIG_BENCH_ROLE: { key: 1, starter: 1, rotation: 0.5 },
+    BIG_BENCH_NOTE: 2,
     // The season-end "what a year he's had" bonus: +15 time, +30 club, +6 agent, -10 wage (agent was +20, but
     // a good season is little of his agent's doing, and it kept the You bar pinned near the top). It is a
     // large injection, so what matters is how OFTEN it fires, and that depends on the SPREAD of
@@ -127,6 +135,10 @@ function moraleAvg(p) {
     return ((m.club || 0) + (m.time || 0) + (m.wage || 0) + (m.agent || 0)) / 4;
 }
 function moraleBand(avg) { return avg >= MORALE.BAND_GOOD ? 'GOOD' : avg >= MORALE.BAND_BAD ? 'MID' : 'BAD'; }
+const SPONSOR_COVER_BOOST = 1.10;   // a magazine cover lifts the value of his next sponsor approach
+// A personality multiplier (js/personality-data.js, through Dialogue.traitMult): what his temperament does
+// to a number outside the chat. 1 when the dialogue engine is not loaded, and for anyone without a personality.
+function traitMult(p, key) { return (typeof Dialogue !== 'undefined' && Dialogue.traitMult) ? Dialogue.traitMult(p, key) : 1; }
 // match-rating modifier: two straight segments meeting at (55, 0) — NOT one line corner to
 // corner (that would put avg 55 at -0.05, not 0). Hard-capped either way as a safety net.
 function moraleRatingMod(avg) {
@@ -390,9 +402,9 @@ const Sim = {
             if (Rng.next() < 0.18) a = 1;
             c.apps += 1; c.goals += g; c.assists += a;
             p._weekApps = (p._weekApps || 0) + 1;
-            const r = Rng.next();
-            if (r < 0.006) c.red += 1; else if (r < 0.10) c.yellow += 1;
-            let rating = 7.0 + (p.ability - 34) * 0.03 + g * 0.45 + a * 0.25 + PlayerGen.gauss(0, 0.5);
+            const r = Rng.next(), cardM = traitMult(p, 'cardChance');   // a hothead sees more cards
+            if (r < 0.006 * cardM) c.red += 1; else if (r < 0.10 * cardM) c.yellow += 1;
+            let rating = 7.0 + (p.ability - 34) * 0.03 + g * 0.45 + a * 0.25 + PlayerGen.gauss(0, 0.5 * traitMult(p, 'ratingVariance'));
             rating += moraleRatingMod(moraleAvg(p));
             c.ratingSum += Math.max(4, Math.min(9.9, rating));
         });
@@ -494,24 +506,30 @@ const Sim = {
             // all drift/case processing this week, so a locked client's mood stays exactly where it was set
             if (p.moraleLock) { p.morale.club = p.moraleLock.club; p.morale.time = p.moraleLock.time; p.morale.wage = p.moraleLock.wage; p.morale.agent = p.moraleLock.agent; return; }
             const club = Clubs.getClubById(p.clubId);
+            // temperament (js/personality-data.js): a hothead's morale moves faster, a professional's slower
+            const swing = traitMult(p, 'moraleSwing');
 
             // ---- club / wage: unchanged target-drift model, now anti-spiral clamped ----
             const rep = club ? club.reputation : 50;
-            const clubTarget = Math.max(20, Math.min(95, 50 + (rep - p.ability) * 1.5));
+            let clubTarget = Math.max(20, Math.min(95, 50 + (rep - p.ability) * 1.5));
+            // a homebody is happier at a club in his own country
+            const homeM = traitMult(p, 'homeCountryMorale');
+            if (homeM !== 1 && club && club.country === ((p.facts && p.facts.home) || Dialogue._homeCountryOf(p)))
+                clubTarget = Math.max(20, Math.min(95, clubTarget * homeM));
             let wageTarget, payRatio = null;
             if (Agency.isFreeAgent(p)) {
                 wageTarget = 15;
             } else {
                 // he knows his market value: what he'd command at a club at HIS level, not merely his
                 // current one — so a strong player stuck on a weak club's wages knows he's underpaid.
-                const market = Agency.marketWage(p, club);
+                const market = Agency.wageExpect(p, club);   // the market wage, as HE sees his own worth
                 payRatio = p.wage / Math.max(1, market);
                 wageTarget = payRatio >= 1
                     ? Math.min(95, 78 + (payRatio - 1) * 40)         // fairly/over-paid: high, climbs a little with surplus
                     : Math.max(0, 78 - (1 - payRatio) * 150);        // underpaid: target sinks (0.9→63, 0.8→48, 0.6→18)
             }
             const drift = (target, cur, downMult = 1) => {
-                let d = (target - cur) * 0.1;
+                let d = (target - cur) * 0.1 * swing;
                 if (d < 0) d *= downMult;   // decay can be tuned gentler than recovery
                 d = Math.max(-MORALE.MAX_WEEKLY_DIM_DRIFT, Math.min(MORALE.MAX_WEEKLY_DIM_DRIFT, d));
                 return Math.max(0, Math.min(100, cur + d));
@@ -532,7 +550,7 @@ const Sim = {
                 // a genuine underpayment keeps nagging: a small steady erosion on top of the drift, so wage
                 // morale doesn't just settle — the more underpaid, the faster it slides (but never fast)
                 if (payRatio != null && payRatio < MORALE.WAGE_FAIR_FROM)
-                    p.morale.wage = Math.max(0, p.morale.wage - MORALE.WAGE_UNDERPAID_DECAY * (MORALE.WAGE_FAIR_FROM - payRatio));
+                    p.morale.wage = Math.max(0, p.morale.wage - MORALE.WAGE_UNDERPAID_DECAY * (MORALE.WAGE_FAIR_FROM - payRatio) * swing);
             }
 
             // ---- time: discrete streak-based ticks. Playing always counts in his favour;
@@ -545,18 +563,19 @@ const Sim = {
                 const tierOf = (streak, table) => streak >= MORALE.TIME_STREAK_LONG_FROM ? table.long : streak >= MORALE.TIME_STREAK_MID_FROM ? table.mid : table.base;
                 if (played) {
                     p._playStreak += 1; p._benchStreak = 0;
-                    p.morale.time = Math.max(0, Math.min(100, p.morale.time + tierOf(p._playStreak, MORALE.PLAY_TICK)));
+                    p.morale.time = Math.max(0, Math.min(100, p.morale.time + tierOf(p._playStreak, MORALE.PLAY_TICK) * swing));
                 } else if (!offSeasonNoMatch) {
                     p._benchStreak += 1; p._playStreak = 0;
                     // how much the bench hurts depends on what this club means to him (Agency.clubFit)
-                    p.morale.time = Math.max(0, Math.min(100, p.morale.time + tierOf(p._benchStreak, MORALE.BENCH_TICK) * Agency.benchPatience(p)));
+                    p.morale.time = Math.max(0, Math.min(100, p.morale.time + tierOf(p._benchStreak, MORALE.BENCH_TICK) * Agency.benchPatience(p) * swing));
                 }
             }
 
             // ---- agent: earn-and-neglect (replaces the old flat -0.2/week decay) ----
             const sinceAction = aw - p._lastAgentActionAbs;
             if (sinceAction > MORALE.NEGLECT_GRACE_WEEKS) {
-                const rate = sinceAction > MORALE.NEGLECT_SEASON2_WEEKS ? MORALE.NEGLECT_DECAY_2 : MORALE.NEGLECT_DECAY_1;
+                // a loyal man is slower to feel forgotten
+                const rate = (sinceAction > MORALE.NEGLECT_SEASON2_WEEKS ? MORALE.NEGLECT_DECAY_2 : MORALE.NEGLECT_DECAY_1) * traitMult(p, 'agentNeglect');
                 const before = p.morale.agent;
                 p.morale.agent = Math.max(0, p.morale.agent - rate);
                 if (before >= MORALE.BAND_GOOD && p.morale.agent < MORALE.BAND_GOOD && !p._neglectWarned) {
@@ -581,16 +600,25 @@ const Sim = {
             if (p._moraleHist.length > 4) p._moraleHist.shift();
 
             // ---- per-dimension BAD streaks -> opens a case (worst dim wins; one case at a time) ----
+            // How many BAD weeks it takes: CASE_OPEN_BAD_STREAK, about 10% fewer for a hothead and 10% more
+            // for a humble man (complaintSpeed). A fraction of a week is settled by a roll when the streak
+            // starts (Dialogue.rollWeeks), so it averages out; an even-tempered client never rolls.
+            const spd = traitMult(p, 'complaintSpeed');
             ['club', 'time', 'wage', 'agent'].forEach(dim => {
                 // a player with a move agreed does not complain about his club or his wage any more
                 const quiet = pending && (dim === 'club' || dim === 'wage');
-                p._badStreak[dim] = !quiet && p.morale[dim] < MORALE.BAND_BAD ? (p._badStreak[dim] || 0) + 1 : 0;
+                const was = p._badStreak[dim] || 0;
+                p._badStreak[dim] = !quiet && p.morale[dim] < MORALE.BAND_BAD ? was + 1 : 0;
+                if (spd !== 1 && p._badStreak[dim] === 1 && was === 0) (p._badNeed = p._badNeed || {})[dim] = Math.max(1, Dialogue.rollWeeks(MORALE.CASE_OPEN_BAD_STREAK / spd));
+                else if (p._badNeed && (spd === 1 || !p._badStreak[dim])) delete p._badNeed[dim];
             });
             // frozen out: the club promised him a starting place (Star Player / First Choice) and has left
             // him out long enough for a playing-time complaint. It lists him itself rather than sit on him.
             if (Agency.frozenOut(p) && !p.transferListed && !pending) Agency.listFrozenOut(p, events);
             if (!p.moraleCase) {
-                const qualifying = ['club', 'time', 'wage', 'agent'].filter(d => p._badStreak[d] >= MORALE.CASE_OPEN_BAD_STREAK && !this._moraleImproving(p, d));
+                // (two awful talks in a season make his next complaint come about two weeks sooner: Dialogue._remember)
+                const need = d => Math.max(1, ((p._badNeed && p._badNeed[d]) || MORALE.CASE_OPEN_BAD_STREAK) - (p._complaintSooner || 0));
+                const qualifying = ['club', 'time', 'wage', 'agent'].filter(d => p._badStreak[d] >= need(d) && !this._moraleImproving(p, d));
                 if (qualifying.length) {
                     qualifying.sort((a, b) => p.morale[a] - p.morale[b]);
                     this._openMoraleCase(p, qualifying[0], events);
@@ -610,10 +638,24 @@ const Sim = {
         // Confidant+ perk: he warns you privately first — a short grace before the case opens
         if (typeof Dialogue !== 'undefined' && Dialogue.tipOff(p, dim)) return;
         p.moraleCase = { dim, stage: 1, sinceAbsWeek: GameState.absWeek(), promise: null };
+        delete p._complaintSooner;   // the dent in his trust has had its effect
         GameState.addMail({ playerId: p.id, kind: 'news', cat: 'morale', subject: I18n.t('sim.caseSubj', { name: p.name, dim: DIM_LABEL[dim] }), body: I18n.t('sim.caseBody', { name: p.name, body: DIM_BODY[dim] }), ttl: 6 });
         events.push({ type: 'morale', text: I18n.t('sim.caseEvent', { name: p.name, dim: DIM_LABEL[dim] }) });
     },
 
+    // A client walks out on the agency: he is no longer yours, a mail says so, your reputation takes
+    // the hit, and (opts.moment) he rings to tell you himself. Shared by the breaking-point walkout
+    // below and by a client who goes to a rival agency (Dialogue._rivalDecide).
+    clientWalksOut(p, opts) {
+        opts = opts || {};
+        p.agentId = null; p.moraleCase = null;
+        delete p.pledge;   // whatever you had promised him is no longer yours to keep
+        if (GameState.agency && GameState.agency.pendingScenes) GameState.agency.pendingScenes = GameState.agency.pendingScenes.filter(e => !(e.talk && e.playerId === p.id));
+        GameState.addMail({ playerId: p.id, kind: 'news', cat: 'morale', subject: I18n.t('sim.leftSubj', { name: p.name }), body: opts.body || '', ttl: 6 });
+        if (opts.moment && typeof Dialogue !== 'undefined') Dialogue.queueMoment({ type: opts.moment, playerId: p.id });
+        Agency.bumpRep(MORALE.DEPARTURE_AGENCY_REP);
+        if (opts.events) opts.events.push({ type: 'morale', text: I18n.t('sim.leftEvent', { name: p.name }) });
+    },
     // weekly pass for players with an open case: resolution, promise deadlines, stage escalation
     _moraleCases(events) {
         const aw = GameState.absWeek();
@@ -643,12 +685,8 @@ const Sim = {
                     const parting = c.dim === 'agent'
                         ? I18n.t('sim.partingAgent', { name: p.name })
                         : I18n.t('sim.partingOther', { name: p.name });
-                    p.agentId = null; p.moraleCase = null;
-                    GameState.addMail({ playerId: p.id, kind: 'news', cat: 'morale', subject: I18n.t('sim.leftSubj', { name: p.name }), body: parting, ttl: 6 });
                     // he tells you himself: a chat, not just a mail (fed up with you, or with what you couldn't fix)
-                    if (typeof Dialogue !== 'undefined') Dialogue.queueMoment({ type: c.dim === 'agent' ? 'parting' : 'partingother', playerId: p.id });
-                    Agency.bumpRep(MORALE.DEPARTURE_AGENCY_REP);
-                    events.push({ type: 'morale', text: I18n.t('sim.leftEvent', { name: p.name }) });
+                    this.clientWalksOut(p, { body: parting, moment: c.dim === 'agent' ? 'parting' : 'partingother', events });
                     return;
                 }
             }
@@ -657,7 +695,7 @@ const Sim = {
                 // deadline passed without being fulfilled (a kept promise clears itself — see agency.js) -> broken
                 p.morale.agent = Math.max(0, p.morale.agent + MORALE.PROMISE_BROKEN_AGENT);
                 Agency.bumpRep(MORALE.PROMISE_BROKEN_REP);
-                if (typeof Dialogue !== 'undefined') Dialogue.addBond(p, -8);   // broken word cuts deep, and stays cut
+                if (typeof Dialogue !== 'undefined') { Dialogue.addBond(p, -8); if (Dialogue.notePromise) Dialogue.notePromise(p, false); }   // broken word cuts deep, and stays cut
                 GameState.addMail({ playerId: p.id, kind: 'news', cat: 'morale', subject: I18n.t('sim.brokenSubj', { name: p.name }), body: I18n.t('sim.brokenBody', { name: p.name }), ttl: 6 });
                 events.push({ type: 'morale', text: I18n.t('sim.brokenEvent', { name: p.name }) });
                 this._escalateMoraleCase(p, events);
@@ -667,8 +705,15 @@ const Sim = {
             // club/time gripes additionally wait for a transfer window to have passed - their
             // remedy needs an open market; wage/agent can be addressed any week (renewal, talk)
             // a client who genuinely trusts you gives you longer before taking it further (bond perk)
-            const limit = (c.stage === 1 ? MORALE.STAGE2_UNRESOLVED_WEEKS : MORALE.STAGE3_UNRESOLVED_WEEKS)
+            let limit = (c.stage === 1 ? MORALE.STAGE2_UNRESOLVED_WEEKS : MORALE.STAGE3_UNRESOLVED_WEEKS)
                 + ((typeof Dialogue !== 'undefined') ? Dialogue.patienceBonusWeeks(p) : 0);
+            // a hothead takes it further about 10% sooner, a humble man about 10% later (complaintSpeed);
+            // the fraction of a week is rolled once per stage and kept on the case
+            const spd = (typeof Dialogue !== 'undefined') ? traitMult(p, 'complaintSpeed') : 1;
+            if (spd !== 1) {
+                if (!c._lim || c._lim.stage !== c.stage || c._lim.base !== limit) c._lim = { stage: c.stage, base: limit, n: Math.max(1, Dialogue.rollWeeks(limit / spd)) };
+                limit = c._lim.n;
+            }
             const needsWindow = c.dim === 'club' || c.dim === 'time';
             if (c.stage < 3 && aw - c.sinceAbsWeek >= limit && (!needsWindow || transferWindowPassedBetween(c.sinceAbsWeek, aw))) this._escalateMoraleCase(p, events);
         });
@@ -1042,6 +1087,8 @@ const Sim = {
             // base weekly for the tier, with a little noise; loyalty/form can push an outlier higher
             let base = wkBase[level] * (0.85 + Rng.next() * 0.3);
             if (p._mediaTrained) base *= 1.15;   // media training: he interviews well, brands pay for it
+            base *= traitMult(p, 'sponsorValue');   // a showman is worth more to a brand
+            if (p._coverBoost) { base *= SPONSOR_COVER_BOOST; delete p._coverBoost; }   // a magazine cover you arranged (js/dialogue.js)
             base *= Agency.intlBoost(p);         // a current international: 5-10% by his squad role
             if (loyal || hot) base *= 1.4 + Rng.next() * 1.1;                        // standout deal
             const annualEquiv = base * 60;                                              // ~€3k/yr at local 50/wk
@@ -1088,6 +1135,7 @@ const Sim = {
                 standout = true;
             }
             const offer = { playerId: p.id, level, options: opts, legend: loyal, hot, standout };
+            if (typeof Dialogue !== 'undefined' && Dialogue.onSponsorApproach) Dialogue.onSponsorApproach(p, offer);   // a big one puts him in the spotlight
             GameState.addMail({ playerId: p.id, kind: 'sponsor', subject: I18n.t('sim.sponsorOffersSubj', { name: p.name }), offer, persistence: 0, ttl: 6 });
             events.push({ type: 'offer', text: I18n.t('sim.ev.sponsor', { tier: SPONSOR_LABEL[level], name: p.name, tag: loyal ? I18n.t('sim.ev.loyalTag') : hot ? I18n.t('sim.ev.hotTag') : '', offers: opts.length === 1 ? I18n.t('sim.ev.oneOffer') : I18n.t('sim.ev.nOffers', { n: opts.length }) }) });
         });
@@ -1183,11 +1231,9 @@ const Sim = {
         if (apps >= 10) return 0.1;
         return 0.01;
     },
-    _endOfSeason(events, spotlights) {
-        const awarded = League.finishSeason();
-        const year = GameState.seasonStartYear;
-        // hot form: a genuine breakout season lifts him — but also makes him aware he could be
-        // earning more elsewhere, hence the wage dip alongside everything else going up
+    // hot form: a genuine breakout season lifts him — but also makes him aware he could be
+    // earning more elsewhere, hence the wage dip alongside everything else going up
+    _hotForm(year, events) {
         Agency.clients().forEach(p => {
             if (!p.morale) return;
             const tot = seasonTotals(p, year);
@@ -1205,10 +1251,13 @@ const Sim = {
             const full = tot.avg >= MORALE.HOT_FORM_AVG_RATING;
             const k = full ? 1 : MORALE.GOOD_FORM_SHARE;
             const add = (v, x) => Math.max(0, Math.min(100, v + Math.round(x * k)));
-            p.morale.time = add(p.morale.time, MORALE.HOT_FORM_TIME);
-            p.morale.wage = add(p.morale.wage, MORALE.HOT_FORM_WAGE);
-            p.morale.club = add(p.morale.club, MORALE.HOT_FORM_CLUB);
-            p.morale.agent = add(p.morale.agent, MORALE.HOT_FORM_AGENT);
+            // a showman takes more from a season like this (bigMomentMorale); a professional is slower to
+            // decide he must be worth more because of it (goodSeasonWageJump)
+            const big = traitMult(p, 'bigMomentMorale'), jump = traitMult(p, 'goodSeasonWageJump');
+            p.morale.time = add(p.morale.time, MORALE.HOT_FORM_TIME * big);
+            p.morale.wage = add(p.morale.wage, MORALE.HOT_FORM_WAGE * jump);
+            p.morale.club = add(p.morale.club, MORALE.HOT_FORM_CLUB * big);
+            p.morale.agent = add(p.morale.agent, MORALE.HOT_FORM_AGENT * big);
             if (!full) return;   // the message, and everything below, is for the real thing only
             // the "season to remember" note is reserved for a genuine FULL season of top form — a
             // handful of brilliant games (10+ apps) still lifts his morale, but doesn't earn the message
@@ -1216,6 +1265,11 @@ const Sim = {
             GameState.addMail({ playerId: p.id, kind: 'news', cat: 'morale', subject: I18n.t('sim.hotSubj', { name: p.name }), body: I18n.t('sim.hotBody', { name: p.name, avg: tot.avg.toFixed(2), apps: tot.apps }), ttl: 6 });
             events.push({ type: 'morale', text: I18n.t('sim.hotEvent', { name: p.name }) });
         });
+    },
+    _endOfSeason(events, spotlights) {
+        const awarded = League.finishSeason();
+        const year = GameState.seasonStartYear;
+        this._hotForm(year, events);
         // resolve retirements: games played this "final" season buys a graduated chance of one more year (max 3 stays)
         GameState.players.forEach(p => {
             if (p.archived || !p.retiringThisSeason || !p.everClient) return;
@@ -1283,6 +1337,20 @@ const Sim = {
                 if (curStage == null || stage > curStage) GameState.clubEuropeBest[clubId][comp] = { stage, year };
             }));
         }
+        // bring everyone home for the off-season: out of the U21/reserves and back from loans that end this season,
+        // so they're at their parent club and ready to negotiate before the new campaign
+        const backNames = [], backIds = [];
+        GameState.players.forEach(p => {
+            if (p.agentId !== 'me' || !p.onLoanAt) return;
+            const isYouth = isU21Loan(p) || isReserveClub(p.onLoanAt);
+            const loanEnds = p.loanUntilSeason == null || p.loanUntilSeason <= year;
+            if (isYouth || loanEnds) {
+                p.onLoanAt = null; p.loanRole = null; p.loanMid = false; p.loanUntilSeason = null;
+                if (isYouth) p.squadRole = 'fringe';   // returns as a squad option, not an automatic starter
+                backNames.push(p.name); backIds.push(p.id);
+            }
+        });
+
         // build summary of client trophies (any country)
         const L = GameState.league;
         const hc = GameState.homeCountry || 'Netherlands';
@@ -1317,7 +1385,14 @@ const Sim = {
             (poLine ? `${I18n.t('sim.rev.poHead')}<br>${poLine}<br><br>` : '') +
             (lines.length ? `${I18n.t('sim.rev.clientsWon')}<br>${lines.join('<br>')}` : I18n.t('sim.rev.noSilver')) +
             `<br><br>${I18n.t('sim.rev.footer')}`;
-        GameState.addMail({ kind: 'summary', subject: I18n.t('sim.rev.subj', { label: GameState.seasonLabel() }), body, ttl: 8 });
+        // The season review: the plain body above stays as a fallback; the numbers behind the full
+        // report (and the Season Wrapped cards that open it) ride on the mail as `review`.
+        let review = null;
+        if (typeof SeasonReview !== 'undefined') {
+            try { review = SeasonReview.build(year, awarded, backIds); } catch (e) { review = null; }
+        }
+        const revMail = GameState.addMail({ kind: 'summary', subject: I18n.t('sim.rev.subj', { label: GameState.seasonLabel() }), body, ttl: 12, review: review || undefined });
+        if (review) GameState.agency.pendingWrapped = revMail.id;   // the cards play once, from the Home advance flow
 
         // snapshot the finished season so it stays viewable after the rollover
         GameState.lastSeasonReport = {
@@ -1343,20 +1418,8 @@ const Sim = {
         GameState.addLog(I18n.t('sim.rev.finishedLog', { label: GameState.seasonLabel() }), 'season');
         events.push({ type: 'season', text: I18n.t('sim.rev.finishedEvent', { label: GameState.seasonLabel() }) });
 
-        // bring everyone home for the off-season: out of the U21/reserves and back from loans that end this season,
-        // so they're at their parent club and ready to negotiate before the new campaign
-        const backNames = [];
-        GameState.players.forEach(p => {
-            if (p.agentId !== 'me' || !p.onLoanAt) return;
-            const isYouth = isU21Loan(p) || isReserveClub(p.onLoanAt);
-            const loanEnds = p.loanUntilSeason == null || p.loanUntilSeason <= year;
-            if (isYouth || loanEnds) {
-                p.onLoanAt = null; p.loanRole = null; p.loanMid = false; p.loanUntilSeason = null;
-                if (isYouth) p.squadRole = 'fringe';   // returns as a squad option, not an automatic starter
-                backNames.push(p.name);
-            }
-        });
-        if (backNames.length) GameState.addMail({ kind: 'news', subject: I18n.t('sim.backSubj'), body: I18n.t('sim.backBody', { names: backNames.join(', ') }), ttl: 6 });
+        // who came home is listed under "Before next season" in the review; without one, its own mail
+        if (backNames.length && !review) GameState.addMail({ kind: 'news', subject: I18n.t('sim.backSubj'), body: I18n.t('sim.backBody', { names: backNames.join(', ') }), ttl: 6 });
     },
 
     _rollNewSeason(events, spotlights) {
@@ -1397,7 +1460,7 @@ const Sim = {
             if (!p.movements) p.movements = [];
             if (newTier < oldTier && !wonTitle) {
                 p.movements.push({ year, type: 'promo', division: divId, aw: GameState.absWeek() });   // moved up a tier
-                if (p.agentId === 'me' && p.morale) p.morale.club = Math.min(100, p.morale.club + MORALE.PROMOTION_CLUB);
+                if (p.agentId === 'me' && p.morale) p.morale.club = Math.min(100, p.morale.club + Math.round(MORALE.PROMOTION_CLUB * traitMult(p, 'bigMomentMorale')));
             } else if (newTier > oldTier) {
                 // `division` is the one he DROPPED OUT OF, and `aw` when — that division's clubs come
                 // looking for him for the next 52 weeks (see Agency.relegatedFrom)
@@ -1411,7 +1474,7 @@ const Sim = {
         if (GameState.lastSeasonReport) GameState.lastSeasonReport.prorelEsp = (GameState.league && GameState.league.prorelEsp) || null;
         // add your clients' promotions/relegations (incl. those playing abroad) to the season review
         const hc = GameState.homeCountry || 'Netherlands';
-        const moveLines = [];
+        const moveLines = [], moves = [];
         GameState.players.forEach(p => {
             if (p.agentId !== 'me') return;
             (p.movements || []).filter(m => m.year === year).forEach(m => {
@@ -1419,10 +1482,13 @@ const Sim = {
                 const abroad = club && club.country !== hc ? I18n.t('sim.rev.abroad', { country: club.country }) : '';
                 const compNm = (COMPETITIONS[m.division] || {}).name || m.division;
                 moveLines.push(`${m.type === 'promo' ? I18n.t('sim.rev.promoted') : I18n.t('sim.rev.relegated')}: ${p.name} (${compNm})${abroad}`);
+                moves.push({ id: p.id, type: m.type, division: m.division, clubId: p.clubId, to: (club && club.division) || null });
             });
         });
+        // the structured review gets them as data (an empty list too: "known, none"), the plain body as text
+        const review = GameState.inbox.find(m => m.kind === 'summary');
+        if (review && review.review && typeof SeasonReview !== 'undefined') SeasonReview.addMoves(review, moves);
         if (moveLines.length) {
-            const review = GameState.inbox.find(m => m.kind === 'summary');
             const block = `<br><br>${I18n.t('sim.rev.moveBlockHead')}<br>${moveLines.join('<br>')}`;
             if (review) review.body = (review.body || '') + block;
             else GameState.addMail({ kind: 'news', subject: I18n.t('sim.rev.moveSubj'), body: moveLines.join('<br>'), ttl: 6 });
@@ -1447,6 +1513,7 @@ const Sim = {
             }
         });
         GameState.seasonStartYear += 1;
+        if (typeof SeasonReview !== 'undefined') SeasonReview.noteSeasonStart();   // next review's "reputation before"
         // pre-season transfers now take effect: the player is officially at his new club, drop the "joining" tag
         GameState.players.forEach(p => { if (p._joinSeason && p._joinSeason <= GameState.seasonStartYear) { delete p.joiningClubId; delete p._joinSeason; } });
         // players nearing the end announce their final season to their agent

@@ -110,6 +110,8 @@ Object.assign(Internationals, {
         });
         this._year = prev;
         I.cu = { key, squads };
+        // a first call-up, a tournament squad, or a regular left out: he may want to talk about it
+        if (notify && !this._silent && typeof Dialogue !== 'undefined' && Dialogue.onCallups) Dialogue.onCallups({ squads, by, wasCalled, summer: !!summer });
         if (notify && !this._silent) {
             const groups = this.callupGroups(squads, y, i, wasCalled);
             const total = groups.reduce((s, g) => s + g.players.length, 0);

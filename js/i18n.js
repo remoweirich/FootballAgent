@@ -66,13 +66,70 @@ const I18n = {
         catch (e) { /* no DOM */ }
     },
 
+    // ---- little words that lean on the name after them (Italian, French) ----
+    // A translator writes "il {club}" or "de {name}", and cannot know what the slot will hold. The
+    // right form depends on how the value starts:
+    //   Italian   il al del dal nel sul col quel (la alla della ... una)
+    //               before a vowel or h:                    l'  all'  dell'  dall'  nell'  sull'  con l'
+    //               before s+consonant, z, x, y, gn, ps, pn: lo  allo  dello  dallo  nello  sullo  con lo
+    //   French    de que le la (lorsque puisque) before a vowel:  d'  qu'  l'      du -> de l'    au -> à l'
+    // Only the ONE word standing directly before an inserted value is ever changed, never text the
+    // translator wrote out, and never the value. What this cannot know is left alone: a club's gender
+    // (the packs write "il"), a French h, and an Italian "lo" before initials such as "SC" or "PSV"
+    // or before "St." (read as "Sankt" or "Saint"). A y counts as a vowel before a consonant
+    // (l'Yverdon, d'Yverdon) and as a consonant before a vowel (lo Young Boys, de Young Boys).
+    // Use: put mark() in front of each value while the string is built, then pass the result through
+    // agree(), which settles the words and removes the marks. t() does both; so do Dialogue.fill
+    // and LiveSim.renderPiece, the two other places that insert names into translated text.
+    MARK: '\u0001',
+    AGREE: {
+        it: {
+            vowel: /^(?:[aeiouhàáèéìíòóùú]|y(?![aeiouàáèéìíòóùú]))/i,
+            special: /^(?:s[bcdfghjklmnpqrstvwxyz]|z|x|y|gn|ps|pn)/i, notSpecial: /^(?:[A-ZÀ-Ý]{2,5}(?![a-zà-ÿ])|[Ss][Tt][.\s])/,
+            words: {
+                il: ["l'", 'lo '], al: ["all'", 'allo '], del: ["dell'", 'dello '], dal: ["dall'", 'dallo '], nel: ["nell'", 'nello '],
+                sul: ["sull'", 'sullo '], col: ["con l'", 'con lo '], quel: ["quell'", 'quello '], un: [null, 'uno '],
+                la: ["l'"], alla: ["all'"], della: ["dell'"], dalla: ["dall'"], nella: ["nell'"], sulla: ["sull'"], una: ["un'"],
+            },
+        },
+        fr: {
+            vowel: /^(?:[aeiouàâäéèêëîïôöùûüœæ]|y(?![aeiouàâäéèêëîïôöùûü]))/i,
+            words: { de: ["d'"], que: ["qu'"], le: ["l'"], la: ["l'"], du: ["de l'"], au: ["à l'"], lorsque: ["lorsqu'"], puisque: ["puisqu'"] },
+        },
+    },
+    // the mark to put in front of an inserted value: empty in a language that needs no agreement
+    mark(loc) { return this.AGREE[loc || this.locale] ? this.MARK : ''; },
+    agree(s, loc) {
+        s = String(s);
+        if (s.indexOf(this.MARK) < 0) return s;
+        const R = this.AGREE[loc || this.locale];
+        if (R) {
+            // word, one space, any tags, the mark; then (looked at, not consumed) how the value starts
+            s = s.replace(/([A-Za-zÀ-ÖØ-öø-ÿ]+) ((?:<[^>]*>)*)\u0001(?=(?:<[^>]*>)*([^\u0001<]{0,8}))/g, (m, w, tags, head) => {
+                const forms = R.words[w.toLowerCase()];
+                if (!forms) return m;
+                let rep = null;
+                if (R.vowel.test(head)) rep = forms[0];
+                else if (forms[1] && R.special && R.special.test(head) && !(R.notSpecial && R.notSpecial.test(head))) rep = forms[1];
+                if (rep == null) return m;
+                if (w.charAt(0) !== w.charAt(0).toLowerCase()) rep = rep.charAt(0).toUpperCase() + rep.slice(1);
+                return rep + tags + this.MARK;
+            });
+        }
+        return s.split(this.MARK).join('');
+    },
+
     // t('some.key', { n: 3 }) → looks up current locale, then English, then returns the key itself
     // (so a missing string is visible rather than blank).
     t(key, vars) {
-        let s = this.packs[this.locale] && this.packs[this.locale][key];
+        let s = this.packs[this.locale] && this.packs[this.locale][key], own = s !== undefined;
         if (s === undefined) s = this.packs[this.fallback] && this.packs[this.fallback][key];
         if (s === undefined) return key;
-        if (vars) s = String(s).replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? vars[k] : m));
+        if (vars) {
+            const mk = own ? this.mark() : '';   // (an English fallback line is not this language's grammar)
+            s = String(s).replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? mk + vars[k] : m));
+            if (mk) s = this.agree(s);
+        }
         // currency: baseline strings are written with '€'; swap in the player's chosen symbol. (Amounts
         // are converted separately by UI.money/UI.abbr; interpolated euro() values already carry the
         // right symbol, so only literal '€' in the template remains to translate.)

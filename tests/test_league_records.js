@@ -150,8 +150,8 @@ const b1 = JSON.parse(run(`Badges.refresh();
     return JSON.stringify({ titles: Object.keys(T).sort(), ledger: !!(L['t:PREM'] && L['t:FACUP']), snap: !!(GameState._snapshot().titlesWon || {}).FACUP,
         en: Badges.progress('EN'), all: Badges.all().map(function (b) { return b.code + ':' + b.records.total + '+' + b.titles.total; }) });`));
 check('titles won by clients go into the save (GameState.titlesWon) and the device ledger', b1.titles.join() === 'FACUP,PREM' && b1.ledger && b1.snap, JSON.stringify(b1.titles));
-check('nine badges, each = every league record + every division title + every cup of the country',
-    b1.all.join() === 'EN:32+7,DE:24+8,ES:16+7,IT:16+6,FR:16+7,NL:16+6,PT:16+6,BE:16+6,CH:16+8', b1.all.join());
+check('nine badges, each = every league record + the 8 national team records + every division title + every cup of the country',
+    b1.all.join() === 'EN:40+7,DE:32+8,ES:24+7,IT:24+6,FR:24+7,NL:24+6,PT:24+6,BE:24+6,CH:24+8', b1.all.join());
 check('England progress reads the ledger: 4/32 records, 2/7 titles, not done', b1.en.records.have === 4 && b1.en.titles.have === 2 && !b1.en.done, JSON.stringify(b1.en));
 const b2 = JSON.parse(run(`var L = {};
     Badges.recordsOf('Netherlands').forEach(function (id) { L['lr:' + id] = 1; });
@@ -221,7 +221,17 @@ check("a database's holders apply too, unless the save is set to generic names (
     const pack = fs.existsSync(root + 'real-club-names.json') ? JSON.parse(fs.readFileSync(root + 'real-club-names.json', 'utf8')) : null;
     const ign = fs.readFileSync(root + '.gitignore', 'utf8');
     check('the real-names pack stays git-ignored (holder names never ship)', /^real-club-names\.json$/m.test(ign));
-    if (pack) check('the local real-names pack carries a holder for all 168 records', Object.keys(pack).filter(k => k.startsWith('record:')).length === 168);
+    if (pack) {
+        // national team holders (record:NT_<id>:<key>, from parse-nt-records-xlsx.mjs --pack) are counted apart
+        const all = Object.keys(pack).filter(k => k.startsWith('record:')), nt = all.filter(k => k.startsWith('record:NT_'));
+        const rec = all.filter(k => !k.startsWith('record:NT_')), intl = rec.filter(k => /^record:(INTL_|UCL:|UEL:|UECL:)/.test(k));
+        check('the local real-names pack carries a holder for all 168 league records and all 96 competition records', rec.length - intl.length === 168 && intl.length === 96, rec.length + ' / ' + intl.length);
+        if (nt.length) {
+            const N = require(root + 'js/nt-records-data.js').NT_RECORDS_DATA, need = [];
+            Object.keys(N).forEach(d => Object.keys(N[d]).forEach(k => { if (N[d][k] > 0) need.push('record:' + d + ':' + k); }));
+            check('its national team holders cover exactly the records above 0 (' + need.length + ')', nt.length === need.length && need.every(k => pack[k]), nt.length + ' / ' + need.length);
+        }
+    }
 }
 
 // ---------------- the editor: no more all-time badges from this save ----------------
@@ -288,12 +298,12 @@ check('...then only the earned badges, tapping through to the Badges screen', /b
 check('the Badges screen: the summary, nine badge cards (the Netherlands complete), three tabs',
     /data-screen="badges"/.test(s1.main) && (s1.main.match(/class="bdg-card/g) || []).length === 9 && (s1.main.match(/bdg-card--done/g) || []).length === 1
     && /1<span> \/ 9 badges/.test(s1.main) && /setTab\('titles'\)/.test(s1.main) && /setTab\('milestones'\)/.test(s1.main), s1.main.slice(0, 400));
-check('Records tab: one row per league with records (21), each opening its league', (s1.main.match(/class="bdg-lg"/g) || []).length === 21 && /openDiv\('PREM'\)/.test(s1.main));
+check('Records tab: one row per league with records (21) and per badge country\'s national team (9), then the 3 European and 9 international competitions, each opening its records', (s1.main.match(/class="bdg-lg"/g) || []).length === 42 && /openDiv\('PREM'\)/.test(s1.main) && /openDiv\('NT_ned'\)/.test(s1.main) && /openDiv\('UCL'\)/.test(s1.main) && /openDiv\('INTL_WC'\)/.test(s1.main));
 check('Titles tab: every country title, then European and international, with the first save named',
     /English Cup/.test(s1.titles) && /Lower Leagues Cup/.test(s1.titles) && /European Champions Cup/.test(s1.titles) && /World Nations Cup/.test(s1.titles) && /Northgate/.test(s1.titles)
     && (s1.titles.match(/class="bdg-it/g) || []).length === 61 + 15, String((s1.titles.match(/class="bdg-it/g) || []).length));
 check('Milestones tab lists the milestones, the earned one ticked', /bdg-it bdg-it--on/.test(s1.miles) && /Not reached yet/.test(s1.miles));
-check('a country shows what its badge still needs: 1/32 records, its 7 titles', /English First Division/.test(s1.en) && /1<span> \/ 39/.test(s1.en) && (s1.en.match(/class="bdg-chip[ "]/g) || []).length === 7 && /openDiv\('PREM','EN'\)/.test(s1.en), s1.en.replace(/\s+/g, ' ').slice(0, 900));
+check('a country shows what its badge still needs: 1/40 records (its leagues and its national team), its 7 titles', /English First Division/.test(s1.en) && /1<span> \/ 47/.test(s1.en) && (s1.en.match(/class="bdg-chip[ "]/g) || []).length === 7 && /openDiv\('PREM','EN'\)/.test(s1.en) && /openDiv\('NT_eng','EN'\)/.test(s1.en), s1.en.replace(/\s+/g, ' ').slice(0, 900));
 check('a league lists its 8 records with the real values, the broken one naming its save', (s1.prem.match(/class="bdg-it/g) || []).length === 8 && />260</.test(s1.prem) && /Northgate/.test(s1.prem));
 check('back goes league -> country -> Badges -> Start screen', /bdg-hero/.test(s1.back1) && s1.back2 === null && s1.started === 1, JSON.stringify({ b2: s1.back2, st: s1.started }));
 check('a badge image ships for every country (small WebP)', ['EN', 'DE', 'ES', 'IT', 'FR', 'NL', 'PT', 'BE', 'CH'].every(c => fs.existsSync(root + 'ui/assets/img/badges/' + c + '.webp') && fs.statSync(root + 'ui/assets/img/badges/' + c + '.webp').size < 40000));

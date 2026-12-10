@@ -14,51 +14,375 @@ function trophyLink(compId, html) {
 }
 if (typeof window !== 'undefined') window.trophyLink = trophyLink;
 const IntlScreen = {
-    state: { nlLeague: 'A', qLeague: 1, conf: 'UEFA' },
-    // confederations, shown under generic names (intl.conf.*); only UEFA has its own competitions yet
-    // WORLD is not a confederation: it holds the World Cup itself (tournament, inter-confederation
-    // play-off, world ranking, roll of honour); the confederations keep their own qualifying
-    CONFS: ['WORLD', 'UEFA', 'AFC', 'CAF', 'CONMEBOL', 'CONCACAF', 'OFC'],
+    state: { nlLeague: 'A', qLeague: 1, conf: 'UEFA', pick: {}, view: {} },
+    // The tab row: World + the six confederations, shown under generic names (intl.conf.*). WORLD is
+    // not a confederation: it holds the World Cup itself, the inter-confederation play-off and the
+    // Continental Champions Match; the confederations keep their own competitions and qualifying.
+    CONFS: ['WORLD', 'UEFA', 'CONMEBOL', 'CONCACAF', 'CAF', 'AFC', 'OFC'],
+    // each confederation's competitions, as its picker lists them (the final tournament first). Where
+    // each edition lives, and when it is over: Internationals.EDITIONS (js/intl-editions.js)
+    ENTRIES: {
+        WORLD: ['INTL_WC', 'INTL_WCPO', 'INTL_FINALISSIMA'],
+        UEFA: ['INTL_EURO', 'INTL_NL', 'INTL_QUAL'],
+        CONMEBOL: ['INTL_COPA', 'INTL_CMQ'],
+        CONCACAF: ['INTL_GOLD', 'INTL_CNL', 'INTL_CCQ'],
+        CAF: ['INTL_AFCON', 'INTL_AFCONQ', 'INTL_ANL', 'INTL_CAFQ'],
+        AFC: ['INTL_AC', 'INTL_AFCNL', 'INTL_AFCQ'],
+        OFC: ['INTL_ONC', 'INTL_ONCQ', 'INTL_OFCQ'],
+    },
+    // below the competitions in every picker
+    PAGES: ['nations', 'calendar', 'honours'],
     confName(c) { return I18n.t('intl.conf.' + c); },
+    // the tab label: the long names of the Americas don't fit a phone's tab row
+    confTab(c) { return (c === 'CONMEBOL' || c === 'CONCACAF') ? I18n.t('intl.confTab.' + c) : this.confName(c); },
     conf() { return this.CONFS.includes(this.state.conf) ? this.state.conf : 'UEFA'; },
-    setConf(c) { this.state.conf = c; LeaguesScreen.state.intlAutoTab = true; Router.refresh(); },
-    // open an international competition: its confederation and tab, else that confederation's roll of honour
-    COMP_TAB: { INTL_WC: ['WORLD', 'tour'], INTL_EURO: ['UEFA', 'tour'], INTL_NL: ['UEFA', 'nlko'], INTL_FINALISSIMA: ['UEFA', 'info'],
-        INTL_COPA: ['CONMEBOL', 'copa'], INTL_GOLD: ['CONCACAF', 'gold'], INTL_CNL: ['CONCACAF', 'cnl'], INTL_AFCON: ['CAF', 'afcon'], INTL_ANL: ['CAF', 'anl'],
-        INTL_AC: ['AFC', 'ac'], INTL_AFCNL: ['AFC', 'afcnl'], INTL_ONC: ['OFC', 'onc'],
-        INTL_QUAL: ['UEFA', 'qual'], INTL_CMQ: ['CONMEBOL', 'cmq'], INTL_CCQ: ['CONCACAF', 'ccq'], INTL_CAFQ: ['CAF', 'cafq'], INTL_AFCONQ: ['CAF', 'afcon'],
-        INTL_AFCQ: ['AFC', 'afcnl'], INTL_OFCQ: ['OFC', 'ofcq'], INTL_ONCQ: ['OFC', 'onc'], INTL_WCPO: ['WORLD', 'icpo'] },
-    // the competition a tab shows (for its "History & records" link)
-    TAB_COMP: { nl: 'INTL_NL', nlko: 'INTL_NL', qual: 'INTL_QUAL', po: 'INTL_QUAL', copa: 'INTL_COPA', gold: 'INTL_GOLD', cnl: 'INTL_CNL',
-        afcon: 'INTL_AFCON', anl: 'INTL_ANL', ac: 'INTL_AC', afcnl: 'INTL_AFCNL', onc: 'INTL_ONC', cmq: 'INTL_CMQ', ccq: 'INTL_CCQ',
-        cafq: 'INTL_CAFQ', ofcq: 'INTL_OFCQ', icpo: 'INTL_WCPO' },
-    tabComp(tab) {
-        if (tab === 'tour') { const S = this.season(); return S && S.type === 'WORLD_CUP' ? 'INTL_WC' : 'INTL_EURO'; }
-        if (tab === 'wcq') return { CONMEBOL: 'INTL_CMQ', CONCACAF: 'INTL_CCQ', CAF: 'INTL_CAFQ', AFC: 'INTL_AFCQ', OFC: 'INTL_OFCQ' }[this.conf()] || null;
-        return this.TAB_COMP[tab] || null;
+    setConf(c) { this.state.conf = c; if (typeof LeaguesScreen !== 'undefined' && LeaguesScreen.state) LeaguesScreen.state.tab = c; Router.refresh(); },
+    tabs() { return this.CONFS.map(c => [c, this.confTab(c)]); },
+    defaultTab() { return this.conf(); },
+    // a fresh visit follows what is being played again
+    resetPicks() { this.state.pick = {}; this.state.view = {}; },
+    entryConf(code) { return Object.keys(this.ENTRIES).find(c => this.ENTRIES[c].includes(code)) || null; },
+
+    // ---------------- the competition picker ----------------
+    // what the picker shows: your own pick, else the competition being played now (a tournament once
+    // it is drawn), else the first one with an edition to show
+    pick(conf) {
+        const own = this.state.pick[conf];
+        if (own && ((this.ENTRIES[conf] || []).includes(own) || this.PAGES.includes(own))) return own;
+        return this.autoPick(conf);
     },
-    historyLink(tab) {
-        const c = this.tabComp(tab); if (!c || !COMPETITIONS[c]) return '';
-        return `<p style="margin:0 0 var(--space-3);text-align:right"><a href="${Router.link('comphist', c)}" style="color:var(--info-text);font-size:var(--fs-sm)"><i class="ti ti-history" style="font-size:13px"></i> ${I18n.t('intl.historyLink', { comp: compName(c) })}</a></p>`;
+    autoPick(conf) {
+        const eds = (this.ENTRIES[conf] || []).map(code => [code, Internationals.edition(code)]);
+        const live = eds.find(([code, ed]) => ed && !this.isDone(code, ed) && Internationals.editionStarted(code, ed));
+        if (live) return live[0];
+        const any = eds.find(([, ed]) => ed);
+        return any ? any[0] : 'nations';
     },
+    setPick(conf, v) { this.state.pick[conf] = v; LeaguesScreen.renderSection(); },
+    // over, as far as you may know: a final you are invited to watch keeps it open until you've seen it
+    isDone(code, ed) { return Internationals.editionDone(code, ed) && this.winnerShown(code, ed) !== false; },
+    // the winner, or false while the final is hidden (Attend)
+    winnerShown(code, ed) {
+        const final = this._finalOf(code, ed.E);
+        if (final && this.hidden(final)) return false;
+        return Internationals.editionWinner(code, ed);
+    },
+    _finalOf(code, E) {
+        try {
+            switch (code) {
+                case 'INTL_WC': case 'INTL_EURO': return E.tour.ko.final;
+                case 'INTL_FINALISSIMA': return E.am.finalissima;
+                case 'INTL_NL': return E.finals && E.finals.final;
+                case 'INTL_COPA': return E.am.copa.tour && E.am.copa.tour.ko.final;
+                case 'INTL_GOLD': return E.am.gold.tour && E.am.gold.tour.ko.final;
+                case 'INTL_CNL': return E.am.cnl.A.final;
+                case 'INTL_AFCON': return E.caf.afq.tour.ko.final;
+                case 'INTL_ANL': return E.caf.anl.tour && E.caf.anl.tour.ko.final;
+                case 'INTL_AC': return E.ao.ac.tour && E.ao.ac.tour.ko.final;
+                case 'INTL_AFCNL': return E.ao.nl.finals && E.ao.nl.finals.final;
+                case 'INTL_ONC': return E.ao.onc.tour.ko.final;
+            }
+        } catch (e) { /* not that far yet */ }
+        return null;
+    },
+    // "European Nations Cup 2028", "Nations Series 2026/27", "South American Qualifying 2030"
+    editionName(code, ed) {
+        if (!ed) return compName(code);
+        const def = Internationals.EDITIONS[code] || {};
+        if (def.kind === 'league') return compName(code) + ' ' + GameState.seasonLabelFor(ed.E.year);
+        return compName(code) + ' ' + (def.region ? ed.E.year : ed.E.year + 1);
+    },
+    picker(conf, pick) {
+        const opt = (v, label, on) => `<option value="${v}" ${on ? 'selected' : ''}>${label}</option>`;
+        const comps = (this.ENTRIES[conf] || []).map(code => {
+            const ed = Internationals.edition(code);
+            const tag = !ed ? I18n.t('intl.pick.none') : this.isDone(code, ed) ? I18n.t('intl.pick.last') : I18n.t('intl.pick.live');
+            return opt(code, `${UI.esc(this.editionName(code, ed))} · ${tag}`, code === pick);
+        }).join('');
+        const pages = this.PAGES.map(k => opt(k, I18n.t('intl.pick.' + k), k === pick)).join('');
+        return `<select class="select-input" style="margin-bottom:var(--space-3)" onchange="IntlScreen.setPick('${conf}', this.value)">${comps}<option disabled>──────────</option>${pages}</select>`;
+    },
+    historyLink(code) {
+        if (!code || !COMPETITIONS[code]) return '';
+        return `<p style="margin:0 0 var(--space-3);text-align:right"><a href="${Router.link('comphist', code)}" style="color:var(--info-text);font-size:var(--fs-sm)"><i class="ti ti-history" style="font-size:13px"></i> ${I18n.t('intl.historyLink', { comp: compName(code) })}</a></p>`;
+    },
+    // open an international competition (a trophy link, a nation's schedule): its confederation, picked
     openComp(compId) {
-        const [conf, tab] = this.COMP_TAB[compId] || ['UEFA', 'info'];
-        this.state.conf = conf;
-        const S = this.season(), tabs = GameState.intl ? this.tabs().map(t => t[0]) : [];
-        // EURO and World Cup share the 'tour' tab: only when it is that tournament
-        const right = tab !== 'tour' || (S && (compId === 'INTL_WC') === (S.type === 'WORLD_CUP'));
+        const conf = this.entryConf(compId);
+        this.state.conf = conf || 'UEFA';
+        this.state.pick[this.state.conf] = conf ? compId : 'honours';
+        delete this.state.view[compId];
         LeaguesScreen.state.country = 'International';
-        LeaguesScreen.state.tab = tabs.includes(tab) && right ? tab : 'info';
-        LeaguesScreen.state.intlAutoTab = false;
+        LeaguesScreen.state.tab = this.state.conf;
         Router.go('leagues');
     },
-    confPicker() {
-        const cur = this.conf();
-        return `<select class="select-input" style="margin-bottom:var(--space-3)" onchange="IntlScreen.setConf(this.value)">${this.CONFS.map(c => `<option value="${c}" ${c === cur ? 'selected' : ''}>${this.confName(c)}</option>`).join('')}</select>`;
+
+    // ---------------- the section under the tab row ----------------
+    section() {
+        if (typeof Internationals === 'undefined') return '';
+        const conf = this.conf();
+        if (!GameState.intl) return `<div class="fcard" style="padding:16px"><p class="muted" style="margin:0">${I18n.t('intl.notYet', { season: GameState.seasonLabelFor(INTL_CONFIG.FIRST_SEASON) })}</p></div>` + this.calendar(conf) + this.honours(conf);
+        const pick = this.pick(conf);
+        const head = this.picker(conf, pick);
+        if (pick === 'nations') return head + this.confTeams(conf);
+        if (pick === 'calendar') return head + this.calendar(conf);
+        if (pick === 'honours') return head + this.honours(conf);
+        return head + this.compSection(pick);
+    },
+    // a competition: [first stage] · [Knockouts / Play-offs / Finals, once drawn] · Stats · Achievements
+    // (when the records file has it) · Nations
+    FIRST: { INTL_WC: 'groups', INTL_EURO: 'groups', INTL_COPA: 'groups', INTL_GOLD: 'groups', INTL_AFCON: 'groups', INTL_AC: 'groups', INTL_ONC: 'groups',
+        INTL_QUAL: 'groups', INTL_AFCONQ: 'groups', INTL_CAFQ: 'groups', INTL_NL: 'leagues', INTL_CNL: 'leagues', INTL_AFCNL: 'leagues', INTL_AFCQ: 'leagues',
+        INTL_ANL: 'zones', INTL_CMQ: 'table', INTL_ONCQ: 'table', INTL_CCQ: 'rounds', INTL_OFCQ: 'rounds', INTL_WCPO: 'bracket', INTL_FINALISSIMA: 'match' },
+    SECOND: { INTL_QUAL: 'playoffs', INTL_AFCQ: 'playoffs', INTL_ANL: 'finals' },
+    viewLabel(k) {
+        return { groups: I18n.t('intl.view.groups'), leagues: I18n.t('intl.view.leagues'), zones: I18n.t('intl.view.zones'), table: I18n.t('leagues.tableTab'),
+            rounds: I18n.t('intl.view.rounds'), bracket: I18n.t('leagues.bracketTab'), match: I18n.t('intl.view.match'), knockouts: I18n.t('intl.tab.knockouts'),
+            playoffs: I18n.t('leagues.playoffs'), finals: I18n.t('intl.anlFinals') }[k] || k;
+    },
+    // the second tab appears once its first round is drawn
+    koOn(code, E) {
+        try {
+            switch (code) {
+                case 'INTL_WC': case 'INTL_EURO': return !!E.tour.ko[E.tour.size === 48 ? 'r32' : 'r16'];
+                case 'INTL_NL': return !!E.qf;
+                case 'INTL_QUAL': return !!E.po;
+                case 'INTL_COPA': return !!(E.am.copa.tour && E.am.copa.tour.ko.qf);
+                case 'INTL_GOLD': return !!(E.am.gold.tour && E.am.gold.tour.ko.qf);
+                case 'INTL_CNL': return !!(E.am.cnl.A.qf || (E.am.cnl.B && E.am.cnl.B.sf) || (E.am.cnl.C && E.am.cnl.C.sf));
+                case 'INTL_AFCON': return !!E.caf.afq.tour.ko.r16;
+                case 'INTL_ANL': return !!(E.caf.anl.qualified || E.caf.anl.tour);
+                case 'INTL_AC': return !!(E.ao.ac.tour && E.ao.ac.tour.ko.r16);
+                case 'INTL_AFCNL': return !!E.ao.nl.qf;
+                case 'INTL_AFCQ': return !!E.nl.ranking;
+                case 'INTL_ONC': return !!E.ao.onc.tour.ko.sf;
+            }
+        } catch (e) { /* not drawn */ }
+        return false;
+    },
+    views(code, ed) {
+        const v = [['main', this.viewLabel(this.FIRST[code] || 'groups')]];
+        if (this.koOn(code, ed.E)) v.push(['ko', this.viewLabel(this.SECOND[code] || 'knockouts')]);
+        if (code !== 'INTL_FINALISSIMA') v.push(['stats', I18n.t('leagues.statsTab')]);
+        if (typeof LeagueRecords !== 'undefined' && LeagueRecords.has(code)) v.push(['ach', I18n.t('leagues.achTab') + this._countPill(LeagueRecords.counts(code).claimable)]);
+        v.push(['nations', I18n.t('intl.tab.teams')]);
+        return v;
+    },
+    _countPill(n) { return n ? ` <span class="pill pill--accent" style="padding:1px 6px">${n}</span>` : ''; },
+    // the knockouts once a knockout match is played (or the first stage is over), else the first stage
+    _koKeys: new Set(['ko', 'qf', 'sf', 'final', 'finals', 'third', 'r16', 'r32', 'po', 'playoff', 'paths', 'ic']),
+    autoView(code, ed, views) {
+        if (!views.some(v => v[0] === 'ko')) return 'main';
+        const W = Internationals.editionWalk(ed.E), ko = this._koKeys;
+        const isKo = path => path.some(k => ko.has(k));
+        const koPlayed = W.fx.some(x => isKo(x.path) && x.f.hg != null);
+        const mainLeft = W.fx.some(x => !isKo(x.path) && x.f.hg == null);
+        return koPlayed || !mainLeft ? 'ko' : 'main';
+    },
+    setView(code, v) { this.state.view[code] = v; LeaguesScreen.renderSection(); },
+    compSection(code) {
+        const ed = Internationals.edition(code);
+        const head = this.historyLink(code);
+        if (!ed) return head + `<p class="hint">${I18n.t('intl.ed.none', { comp: compName(code) })}</p>`;
+        const views = this.views(code, ed);
+        let v = this.state.view[code];
+        if (!views.some(x => x[0] === v)) v = this.autoView(code, ed, views);
+        const bar = `<div class="tab-bar" style="margin-bottom:var(--space-3);overflow-x:auto;white-space:nowrap">${views.map(([k, l]) => `<button class="tab ${k === v ? 'is-active' : ''}" onclick="IntlScreen.setView('${code}','${k}')">${l}</button>`).join('')}</div>`;
+        // a finished edition from an earlier season: it stays until the next one starts
+        const note = this.isDone(code, ed) && v !== 'ach' && ed.year < GameState.seasonStartYear - (GameState.week <= 2 ? 1 : 0)
+            ? `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.ed.last', { comp: compName(code) })}</p>` : '';
+        let body;
+        try {
+            body = v === 'ko' ? this.koView(code, ed.E) : v === 'stats' ? this.statsView(code, ed) : v === 'nations' ? this.nationsView(code, ed)
+                : v === 'ach' ? (typeof LeaguesScreen !== 'undefined' && LeaguesScreen.leagueRecords ? LeaguesScreen.leagueRecords(code) : '') : this.mainView(code, ed.E);
+        } catch (e) {
+            if (this._strict) throw e;   // the tests want to see it
+            if (typeof console !== 'undefined' && console.error) console.error('[intl screen] ' + code + '/' + v + ': ' + (e && e.message));
+            body = `<p class="hint">${I18n.t('intl.ed.none', { comp: compName(code) })}</p>`;
+        }
+        return head + bar + note + body;
+    },
+    // the winner banner of an edition (once its final is no longer hidden)
+    banner(code, ed) {
+        const w = this.winnerShown(code, ed);
+        return w ? `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: this.editionName(code, ed), nation: this.nation(w) })}</div>` : '';
+    },
+    mainView(code, E) {
+        const ed = { code, E };
+        switch (code) {
+            case 'INTL_WC': case 'INTL_EURO': return this.tourGroups(E.tour);
+            case 'INTL_WCPO': return this.icPlayoff(E.wc.ic);
+            case 'INTL_FINALISSIMA': return this.banner(code, ed) + `<div class="fcard">${this.match(E.am.finalissima)}</div>`;
+            case 'INTL_NL': return this.nlGroups(E);
+            case 'INTL_QUAL': return this.qualifying(E);
+            case 'INTL_COPA': return this.copaMain(E);
+            case 'INTL_CMQ': return this.cmqView(E);
+            case 'INTL_GOLD': return this.goldMain(E);
+            case 'INTL_CNL': return this.cnlMain(E);
+            case 'INTL_CCQ': return this.ccqView(E);
+            case 'INTL_AFCON': return this.afconMain(E);
+            case 'INTL_AFCONQ': return this.afconQual(E);
+            case 'INTL_ANL': return this.anlMain(E);
+            case 'INTL_CAFQ': return this.cafqView(E);
+            case 'INTL_AC': return this.acMain(E);
+            case 'INTL_AFCNL': return this.afcNlDivs(E.ao.nl);
+            case 'INTL_AFCQ': return this.afcNlDivs(E.nl);
+            case 'INTL_ONC': return this.oncMain(E);
+            case 'INTL_ONCQ': return this.oncQual(E);
+            case 'INTL_OFCQ': return this.ofcqView(E);
+        }
+        return '';
+    },
+    koView(code, E) {
+        const ed = { code, E };
+        switch (code) {
+            case 'INTL_WC': case 'INTL_EURO': return this.banner(code, ed) + this.bracket(E.tour);
+            case 'INTL_NL': return this.nlKnockouts(E);
+            case 'INTL_QUAL': return this.playoffs(E);
+            case 'INTL_COPA': return this.banner(code, ed) + this.amBracket(E.am.copa.tour);
+            case 'INTL_GOLD': return this.banner(code, ed) + this.amBracket(E.am.gold.tour);
+            case 'INTL_CNL': return this.cnlKo(E);
+            case 'INTL_AFCON': return this.banner(code, ed) + this.cafBracket(E.caf.afq.tour);
+            case 'INTL_ANL': return this.anlFinals(E);
+            case 'INTL_AC': return this.banner(code, ed) + this.bracket(E.ao.ac.tour);
+            case 'INTL_AFCNL': return this.afcNlKo(E.ao.nl);
+            case 'INTL_AFCQ': return this.afcPlayoffView(E.nl);
+            case 'INTL_ONC': return this.banner(code, ed) + this.oncKo(E.ao.onc.tour);
+        }
+        return '';
     },
     COL: { green: '#16A34A', light: '#86EFAC', blue: '#2563EB', amber: '#D97706', red: '#DC2626' },
 
-    season() { return (typeof Internationals !== 'undefined') ? Internationals.currentSeason() : null; },
+    // ---------------- Stats: one edition ----------------
+    // The players' numbers come from their international records; only your clients are modelled in
+    // a national team (the rest of a squad is virtual), so the player lists are your clients. The
+    // nations' table counts every match of the edition.
+    STAT_COMPS: { INTL_AFCQ: ['INTL_AFCNL', 'INTL_AFCQ'] },
+    STAT_VIEWS: { goals: [['apps', 'goals'], 'goals'], assists: [['apps', 'assists'], 'assists'], cs: [['apps', 'cs'], 'cs'], avg: [['apps', 'avg'], 'avg'] },
+    // the seasons an edition was played in: its own season, or a qualifying cycle's (from its fixtures)
+    _statSeasons(code, ed) {
+        const def = Internationals.EDITIONS[code] || {};
+        if (!def.region) return [ed.E.year];
+        const ys = new Set(Internationals.editionWalk(ed.E).fx.map(x => x.f.y).filter(y => y != null));
+        if (ys.size) return [...ys];
+        return [ed.E.year - 4, ed.E.year - 3, ed.E.year - 2, ed.E.year - 1];
+    },
+    statRows(code, ed) {
+        const comps = this.STAT_COMPS[code] || [code], ys = this._statSeasons(code, ed);
+        return (GameState.players || []).map(p => {
+            if (!p || !p.intlStats) return null;
+            const a = { apps: 0, goals: 0, assists: 0, cs: 0, yellow: 0, red: 0, ratingSum: 0 };
+            ys.forEach(y => comps.forEach(c => {
+                const s = p.intlStats[y] && p.intlStats[y][c]; if (!s) return;
+                Object.keys(a).forEach(k => { a[k] += s[k] || 0; });
+            }));
+            if (!a.apps) return null;
+            return Object.assign(a, { p, avg: a.ratingSum / a.apps, nid: p.intlNation });
+        }).filter(Boolean);
+    },
+    setIntlStat(k) { this.state.stat = { stat: k, col: (this.STAT_VIEWS[k] || [0, 'goals'])[1], dir: 'desc' }; LeaguesScreen.renderSection(); },
+    sortIntlStat(col) { if (typeof GridTable !== 'undefined') GridTable.nextSort(this.state.stat, col); LeaguesScreen.renderSection(); },
+    statsView(code, ed) {
+        const cur = this.state.stat;
+        const st = this.state.stat = cur && (this.STAT_VIEWS[cur.stat] || cur.stat === 'nations') ? cur : { stat: 'goals', col: 'goals', dir: 'desc' };
+        const opts = Object.keys(this.STAT_VIEWS).map(k => [k, I18n.t('leagues.stat.' + k)]).concat([['nations', I18n.t('intl.tab.teams')]])
+            .map(([k, l]) => `<option value="${k}" ${st.stat === k ? 'selected' : ''}>${l}</option>`).join('');
+        const header = `<div class="flex-row" style="justify-content:space-between;align-items:center;margin-bottom:var(--space-3)">
+            <div class="section-label" style="margin:0">${UI.esc(this.editionName(code, ed))}</div>
+            <select class="select-input" style="width:auto" onchange="IntlScreen.setIntlStat(this.value)">${opts}</select></div>`;
+        if (st.stat === 'nations') return header + this.nationStats(ed) + `<p class="hint" style="margin-top:var(--space-3)">${I18n.t('intl.stats.nationsHint')}</p>`;
+        const v = this.STAT_VIEWS[st.stat];
+        let rows = this.statRows(code, ed);
+        if (st.stat === 'cs') rows = rows.filter(r => r.p.position === 'GK');
+        const hint = `<p class="hint" style="margin-top:var(--space-3)">${I18n.t('intl.stats.clientsHint')}</p>`;
+        if (!rows.length) return header + `<p class="hint">${I18n.t('intl.stats.none')}</p>` + hint;
+        const sub = r => r.nid ? `<span class="gt-clubs">${this._brName(r.nid)}</span>` : '';
+        if (typeof GridTable !== 'undefined') {
+            rows = GridTable.sort(rows, v[0], st);
+            return header + GridTable.html({ rows, cols: v[0], st, onSort: 'IntlScreen.sortIntlStat', sub, link: r => Router.link('client', r.p.id) }) + hint;
+        }
+        rows.sort((a, b) => (b[v[1]] || 0) - (a[v[1]] || 0));
+        return header + `<table class="standings"><tbody>${rows.map(r => `<tr><td class="club-cell">${UI.esc(r.p.name)} ${sub(r)}</td><td class="num">${r.apps}</td><td class="num">${v[1] === 'avg' ? UI.ratingText(r.avg) : r[v[1]] || 0}</td></tr>`).join('')}</tbody></table>` + hint;
+    },
+    // every nation's record in the edition (a final you're invited to watch stays out until you've seen it)
+    nationStats(ed) {
+        const T = {};
+        const row = id => T[id] || (T[id] = { id, P: 0, W: 0, D: 0, L: 0, GF: 0, GA: 0 });
+        Internationals.editionWalk(ed.E).fx.forEach(({ f }) => {
+            if (f.hg == null || this.hidden(f)) return;
+            const h = row(f.h), a = row(f.a), win = f.pens ? Internationals.winnerOf(f) : (f.hg > f.ag ? f.h : f.ag > f.hg ? f.a : null);
+            h.P++; a.P++; h.GF += f.hg; h.GA += f.ag; a.GF += f.ag; a.GA += f.hg;
+            if (win === f.h) { h.W++; a.L++; } else if (win === f.a) { a.W++; h.L++; } else { h.D++; a.D++; }
+        });
+        const rows = Object.values(T).sort((x, y) => y.GF - x.GF || x.GA - y.GA || y.W - x.W);
+        if (!rows.length) return `<p class="hint">${I18n.t('leagues.toCome')}</p>`;
+        return `<div style="overflow-x:auto"><table class="standings"><thead><tr><th>#</th><th>${I18n.t('intl.nation')}</th><th class="num">P</th><th class="num">W</th><th class="num">D</th><th class="num">L</th><th class="num">GF</th><th class="num">GA</th></tr></thead><tbody>${rows.map((r, i) =>
+            `<tr><td>${i + 1}</td><td class="club-cell">${this.nation(r.id)}${this.myPill(r.id)}</td><td class="num">${r.P}</td><td class="num">${r.W}</td><td class="num">${r.D}</td><td class="num">${r.L}</td><td class="num" style="color:var(--text)">${r.GF}</td><td class="num">${r.GA}</td></tr>`).join('')}</tbody></table></div>`;
+    },
+
+    // ---------------- Nations: who took part and how far they got ----------------
+    STAGE_RANK: { GS: 0, PO: 1, Q: 2, R32: 3, R16: 4, QF: 5, SF: 6, F: 7, W: 8 },
+    // the stage a match sits in, from where it is stored (a play-off path's semi-final is a play-off)
+    _stageOf(path) {
+        if (path.some(k => ['po', 'playoff', 'playin', 'prelim', 'prelims', 'ic', 'paths'].includes(k))) return 'PO';
+        for (let i = path.length - 1; i >= 0; i--) {
+            const k = path[i];
+            if (k === 'final') return 'F';
+            if (k === 'sf' || k === 'third') return 'SF';
+            if (k === 'qf') return 'QF';
+            if (k === 'r16') return 'R16';
+            if (k === 'r32') return 'R32';
+        }
+        return 'GS';
+    },
+    // the nations an edition sends on (qualifying, the play-off)
+    _qualifiedOf(code, E) {
+        const out = new Set(), add = l => (l || []).forEach(id => out.add(id));
+        try {
+            if (code === 'INTL_QUAL') { if (E.qual) { add(E.qual.direct); add(E.qual.reserved); add(E.qual.auto); } if (E.po && E.po.paths) E.po.paths.forEach(p => { const w = p.final && Internationals.winnerOf(p.final); if (w) out.add(w); }); }
+            if (code === 'INTL_WCPO') add(E.wc.ic.winners);
+            if (code === 'INTL_CCQ' && E.cc.result) add(E.cc.result.direct);
+            if (code === 'INTL_CAFQ' && E.q.result) add(E.q.result.direct);
+            if (code === 'INTL_AFCQ' && E.nl.result) add(E.nl.result.direct);
+            if (code === 'INTL_OFCQ' && E.ofc.result) add(E.ofc.result.direct);
+            if (code === 'INTL_AFCONQ' && E.caf.afq.qualified) { add(E.caf.afq.qualified.direct); add(E.caf.afq.qualified.thirds); }
+        } catch (e) { /* not decided yet */ }
+        return out;
+    },
+    nationsView(code, ed) {
+        const W = Internationals.editionWalk(ed.E), N = {};
+        const real = id => typeof id === 'string' && typeof NATIONS_BY_ID !== 'undefined' && !!NATIONS_BY_ID[id];
+        const nat = id => N[id] || (N[id] = { id, stage: 'GS', group: null, pos: null });
+        W.groups.forEach(({ g, path }) => {
+            const mode = path[0] === 'l1' ? 'l1' : 'rr';
+            let rows = null; try { rows = g.fx.some(f => f.hg != null) ? Internationals.standings(g, mode) : null; } catch (e) { rows = null; }
+            g.teams.forEach(id => {
+                if (!real(id)) return;
+                const n = nat(id);
+                if (n.group == null) { n.group = g.id; const i = rows ? rows.findIndex(r => r.id === id) : -1; n.pos = i >= 0 ? i + 1 : null; }
+            });
+        });
+        const R = this.STAGE_RANK;
+        W.fx.forEach(({ f, path }) => {
+            const st = this._stageOf(path);
+            [f.h, f.a].forEach(id => { if (!real(id)) return; const n = nat(id); if (R[st] > R[n.stage]) n.stage = st; });
+        });
+        this._qualifiedOf(code, ed.E).forEach(id => { if (N[id] && R.Q > R[N[id].stage]) N[id].stage = 'Q'; });
+        const w = this.winnerShown(code, ed);
+        if (w && N[w]) N[w].stage = 'W';
+        const ids = Object.keys(N);
+        if (!ids.length) return `<p class="hint">${I18n.t('leagues.toCome')}</p>`;
+        const order = Internationals.sortStrength(NATIONS.filter(n => !n.suspended).map(n => n.id));
+        const rank = {}; order.forEach((id, i) => { rank[id] = i + 1; });
+        const rows = ids.map(id => N[id]).sort((a, b) => R[b.stage] - R[a.stage] || (a.pos || 99) - (b.pos || 99) || (rank[a.id] || 999) - (rank[b.id] || 999));
+        const stageTxt = n => n.stage === 'Q' ? I18n.t('intl.nat.qualified') : n.stage !== 'GS' ? I18n.t('intl.stage.' + n.stage)
+            : n.group != null ? `${I18n.t('intl.groupX', { x: n.group })}${n.pos ? ' · ' + UI.ordinal(n.pos) : ''}` : I18n.t('intl.stage.GS');
+        const tone = n => R[n.stage] >= R.SF ? 'color:var(--gold)' : R[n.stage] >= R.Q ? 'color:var(--text)' : 'color:var(--text-secondary)';
+        return `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.nat.count', { n: rows.length })} · ${I18n.t('intl.nat.hint')}</p>
+            <div style="overflow-x:auto"><table class="standings"><thead><tr><th>${I18n.t('intl.nation')}</th><th>${I18n.t('intl.nat.reached')}</th><th class="num">${I18n.t('intl.nat.rank')}</th></tr></thead><tbody>${rows.map(n =>
+            `<tr onclick="IntlScreen.openNation('${n.id}')" style="cursor:pointer"><td class="club-cell">${this.nation(n.id)}${this.myPill(n.id)}</td><td style="${tone(n)};white-space:nowrap">${stageTxt(n)}</td><td class="num">${rank[n.id] || '–'}</td></tr>`).join('')}</tbody></table></div>`;
+    },
+
     // a nation's flag + name, linking to its page (screen-nation.js)
     nation(id) {
         const n = (typeof NATIONS_BY_ID !== 'undefined' && NATIONS_BY_ID[id]) || null;
@@ -76,77 +400,8 @@ const IntlScreen = {
         return sq.list.filter(e => { const p = GameState.getPlayer(e.id); return p && p.agentId === 'me'; }).length;
     },
     myPill(nid) { const n = this.myCount(nid); return n ? ` <span class="pill pill--accent" style="padding:1px 6px">${n}</span>` : ''; },
-    // ---------------- tabs ----------------
-    tabs() {
-        const S = this.season(), t = [];
-        if (this.conf() === 'WORLD') return this.worldTabs();
-        if (this.isAm && this.isAm(this.conf())) return this.amTabs(this.conf());
-        if (this.cafTabs && this.conf() === 'CAF' && GameState.intl) return this.cafTabs();
-        if (this.isAo && this.isAo(this.conf()) && GameState.intl) return this.aoTabs(this.conf());
-        if (this.conf() !== 'UEFA') {
-            const wc = S && S.type === 'WORLD_CUP';
-            if (wc) t.push(['wcq', I18n.t('intl.tab.wcq')]);
-            t.push(['teams', I18n.t('intl.tab.teams')]);
-            t.push(['info', I18n.t('intl.tab.info')]);
-            return t;
-        }
-        if (S && S.type === 'NATIONS_LEAGUE') {
-            t.push(['nl', compName('INTL_NL')]);
-            if (S.qf) t.push(['nlko', I18n.t('intl.tab.knockouts')]);
-        } else if (S) {
-            t.push(['qual', compName('INTL_QUAL')]);
-            if (S.po) t.push(['po', I18n.t('leagues.playoffs')]);
-            if (S.tour && S.type !== 'WORLD_CUP') t.push(['tour', this.tourName(S)]);   // the World Cup lives under World
-        }
-        t.push(['teams', I18n.t('intl.tab.teams')]);
-        t.push(['info', I18n.t('intl.tab.info')]);
-        return t;
-    },
-    defaultTab() {
-        const S = this.season();
-        if (this.conf() === 'WORLD') { const k = this.worldTabs().map(t => t[0]); return k.includes('tour') ? 'tour' : k.includes('icpo') ? 'icpo' : 'teams'; }
-        if (this.isAm && this.isAm(this.conf())) return this.amDefault(this.conf());
-        if (this.cafTabs && this.conf() === 'CAF' && GameState.intl) return this.cafDefault();
-        if (this.isAo && this.isAo(this.conf()) && GameState.intl) return this.aoDefault(this.conf());
-        if (this.conf() !== 'UEFA') return !S || S.type !== 'WORLD_CUP' ? 'teams' : 'wcq';
-        if (!S) return 'info';
-        if (S.type === 'NATIONS_LEAGUE') return (S.qf && GameState.week >= INTL_CONFIG.LEG1_WEEK) || (S.finals && S.finals.final) ? 'nlko' : 'nl';
-        if (S.tour && S.type !== 'WORLD_CUP') return 'tour';
-        if (S.po && GameState.week >= INTL_CONFIG.ROUND_DRAW_WEEK) return 'po';
-        return 'qual';
-    },
-    tourName(S) { return compName(S.type === 'WORLD_CUP' ? 'INTL_WC' : 'INTL_EURO') + ' ' + (S.year + 1); },
     setNlLeague(L) { this.state.nlLeague = L; LeaguesScreen.renderSection(); },
     setQLeague(n) { this.state.qLeague = +n; LeaguesScreen.renderSection(); },   // the tab hands over '1' / '2' as text
-
-    section(tab) {
-        if (typeof Internationals === 'undefined') return '';
-        return this.confPicker() + this.historyLink(tab) + this._section(tab);
-    },
-    _section(tab) {
-        const S = this.season(), conf = this.conf();
-        if (conf === 'WORLD') return this.worldSection(tab);
-        if (GameState.intl && this.isAm && this.isAm(conf)) return this.amSection(conf, tab);
-        if (GameState.intl && this.cafSection && conf === 'CAF') return this.cafSection(tab);
-        if (GameState.intl && this.isAo && this.isAo(conf)) return this.aoSection(conf, tab);
-        if (GameState.intl && tab === 'teams') return this.confTeams(conf);
-        if (GameState.intl && conf !== 'UEFA') {
-            if (tab === 'teams') return this.confTeams(conf);
-            if (tab === 'info') return this.info(conf);
-            if (tab === 'tour' && S && S.tour) return this.tournament(S);
-            return this.confQualifying(S, conf);
-        }
-        if (!GameState.intl) return `<div class="fcard" style="padding:16px"><p class="muted" style="margin:0">${I18n.t('intl.notYet', { season: GameState.seasonLabelFor(INTL_CONFIG.FIRST_SEASON) })}</p></div>` + this.info();
-        if (tab === 'info' || !S) return (S ? '' : `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.drawWeek', { w: INTL_CONFIG.DRAW_WEEK })}</p>`) + this.info();
-        const lastNote = S.year !== GameState.seasonStartYear && GameState.week > 2 ? `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('leagues.lastSeasonComps')}</p>` : '';
-        switch (tab) {
-            case 'nlko': return lastNote + this.nlKnockouts(S);
-            case 'qual': return lastNote + this.qualifying(S);
-            case 'po': return lastNote + this.playoffs(S);
-            case 'tour': return lastNote + this.tournament(S);
-            case 'nl': default: return lastNote + (S.type === 'NATIONS_LEAGUE' ? this.nlGroups(S) : this.qualifying(S));
-        }
-    },
 
     // ---------------- shared bits ----------------
     chips(items, cur, onclick) {
@@ -251,17 +506,65 @@ const IntlScreen = {
         }
         return html;
     },
-    // a two-legged tie as a bracket box: each side with its aggregate, the winner in green
-    tieBox(t) {
-        const done = !!t.leg2, agg = t.agg || [null, null];
-        const goals = id => done ? (id === t.hi ? agg[0] : agg[1]) : (t.leg1 ? (id === t.leg1.h ? t.leg1.hg : t.leg1.ag) : '');
+    // ---- knockout boxes, in the same look as the club brackets (LeaguesScreen.bracketBox) ----
+    // Both nations with their goals, the winner in green, and before each nation how many of your
+    // clients played for it (gold) or, for a match still to come, are in its latest squad (dashed).
+    // A box with your clients gets the gold outline; a played one opens the match sheet.
+    _brName(id) {
+        const n = (typeof NATIONS_BY_ID !== 'undefined' && NATIONS_BY_ID[id]) || null;
+        const name = n ? n.name : id;
+        return `${UI.flag(name)} ${UI.esc(name)}`;
+    },
+    // legs: the played matches of the tie ({h, a, hg, ag, w, y, c}), oldest first
+    _brBox(aid, bid, goals, pens, winId, legs, hidden, ph) {
+        const cnt = { [aid]: 0, [bid]: 0 };
+        let open = null;
+        const played = !hidden && legs.length > 0;
+        if (played && typeof MatchView !== 'undefined') {
+            const seen = { [aid]: new Set(), [bid]: new Set() };
+            legs.forEach(l => {
+                const e = MatchView.intlEntry(l.h, l.a, l.w, l.y); if (!e) return;
+                e.clients.forEach(c => { const nid = c.side === 'home' ? l.h : l.a; if (seen[nid]) seen[nid].add(c.id); });
+                if (e.clients.length) open = { m: { intl: true, h: l.h, a: l.a, hg: l.hg, ag: l.ag, week: l.w, season: l.y, label: l.c ? compName(l.c) : '', scoreText: `${l.hg}–${l.ag}`, entry: e }, e };
+            });
+            [aid, bid].forEach(id => { if (id) cnt[id] = seen[id].size; });
+        } else if (!hidden) {
+            [aid, bid].forEach(id => { if (id) cnt[id] = this.myCount(id); });
+        }
+        const chip = id => { const n = id ? cnt[id] : 0; return n ? `<span class="br-cnt ${played ? 'br-cnt--on' : 'br-cnt--soon'}">${n}</span>` : '<span class="br-cnt"></span>'; };
         const side = id => {
-            const win = done && t.winner === id;
-            return `<div style="padding:5px 8px;font-size:var(--fs-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;justify-content:space-between;gap:8px;${win ? 'font-weight:var(--weight-semibold);color:#16A34A' : ''}"><span>${this.nation(id)}</span><span>${goals(id)}</span></div>`;
+            const win = !hidden && id && winId && id === winId;
+            const g = hidden || !id ? null : goals[id], p = hidden || !id || !pens ? null : pens[id];
+            const txt = id ? this._brName(id) : (ph || I18n.t('leagues.tbd'));
+            return `<span class="br-side${win ? ' br-win' : ''}${id ? '' : ' br-tbd'}">${chip(id)}<span class="br-name">${txt}</span>${g != null ? `<span class="br-g">${g}${p != null ? `<small> (${p})</small>` : ''}</span>` : ''}</span>`;
         };
-        const pens = t.leg2 && t.leg2.pens ? `<div class="muted" style="font-size:10px;text-align:center">${I18n.t('leagues.pens')} ${t.leg2.pens.h}–${t.leg2.pens.a}</div>` : '';
-        const note = !t.leg1 ? '' : !done ? `<div class="muted" style="font-size:10px;text-align:center">${I18n.t('leagues.leg1')}</div>` : '';
-        return `<div style="border:1px solid rgba(128,128,128,.28);border-radius:8px;overflow:hidden;background:rgba(128,128,128,.06)">${side(t.lo)}<div style="border-top:1px solid rgba(128,128,128,.28)"></div>${side(t.hi)}${pens}${note}</div>`;
+        const mine = (aid && cnt[aid]) || (bid && cnt[bid]);
+        const inner = `${side(aid)}<span class="br-sep"></span>${side(bid)}`;
+        if (open && mine) {
+            const i = MatchView._reg1(open.m);
+            const sideOpen = open.e.clients.some(c => c.side === 'home') ? 'home' : 'away';
+            return `<button type="button" class="br-box br-mine br-tap" onclick="MatchView.open(${i},'${sideOpen}')">${inner}</button>`;
+        }
+        return `<div class="br-box${mine ? ' br-mine' : ''}">${inner}</div>`;
+    },
+    // a single match (tournament rounds, Finals): null = a tie not drawn yet
+    koBox(m, ph) {
+        if (!m) return this._brBox(null, null, {}, null, null, [], false, ph);
+        const done = m.hg != null, hidden = this.hidden(m);
+        const goals = done ? { [m.h]: m.hg, [m.a]: m.ag } : {};
+        const pens = done && m.pens ? { [m.h]: m.pens.h, [m.a]: m.pens.a } : null;
+        return this._brBox(m.h, m.a, goals, pens, done ? Internationals.winnerOf(m) : null, done ? [m] : [], hidden);
+    },
+    // a two-legged tie (Nations League quarter-finals, play-offs): the aggregate once both legs are
+    // in, the first leg's score until then
+    tieBox(t) {
+        if (!t) return this.koBox(null);
+        const legs = [t.leg1, t.leg2].filter(f => f && f.hg != null);
+        const goals = {};
+        legs.forEach(f => { goals[f.h] = (goals[f.h] || 0) + f.hg; goals[f.a] = (goals[f.a] || 0) + f.ag; });
+        const p = t.leg2 && t.leg2.pens ? { [t.leg2.h]: t.leg2.pens.h, [t.leg2.a]: t.leg2.pens.a } : null;
+        const hidden = legs.some(f => this.hidden(f));
+        return this._brBox(t.lo, t.hi, legs.length ? goals : {}, p, t.leg2 && t.leg2.hg != null ? t.winner : null, legs, hidden);
     },
     // League A: quarter-finals (two legs, aggregate) -> semi-finals -> final. The semi-final draw is
     // random, so once it is made the quarter-finals are re-ordered to sit next to their semi-final.
@@ -272,12 +575,7 @@ const IntlScreen = {
             const pos = id => F.sf.findIndex(m => m.h === id || m.a === id) * 2 + (F.sf.some(m => m.h === id) ? 0 : 1);
             qf.sort((a, b) => pos(a.winner) - pos(b.winner));
         }
-        const sfBox = m => {
-            const w = m && m.hg != null ? Internationals.winnerOf(m) : null;
-            const side = id => `<div style="padding:5px 8px;font-size:var(--fs-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;justify-content:space-between;gap:8px;${w && w === id ? 'font-weight:var(--weight-semibold);color:#16A34A' : (id ? '' : 'color:var(--text-secondary)')}"><span>${id ? this.nation(id) : '–'}</span><span>${m && m.hg != null ? (id === m.h ? m.hg : m.ag) : ''}</span></div>`;
-            const tag = m && m.pens ? `<div class="muted" style="font-size:10px;text-align:center">${I18n.t('leagues.pens')} ${m.pens.h}–${m.pens.a}</div>` : '';
-            return `<div style="border:1px solid rgba(128,128,128,.28);border-radius:8px;overflow:hidden;background:rgba(128,128,128,.06)">${side(m && m.h)}<div style="border-top:1px solid rgba(128,128,128,.28)"></div>${side(m && m.a)}${tag}</div>`;
-        };
+        const sfBox = m => this.koBox(m, I18n.t('leagues.qfwinner'));
         const col = (title, cells) => `<div style="display:flex;flex-direction:column;min-width:160px;flex:none"><div style="font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:var(--tracking-caps);color:var(--text-secondary);text-align:center;margin-bottom:8px">${title}</div><div style="display:flex;flex-direction:column;justify-content:space-around;gap:8px;flex:1;min-height:420px">${cells}</div></div>`;
         const host = F && F.host ? ` <span class="muted" style="font-weight:400">· ${I18n.t('intl.hostedBy', { nation: this.nation(F.host) })} · ${I18n.t('leagues.wkShort')} ${INTL_CONFIG.NL_FINALS_WEEK}</span>` : '';
         return `<div class="section-label">${I18n.t('leagues.bracketTab')}${host}</div><div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><div style="display:flex;gap:12px;min-width:max-content;padding:2px 2px 6px">`
@@ -320,15 +618,15 @@ const IntlScreen = {
     },
 
     // ---------------- final tournaments ----------------
-    tournament(S) {
-        const T = S.tour, C = this.COL;
+    tourName(S) { return compName(S.type === 'WORLD_CUP' ? 'INTL_WC' : 'INTL_EURO') + ' ' + (S.year + 1); },
+    // the group stage of a World Cup / EURO (the bracket and the winner are on the Knockouts tab)
+    tourGroups(T) {
+        const C = this.COL;
         let html = `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.tourInfo', { n: T.size, hosts: T.hosts.map(id => this.nation(id)).join(', ') || '–' })}</p>`;
-        if (T.winner && IntlScreen.shown(T)) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: this.tourName(S), nation: this.nation(T.winner) })}</div>`;
-        html += this.bracket(T);
         const thirdsIn = new Set(T.thirds || []), nThirds = T.size === 48 ? 8 : T.size === 24 ? 4 : 0;
         const zone = (r, pos) => pos <= 2 ? C.green : (pos === 3 && nThirds) ? (thirdsIn.size ? (thirdsIn.has(r.id) ? C.green : '') : C.light) : '';
         const hostTag = id => T.hosts.includes(id) ? ` <span class="pill" style="padding:0 5px;font-size:10px">H</span>` : '';
-        html += `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('intl.groupStage')} <span class="muted" style="font-weight:400">· ${I18n.t('leagues.wkShort')} 49–51</span></div>`;
+        html += `<div class="section-label">${I18n.t('intl.groupStage')} <span class="muted" style="font-weight:400">· ${I18n.t('leagues.wkShort')} 49–51</span></div>`;
         html += T.groups.map(g => `<div class="section-label">${I18n.t('intl.groupX', { x: g.id })}</div>${this.groupTable(g, 'rr', zone, hostTag)}${this.groupFixtures(g)}`).join('');
         if (nThirds) {
             const rows = Internationals.crossRank(T.groups.map(g => Object.assign({ g: g.id }, Internationals.standings(g, 'rr')[2])));
@@ -357,41 +655,14 @@ const IntlScreen = {
         cols.push([I18n.t('leagues.qfTab'), pick(K.qf, null, 4)]);
         cols.push([I18n.t('leagues.sfTab'), pick(K.sf, null, 2)]);
         cols.push([I18n.t('leagues.final'), [K.final || null]]);
-        const side = (id, f, win) => `<div style="padding:5px 8px;font-size:var(--fs-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;justify-content:space-between;gap:8px;${win ? 'font-weight:var(--weight-semibold);color:#16A34A' : (id ? '' : 'color:var(--text-secondary)')}"><span>${id ? this.nation(id) : '–'}</span><span>${f && f.hg != null ? (id === f.h ? f.hg : f.ag) : ''}</span></div>`;
-        const box = f => {
-            const w = f ? Internationals.winnerOf(f) : null;
-            const tag = f && f.pens ? `<div class="muted" style="font-size:10px;text-align:center">${I18n.t('leagues.pens')} ${f.pens.h}–${f.pens.a}</div>` : '';
-            return `<div style="border:1px solid rgba(128,128,128,.28);border-radius:8px;overflow:hidden;background:rgba(128,128,128,.06)">${side(f && f.h, f, w && f && w === f.h)}<div style="border-top:1px solid rgba(128,128,128,.28)"></div>${side(f && f.a, f, w && f && w === f.a)}${tag}</div>`;
-        };
+        const box = f => this.koBox(f);
         const tall = T.size === 48 ? 900 : 470;
         const col = ([title, list]) => `<div style="display:flex;flex-direction:column;min-width:160px;flex:none"><div style="font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:var(--tracking-caps);color:var(--text-secondary);text-align:center;margin-bottom:8px">${title}</div><div style="display:flex;flex-direction:column;justify-content:space-around;gap:8px;flex:1;min-height:${tall}px">${list.map(box).join('')}</div></div>`;
         const third = K.third ? `<div class="section-label" style="margin-top:var(--space-3)">${I18n.t('intl.third')}</div><div class="fcard">${this.match(K.third)}</div>` : '';
         return `<div class="section-label">${I18n.t('leagues.bracketTab')}</div><div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><div style="display:flex;gap:12px;min-width:max-content;padding:2px 2px 6px">${cols.map(col).join('')}</div></div>${third}`;
     },
 
-    // ---------------- other confederations ----------------
-    // World Cup places: a placeholder draw by strength until the confederation's own qualifiers exist
-    confQualifying(S, conf) {
-        const C = INTL_CONFIG;
-        if (!S || S.type !== 'WORLD_CUP') {
-            let T = GameState.seasonStartYear; while (Internationals.seasonType(T) !== 'WORLD_CUP') T++;
-            return `<p class="hint">${I18n.t('intl.wcqNone', { comp: compName('INTL_WC'), year: T + 1 })}</p>`;
-        }
-        let html = `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.wcqPending', { direct: C.WC_DIRECT[conf], ic: C.WC_IC_ENTRANTS[conf] || 0, w: C.GROUPS_DONE_WEEK })}</p>`;
-        const hosts = (S.hosts || []).filter(id => Internationals.conf(id) === conf);
-        const H = id => hosts.includes(id) ? ` <span class="pill" style="padding:0 5px;font-size:10px">H</span>` : '';
-        if (!S.wc) return html;
-        html += `<div class="section-label">${I18n.t('intl.wcqDirect')}</div><div class="fcard" style="padding:6px 12px">${(S.wc.direct[conf] || []).map(id => `<div class="frow"><span class="frow__k">${this.nation(id)}${H(id)}</span></div>`).join('')}</div>`;
-        const ic = S.wc.ic, mine = (ic.entrants || []).filter(id => Internationals.conf(id) === conf);
-        if (mine.length) {
-            html += `<div class="section-label">${I18n.t('intl.wcqIcEntrants')}</div><div class="fcard" style="padding:6px 12px">${mine.map(id => `<div class="frow"><span class="frow__k">${this.nation(id)}</span><span class="frow__v">${ic.winners ? (ic.winners.includes(id) ? '✅' : '–') : ''}</span></div>`).join('')}</div>`;
-            html += `<div class="section-label">${I18n.t('intl.icPlayoff')} <span class="muted" style="font-weight:400">· ${I18n.t('intl.weeks', { a: C.LEG1_WEEK, b: C.LEG2_WEEK })}</span></div><div class="fcard">`
-                + (ic.sf ? ic.sf.map(m => this.match(m)).join('') : [[0, 1], [2, 3]].map(([x, y]) => this.match({ h: ic.semis[x], a: ic.semis[y], hg: null })).join(''))
-                + (ic.finals ? `<div class="hint" style="margin:6px 0 2px">${I18n.t('intl.icFinals')}</div>` + ic.finals.map(m => this.match(m)).join('') : `<div class="hint" style="margin:6px 0 2px">${I18n.t('intl.icSeeded', { a: this.nation(ic.seeds[0]), b: this.nation(ic.seeds[1]) })}</div>`)
-                + `</div>`;
-        }
-        return html;
-    },
+    // ---------------- Nations & ranking ----------------
     confTeams(conf) {
         const I = GameState.intl;
         const list = Internationals.sortStrength(NATIONS.filter(n => (conf === 'WORLD' || n.confederation === conf) && !n.suspended).map(n => n.id)).map(id => NATIONS_BY_ID[id]);
@@ -401,8 +672,9 @@ const IntlScreen = {
         return `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.teamsHint', { comp: compName('INTL_WC') })} ${I18n.t('intl.tapNation')}${conf === 'CONCACAF' ? ' ' + I18n.t('intl.nonFifa') : ''}</p><div style="overflow-x:auto"><table class="standings"><thead><tr><th>#</th><th>${I18n.t('intl.nation')}</th><th class="num">${I18n.t('intl.colRep')}</th><th class="num">${I18n.t('intl.colTitles')}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     },
 
-    // ---------------- calendar, hosts, roll of honour ----------------
-    info(conf = 'UEFA') {
+    // ---------------- calendar (dates and hosts), roll of honour ----------------
+    info(conf = 'UEFA') { return this.calendar(conf) + this.honours(conf); },
+    calendar(conf = 'UEFA') {
         const C = INTL_CONFIG, I = GameState.intl, y = GameState.seasonStartYear;
         const type = (typeof Internationals !== 'undefined') ? Internationals.seasonType(y) : null;
         const nl = type === 'NATIONS_LEAGUE';
@@ -420,6 +692,12 @@ const IntlScreen = {
         const show = { WORLD: ['WC'], UEFA: ['EURO'], CONMEBOL: ['COPA'], CONCACAF: ['GOLD'], CAF: ['AFCON', 'ANLF'], AFC: ['AC'], OFC: ['ONC'] }[conf] || [];
         const ups = ((I && typeof Internationals !== 'undefined') ? Internationals.upcomingHosts() : []).filter(u => show.includes(u.key.split('-')[0]));
         if (ups.length) html += `<div class="section-label">${I18n.t('intl.hosts')}</div><div class="fcard">${ups.map(u => `<div class="frow"><span class="frow__k">${compName(({ WC: 'INTL_WC', EURO: 'INTL_EURO', COPA: 'INTL_COPA', GOLD: 'INTL_GOLD', AFCON: 'INTL_AFCON', ANLF: 'INTL_ANL', AC: 'INTL_AC', ONC: 'INTL_ONC' })[u.key.split('-')[0]])} ${u.year}</span><span class="frow__v" style="text-align:right">${u.hosts.map(id => this.nation(id)).join(', ')}</span></div>`).join('')}</div>`;
+        return html || `<p class="hint">${I18n.t('intl.noDates')}</p>`;
+    },
+    // every competition's winners (the real ones from before 2026 first), newest on top
+    honours(conf = 'UEFA') {
+        const I = GameState.intl, uefa = conf === 'UEFA';
+        let html = '';
         const H = I ? I.honours : { NL: [], EURO: [], WC: [] };
         const fin = r => r.final ? `<span class="muted" style="font-size:var(--fs-xs)">${this.nation(r.final.h)} ${this.score(r.final)} ${this.nation(r.final.a)}</span>` : '';
         // the game's winners after the real ones from before 2026 (js/intl-history.js)
@@ -449,28 +727,10 @@ const IntlScreen = {
             html += list(compName('INTL_AFCON'), hist('AFCON', H.AFCON), yr);
             html += list(compName('INTL_ANL'), H.ANL || [], ssn);
         }
-        if (uefa || conf === 'CONMEBOL') html += list(compName('INTL_FINALISSIMA'), hist('FINALISSIMA', H.FINALISSIMA), yr);
+        if (conf === 'WORLD') html += list(compName('INTL_FINALISSIMA'), hist('FINALISSIMA', H.FINALISSIMA), yr);
         return html;
     },
 
-    // ---------------- World: the World Cup itself ----------------
-    worldTabs() {
-        const S = this.season(), t = [], wc = S && S.type === 'WORLD_CUP';
-        if (wc && S.tour) t.push(['tour', this.tourName(S)]);
-        const ic = wc && S.wc && S.wc.ic;
-        if (ic && (ic.sf || ic.finals || ic.semis)) t.push(['icpo', I18n.t('intl.icPlayoff')]);
-        t.push(['teams', I18n.t('intl.tab.worldRanking')]);
-        t.push(['info', I18n.t('intl.tab.info')]);
-        return t;
-    },
-    worldSection(tab) {
-        const S = this.season();
-        if (!GameState.intl) return `<div class="fcard" style="padding:16px"><p class="muted" style="margin:0">${I18n.t('intl.notYet', { season: GameState.seasonLabelFor(INTL_CONFIG.FIRST_SEASON) })}</p></div>` + this.info('WORLD');
-        if (tab === 'tour' && S && S.type === 'WORLD_CUP' && S.tour) return this.tournament(S);
-        if (tab === 'icpo' && S && S.wc && S.wc.ic) return this.icPlayoff(S.wc.ic);
-        if (tab === 'teams') return this.confTeams('WORLD');
-        return `<p class="hint" style="margin-bottom:var(--space-3)"><a href="${Router.link('comphist', 'INTL_WC')}" style="color:var(--info-text)">${I18n.t('intl.wcHistoryLink', { comp: compName('INTL_WC') })}</a></p>` + this.info('WORLD');
-    },
     // the inter-confederation play-off: two semi-finals, then the two seeded teams host the winners
     icPlayoff(ic) {
         let html = `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.icHint', { comp: compName('INTL_WC') })}</p>`;

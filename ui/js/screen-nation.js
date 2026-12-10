@@ -1,7 +1,8 @@
 // ============================================================
 //  A national team (js/intl-callups.js): overview (reputation, skill level, the call-up bands,
 //  titles with the real ones from before 2026, best-ever finishes, past tournaments, your clients
-//  at it) and its matches of the last 104 weeks. Read-only.
+//  at it), its matches of the last 104 weeks, and its real-life records for your clients to break
+//  (Achievements: LeaguesScreen.leagueRecords on the NT_<nation> division, js/league-records.js).
 // ============================================================
 const NationScreen = {
     state: { tab: 'overview', mode: 'season', sort: 'apps', col: 'apps', dir: 'desc' },
@@ -46,12 +47,22 @@ const NationScreen = {
         const n = NATIONS_BY_ID[nid];
         if (!n) { el.innerHTML = `<div class="empty">${I18n.t('nat.unknown')}</div>`; return; }
         if (Router.isFreshNav) this.state.tab = 'overview';
+        // the Achievements tab only for a nation with records (all 218 have some; a created one may not)
+        const recDiv = 'NT_' + nid, hasRec = typeof LeagueRecords !== 'undefined' && LeagueRecords.has(recDiv)
+            && typeof LeaguesScreen !== 'undefined' && !!LeaguesScreen.leagueRecords;
+        if (this.state.tab === 'ach' && !hasRec) this.state.tab = 'overview';
         const tab = this.state.tab;
         const y = GameState.seasonStartYear, rep = Internationals.repAt(nid, y);
         const head = `<div class="flex-row" style="margin-bottom:var(--space-4);gap:10px">${UI.flag(n.name)}<span style="font-size:var(--fs-2xl);font-weight:var(--weight-semibold)">${UI.esc(n.name)}</span></div>
             <p class="hint" style="margin-top:-8px">${IntlScreen.confName(n.confederation)} · ${I18n.t('common.reputation')} ${Math.round(rep)}${Math.round(rep) !== n.reputation ? ` <span class="muted">(${n.reputation})</span>` : ''}${n.fifaMember === false ? ' · ' + I18n.t('nat.nonFifa') : ''}</p>`;
-        const tabs = `<div class="tab-bar tab-bar--sticky" style="margin:var(--space-3) 0 var(--space-4)">${[['overview', I18n.t('nat.tab.overview')], ['matches', I18n.t('nat.tab.matches')], ['clients', I18n.t('club.tab.clients')]].map(([k, l]) => `<button class="tab ${tab === k ? 'is-active' : ''}" onclick="NationScreen.setTab('${nid}','${k}')">${l}</button>`).join('')}</div>`;
-        el.innerHTML = head + tabs + (tab === 'matches' ? this.matchesHTML(nid) : tab === 'clients' ? this.clientsHTML(nid) : this.overviewHTML(nid));
+        const list = [['overview', I18n.t('nat.tab.overview')], ['matches', I18n.t('nat.tab.matches')], ['clients', I18n.t('club.tab.clients')]];
+        if (hasRec) {
+            const n = LeagueRecords.counts(recDiv).claimable;   // the same pill as the league tab: records waiting to be collected
+            list.push(['ach', I18n.t('leagues.achTab') + (n ? ` <span class="pill pill--accent" style="padding:1px 6px">${n}</span>` : '')]);
+        }
+        const tabs = `<div class="tab-bar tab-bar--sticky" style="margin:var(--space-3) 0 var(--space-4);overflow-x:auto;white-space:nowrap">${list.map(([k, l]) => `<button class="tab ${tab === k ? 'is-active' : ''}" onclick="NationScreen.setTab('${nid}','${k}')">${l}</button>`).join('')}</div>`;
+        el.innerHTML = head + tabs + (tab === 'matches' ? this.matchesHTML(nid) : tab === 'clients' ? this.clientsHTML(nid)
+            : tab === 'ach' ? LeaguesScreen.leagueRecords(recDiv) : this.overviewHTML(nid));
     },
     overviewHTML(nid) {
         let html = '';

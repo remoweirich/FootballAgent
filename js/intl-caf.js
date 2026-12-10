@@ -31,7 +31,7 @@ Object.assign(Internationals, {
         if (!S) return;
         const y = S.year, K = this.caf();
         S.caf = S.caf || {};
-        Object.keys(K.cycles).forEach(k => { if (+k.slice(3) < y) delete K.cycles[k]; });
+        Object.keys(K.cycles).forEach(k => { if (+k.slice(3) < y) { if (this._archiveCycle) this._archiveCycle('caf', k, K.cycles[k]); delete K.cycles[k]; } });
         const t = this.cafSeason(y);
         if (t === 'AFCON') S.caf.afq = this._afqDraw(y);
         if (t === 'ANL') S.caf.anl = this._anlDraw(y);

@@ -2,7 +2,7 @@
 // line picking, bond hooks, and the DialogueView flow under a DOM stub.
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const root = require('path').join(__dirname, '..') + '/';
-const engine = ['i18n.js', 'i18n-en.js', 'i18n-de.js', 'storage.js', 'rng.js', 'names-data.js', 'clubs.js', 'players.js', 'game-state.js', 'upgrades.js', 'scouting.js', 'league.js', 'europe-data.js', 'europe.js', 'scouts.js', 'agency.js', 'injuries-data.js', 'simulation.js', 'live-sim-data.js', 'live-sim.js', 'attend.js', 'dialogue-data.js', 'dialogue-data-de.js', 'dialogue.js'];
+const engine = ['i18n.js', 'i18n-en.js', 'i18n-de.js', 'storage.js', 'rng.js', 'names-data.js', 'clubs.js', 'players.js', 'game-state.js', 'upgrades.js', 'scouting.js', 'league.js', 'europe-data.js', 'europe.js', 'scouts.js', 'agency.js', 'injuries-data.js', 'simulation.js', 'live-sim-data.js', 'live-sim.js', 'attend.js', 'personality-data.js', 'dialogue-data.js', 'dialogue-data-de.js', 'dialogue.js'];
 const uiFiles = ['shim.js', 'screen-dialogue.js'];
 function idb() { return { open() { const r = { result: null, onsuccess: null }; setTimeout(() => { r.result = { objectStoreNames: { contains: () => true }, createObjectStore() { return {}; }, transaction() { return { objectStore: () => ({ get() { return {}; }, put() { return {}; }, delete() { return {}; } }) }; } }; if (r.onsuccess) r.onsuccess(); }, 0); return r; } }; }
 const errors = [];
@@ -96,17 +96,28 @@ check('lines: no repeat until pool exhausted (seen log respected)', runv(`
 `));
 
 // ---- complaint scene ----
+// (he volunteered his boyhood club at the tier upgrade above; the standing choices are tested with
+//  that set aside, and the proposal it unlocks right after)
 check('complaint: scene builds with open line and 4 choices at stage 1', runv(`
   P.moraleCase = { dim: 'time', stage: 1, sinceAbsWeek: GameState.absWeek(), promise: null };
   P.morale.time = 40; P._talkCooldownAbs = null; P._linesSeen = [];
+  Dialogue.ensureFacts(P).favClub.discovered = false;
   const s = Dialogue.buildComplaintScene(P);
-  return s && s.open && s.open.text.length > 5 && s.choices.length === 4;
+  return s && s.open && s.open.text.length > 5 && s.choices.map(c => c.key).join(',') === 'listen,promise,pushback,deflect';
 `));
 check('complaint: stage 2 drops promise and deflect', runv(`
   P.moraleCase.stage = 2;
   const s = Dialogue.buildComplaintScene(P);
   P.moraleCase.stage = 1;
   return s.choices.map(c => c.key).sort().join(',') === 'listen,pushback';
+`));
+check('complaint: once you know his boyhood club, a fifth choice appears and names it', runv(`
+  const f = Dialogue.ensureFacts(P); f.favClub.discovered = true;
+  const named = !!Dialogue._favName(f.favClub.clubId);
+  const s = Dialogue.buildComplaintScene(P);
+  const extra = s.choices.find(c => c.key === 'favclub');
+  f.favClub.discovered = false;
+  return !named || (s.choices.length === 5 && extra && extra.label.includes(Dialogue._favName(f.favClub.clubId)) && !/\{/.test(extra.label + extra.say));
 `));
 check('complaint: listen soothes and sets cooldown', runv(`
   const beforeAgent = P.morale.agent = 50;
@@ -154,12 +165,13 @@ check('gift: giveGift returns scene info and adds bond', runv(`
   const r = Agency.giveGift(P, 'small');
   return r.ok && r.scene && r.tier === 'small' && r.diminished === false && P.bond === 12;
 `));
-check('gift: scene builds react line + 2 closes; close matches personality', runv(`
+// (choice fit: praise suits a showman; his primary pole counts double, so it is a GREAT reaction: +3 agent morale)
+check('gift: scene builds react line + 2 closes; the close is scored against his personality', runv(`
   P.personality = { primary: 'showman', secondary: 'loyal', revP: true, revS: false };
   const s = Dialogue.buildGiftScene(P, 'large', false);
-  const beforeAgent = P.morale.agent;
+  P.morale.agent = 60;
   const r = Dialogue.resolveGiftClose(P, 'praise');
-  return s.react && s.react.text.length > 3 && s.choices.length === 2 && r.ok && r.matched && P.morale.agent === beforeAgent + 1;
+  return s.react && s.react.text.length > 3 && s.choices.length === 2 && r.ok && r.matched && r.reaction === 'great' && P.morale.agent === 63;
 `));
 check('gift: diminished mood pulls diminished lines', runv(`
   P._linesSeen = [];

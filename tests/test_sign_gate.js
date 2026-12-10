@@ -56,7 +56,7 @@ vm.runInContext("Clubs.init(); GameState.startNewGame('England','T','A');", sb);
 vm.runInContext(`
     var __gate = false;
     Walkthrough = {
-        SIGN_TERMS: { 1: { wage: 14, sponsor: 12, term: 4 }, 2: { wage: 11, sponsor: 9, term: 5 } },
+        SIGN_TERMS: { 1: { wage: 14, sponsor: 12, term: 4 }, 2: { wage: 11, sponsor: 12, term: 4 } },
         gating: function (n) { return __gate && n === 'signTerms'; },
         signTerms: function (r) { return this.gating('signTerms') ? (this.SIGN_TERMS[r] || null) : null; },
     };
@@ -85,12 +85,26 @@ set(13, 12, 4); check('...a wrong wage blocks', blocked() === true);
 set(14, 11, 4); check('...a wrong sponsor cut blocks', blocked() === true);
 set(14, 12, 5); check('...a wrong term blocks', blocked() === true);
 
-console.log('\n-- round 2 asks for 11 / 9 / 5 --');
+console.log('\n-- round 2 asks for his counter, 11 / 12 / 4 --');
 run("ClientDetail.ctx('wt_wayne').sign.round = 2;");
 set(14, 12, 4);
 check('round 1’s answer no longer passes', blocked() === true);
-set(11, 9, 5);
+set(11, 12, 4);
 check('round 2’s answer passes', blocked() === false);
+
+console.log('\n-- his counter is what the sliders move to, and proposing it signs him --');
+{
+    const r = JSON.parse(run(`__gate = false; ClientDetail.openSign('wt_wayne');
+        var c = ClientDetail.ctx('wt_wayne').sign; c.wage = 25; c.sponsor = 25; c.term = 3; c.round = 1;
+        ClientDetail.proposeSign('wt_wayne');
+        var after = { wage: c.wage, sponsor: c.sponsor, term: c.term };
+        var lim = Agency.maxSignCommissions(__p, 3);
+        var again = Agency.negotiateSign(__p, c.wage, c.sponsor, c.term, c.round);
+        __gate = true;   // the checks below run with the tour gating again
+        return JSON.stringify({ after: after, lim: lim, again: again.status });`));
+    check("after \"too much\", the sliders show HIS terms at the length you offered (not a longer deal's)", r.after.wage === r.lim.wage && r.after.sponsor === r.lim.sponsor && r.after.term === 3);
+    check('...and proposing exactly those is accepted, no further haggling', r.again === 'accept');
+}
 
 console.log('\n-- the numbers match the narration --');
 const en = fs.readFileSync(root + 'ui/js/i18n-en.js', 'utf8').split('\n');
@@ -101,7 +115,7 @@ const quotes = (k, pcts, seasons) => {
     return pcts.every(pc => l.indexOf(pc + '%') >= 0) && l.indexOf(seasons + ' seasons') >= 0;
 };
 check('step one quotes 14 / 12 / 4', quotes('wt.wayne.neg1', [14, 12], 4));
-check('step two quotes 11 / 9 / 5', quotes('wt.wayne.neg2', [11, 9], 5));
+check('step two quotes 11 / 12 / 4', quotes('wt.wayne.neg2', [11, 12], 4));
 
 console.log('\n-- dragging a slider updates the button without re-rendering --');
 // renderSign is deliberately not re-run mid-drag (it would recreate the <input> and the drag jumps)

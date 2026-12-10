@@ -2,7 +2,7 @@
 // referrals) and the settling-in / concierge services.
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const root = require('path').join(__dirname, '..') + '/';
-const engine = ['i18n.js', 'i18n-en.js', 'i18n-de.js', 'storage.js', 'rng.js', 'names-data.js', 'clubs.js', 'players.js', 'game-state.js', 'upgrades.js', 'scouting.js', 'league.js', 'europe-data.js', 'europe.js', 'scouts.js', 'agency.js', 'injuries-data.js', 'simulation.js', 'live-sim-data.js', 'live-sim.js', 'attend.js', 'dialogue-data.js', 'dialogue-data-de.js', 'dialogue.js'];
+const engine = ['i18n.js', 'i18n-en.js', 'i18n-de.js', 'storage.js', 'rng.js', 'names-data.js', 'clubs.js', 'players.js', 'game-state.js', 'upgrades.js', 'scouting.js', 'league.js', 'europe-data.js', 'europe.js', 'scouts.js', 'agency.js', 'injuries-data.js', 'simulation.js', 'live-sim-data.js', 'live-sim.js', 'attend.js', 'personality-data.js', 'dialogue-data.js', 'dialogue-data-de.js', 'dialogue.js'];
 const uiFiles = ['shim.js', 'screen-dialogue.js'];
 function idb() { return { open() { const r = { result: null, onsuccess: null }; setTimeout(() => { r.result = { objectStoreNames: { contains: () => true }, createObjectStore() { return {}; }, transaction() { return { objectStore: () => ({ get() { return {}; }, put() { return {}; }, delete() { return {}; } }) }; } }; if (r.onsuccess) r.onsuccess(); }, 0); return r; } }; }
 const errors = [];
@@ -94,12 +94,15 @@ check('thanks: the gift notes are localised and use the chosen currency symbol',
   I18n.locale = 'en';
   return /Andenken/.test(s1.notes[0]) && /Agenturkosten/.test(s2.notes[0]) && /Ein Umschlag|ein Umschlag/.test(s2.open.text);
 `));
-check('thanks: cherish suits the loyal (+1 bond)', runv(`
+check('thanks: cherish is a great answer for a loyal homebody (+4 bond), banter leaves him cold (+1)', runv(`
   P.personality = { primary: 'loyal', secondary: 'homebody', revP: true, revS: true };
   const scene = { kind: 'moment', momentType: 'thanks', playerId: P.id, extra: { thing: 'a watch' } };
   P.bond = 60;
   const r = Dialogue.resolveMoment(P, scene, 'cherish');
-  return r.ok && P.bond === 61;
+  const great = r.ok && r.reaction === 'great' && P.bond === 64;
+  P.bond = 60;
+  const b = Dialogue.resolveMoment(P, scene, 'banter');
+  return great && b.reaction === 'neutral' && P.bond === 61;
 `));
 
 // ---- invitations ----

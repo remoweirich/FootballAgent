@@ -5,8 +5,9 @@
 //  stay inside the save that earned them.
 //
 //  Main view: the nine country badges with their progress, then three tabs (Records, Titles,
-//  Milestones). A badge opens its country (records per league + titles); a league opens its eight
-//  records, each with the save that broke it first. A full-screen takeover like Achievements, so it
+//  Milestones). A badge opens its country (records per league and of its national team, + titles); a
+//  league or a national team opens its records, each with the save that broke it first. The other
+//  national teams' records sit in a "National teams" group of their own and belong to no badge. A full-screen takeover like Achievements, so it
 //  borrows the Settings shell (set-wrap / set-bar / set-body).
 // ============================================================
 const BadgesScreen = {
@@ -21,7 +22,7 @@ const BadgesScreen = {
         const L = (typeof AchLedger !== 'undefined') ? AchLedger.all() : {};
         const v = this._view;
         let title = I18n.t('start.badges'), body;
-        if (v && v.div) { title = compName(v.div); body = this._divView(v.div, L); }
+        if (v && v.div) { title = LeagueRecords.divName(v.div); body = this._divView(v.div, L); }
         else if (v && v.country) { title = Badges.country(v.country); body = this._countryView(v.country, L); }
         else body = this._main(L);
         document.getElementById('app').innerHTML = `<div class="set-wrap" data-screen="badges">
@@ -51,13 +52,13 @@ const BadgesScreen = {
     },
     _bar(have, total) { return `<div class="bdg-bar"><i style="width:${total ? Math.round(have / total * 100) : 0}%"></i></div>`; },
     _pips(div, L) {
-        const keys = LeagueRecords.order(), on = keys.filter(k => L['lr:' + LeagueRecords.id(div, k)]).length;
+        const keys = LeagueRecords.keysOf(div), on = keys.filter(k => L['lr:' + LeagueRecords.id(div, k)]).length;
         return { on, total: keys.length, html: `<div class="bdg-pips">${keys.map((k, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</div>` };
     },
     _divRow(div, L, from) {
         const p = this._pips(div, L);
         return `<button class="bdg-lg" onclick="BadgesScreen.openDiv('${div}'${from ? `,'${from}'` : ''})">
-            <span class="bdg-lgn"><b>${UI.esc(compName(div))}</b>${p.html}</span>
+            <span class="bdg-lgn"><b>${UI.esc(LeagueRecords.divName(div))}</b>${p.html}</span>
             <span class="bdg-n${p.on === p.total ? ' bdg-n--full' : ''}">${p.on}/${p.total}</span><i class="ti ti-chevron-right bdg-go"></i></button>`;
     },
     _titleRow(id, L) {
@@ -87,13 +88,43 @@ const BadgesScreen = {
         const content = this._tab === 'titles' ? this._titlesTab(L) : this._tab === 'milestones' ? this._milestonesTab(L) : this._recordsTab(L);
         return summary + grid + pills + content;
     },
+    // a country's record rows: its divisions, then its national team
+    _countryDivs(country) {
+        const divs = ((typeof COUNTRY_DIVS !== 'undefined' && COUNTRY_DIVS[country]) || []).filter(d => LeagueRecords.has(d));
+        const nt = Badges.ntDiv(country);
+        return nt ? divs.concat(nt) : divs;
+    },
     _recordsTab(L) {
         return Badges.COUNTRIES.map(([code, country]) => {
-            const divs = ((typeof COUNTRY_DIVS !== 'undefined' && COUNTRY_DIVS[country]) || []).filter(d => LeagueRecords.has(d));
+            const divs = this._countryDivs(country);
             if (!divs.length) return '';
             const p = Badges.progress(code, L);
             return this._label(country, `${p.records.have} / ${p.records.total}`, code) + divs.map(d => this._divRow(d, L, null)).join('');
-        }).join('');
+        }).join('') + this._compRecords(L);
+    },
+    // records collected like the leagues' but part of no badge: the European and international
+    // competitions, and the national teams other than the nine badge countries' (only the ones with
+    // something in the ledger are listed: 209 empty rows would bury the rest; the count is over all)
+    _compRecords(L) {
+        const LR = LeagueRecords, all = LR.divisions().filter(d => !LR.isLeague(d));
+        const comps = all.filter(d => !LR.isNation(d));
+        const mine = new Set(Badges.COUNTRIES.map(([, c]) => Badges.ntDiv(c)).filter(Boolean));
+        const nations = all.filter(d => LR.isNation(d) && !mine.has(d));
+        const count = ids => {
+            let have = 0, total = 0;
+            ids.forEach(d => LR.keysOf(d).forEach(k => { total++; if (L['lr:' + LR.id(d, k)]) have++; }));
+            return `${have} / ${total}`;
+        };
+        const groups = [['europe', comps.filter(d => !LR.isIntl(d))], ['intl', comps.filter(d => LR.isIntl(d))]].map(([g, ids]) => {
+            if (!ids.length) return '';
+            return this._label(I18n.t('bdg.grp.' + g), count(ids)) + ids.map(d => this._divRow(d, L, null)).join('');
+        }).join('') + (comps.length ? `<p class="bdg-note">${I18n.t('bdg.compRecNote')}</p>` : '');
+        if (!nations.length) return groups;
+        const shown = nations.filter(d => LR.keysOf(d).some(k => L['lr:' + LR.id(d, k)]))
+            .sort((a, b) => LR.divName(a).localeCompare(LR.divName(b), I18n.locale || undefined));
+        return groups + this._label(I18n.t('bdg.grp.nat'), count(nations))
+            + (shown.length ? shown.map(d => this._divRow(d, L, null)).join('') : `<p class="bdg-note" style="margin-top:0">${I18n.t('bdg.natNone')}</p>`)
+            + `<p class="bdg-note">${I18n.t('bdg.natNote')}</p>`;
     },
     _titlesTab(L) {
         const card = ids => `<div class="set-group bdg-card-list">${ids.map(id => this._titleRow(id, L)).join('')}</div>`;
@@ -125,28 +156,27 @@ const BadgesScreen = {
     // ---- one country: what its badge still needs ----
     _countryView(code, L) {
         const p = Badges.progress(code, L), country = p.country;
-        const divs = ((typeof COUNTRY_DIVS !== 'undefined' && COUNTRY_DIVS[country]) || []).filter(d => LeagueRecords.has(d));
+        const divs = this._countryDivs(country);
         const hero = `<div class="bdg-hero${p.done ? ' bdg-hero--done' : ''}"><img src="${this.img(code)}" alt="">
             <div><div class="bdg-big">${p.have}<span> / ${p.total}</span></div>${this._bar(p.have, p.total)}
-            <p>${p.done ? I18n.t('bdg.earned') : I18n.t('bdg.countryHint', { country: UI.esc(country) })}</p></div></div>`;
+            <p>${p.kept ? I18n.t('bdg.earnedKept') : p.done ? I18n.t('bdg.earned') : I18n.t('bdg.countryHint', { country: UI.esc(country) })}</p></div></div>`;
         const chips = Badges.titlesOf(country).map(id => {
             const e = L['t:' + id];
             return `<span class="bdg-chip${e ? ' bdg-chip--on' : ''}">${e ? '<i class="ti ti-check"></i>' : ''}${UI.esc(compName(id))}</span>`;
         }).join('');
         return hero
-            + this._label(I18n.t('bdg.leagueRecords'), `${p.records.have} / ${p.records.total}`) + divs.map(d => this._divRow(d, L, code)).join('')
+            + this._label(I18n.t('bdg.recordsHead'), `${p.records.have} / ${p.records.total}`) + divs.map(d => this._divRow(d, L, code)).join('')
             + this._label(I18n.t('bdg.tab.titles'), `${p.titles.have} / ${p.titles.total}`) + `<div class="bdg-chips">${chips}</div>`;
     },
 
-    // ---- one league: its eight records, and the save that broke each first ----
+    // ---- one league, competition or national team: its records, and the save that broke each first ----
     _divView(div, L) {
         const D = LeagueRecords.data()[div] || {}, p = this._pips(div, L);
-        const groups = [['allTime', ['apps', 'goals', 'assists', 'cs', 'titles']], ['season', ['goalsSeason', 'assistsSeason', 'csSeason']]];
         const head = `<div class="bdg-sum"><div class="bdg-big">${p.on}<span> / ${I18n.t('bdg.ofRecords', { total: p.total })}</span></div>${this._bar(p.on, p.total)}</div>`;
-        return head + groups.map(([g, keys]) => this._label(I18n.t('lr.grp.' + g)) + `<div class="set-group bdg-card-list">${keys.filter(k => k in D).map(k => {
+        return head + LeagueRecords.groups(div).map(g => this._label(g.label) + `<div class="set-group bdg-card-list">${g.keys.map(k => {
             const e = L['lr:' + LeagueRecords.id(div, k)];
             return `<div class="bdg-it${e ? ' bdg-it--on' : ''}"><span class="bdg-ck">${e ? '<i class="ti ti-check"></i>' : ''}</span>
-                <span class="bdg-tm"><b>${I18n.t('lr.type.' + (LeagueRecords.SEASON_KEYS[k] || k))}</b><span>${e ? this._first(e) : I18n.t('bdg.notBroken')}</span></span>
+                <span class="bdg-tm"><b>${I18n.t(LeagueRecords.rowKey(div, k))}</b><span>${e ? this._first(e) : I18n.t('bdg.notBroken')}</span></span>
                 <span class="bdg-rv">${D[k]}</span></div>`;
         }).join('')}</div>`).join('') + `<p class="bdg-note">${I18n.t('bdg.divNote')}</p>`;
     },

@@ -25,7 +25,8 @@ run(`Rng.seed(5); Clubs.init(); GameState.startNewGame('Netherlands', 'T', 'A');
 // ---- 4. the dressing room ----
 const room = JSON.parse(run(`
     var lines = DIALOGUE_DATA.checkin.filter(function (r) { return r.beat === 'reply' && r.choice === 'q-room'; });
-    var unclassified = lines.filter(function (r) { return !Dialogue.ROOM_MORALE[r.id]; }).map(function (r) { return r.id; });
+    // (the range is two columns of the workbook now, moraleMin and moraleMax; it used to be Dialogue.ROOM_MORALE)
+    var unclassified = lines.filter(function (r) { return typeof r.moraleMin !== 'number' || typeof r.moraleMax !== 'number'; }).map(function (r) { return r.id; });
     var p = GameState.players.find(function (x) { return x.clubId; }); p.agentId = 'me'; Dialogue.ensureFacts(p);
     var said = function (club, trait) {
         p.morale = PlayerGen.freshMorale(); p.morale.club = club;

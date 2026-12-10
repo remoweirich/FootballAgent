@@ -38,10 +38,11 @@ const ch = run(`var p = GameState.players.find(function (q) { return q.position 
     p.injProne = 10; p.lastInjury = null; p._weekApps = 20; r.cap = Sim._injuryChance(p);
     return r;`);
 const near = (a, b) => Math.abs(a - b) < 1e-9;
-check('no match: 1.2% a week (training only)', near(ch.train, 0.012), ch);
-check('one appearance: 4.2% a week', near(ch.match, 0.042), ch);
-check('a keeper with one appearance: 0.55x (2.31%)', near(ch.gk, 0.042 * 0.55), ch);
-check('within 8 weeks of returning: x1.5; after that: back to normal', near(ch.win, 0.063) && near(ch.after, 0.042), ch);
+// the real-world rates (1.2% + 3.0%) cut by a third in the Dec 2026 playtest
+check('no match: 0.8% a week (training only)', near(ch.train, 0.008), ch);
+check('one appearance: 2.8% a week', near(ch.match, 0.028), ch);
+check('a keeper with one appearance: 0.55x (1.54%)', near(ch.gk, 0.028 * 0.55), ch);
+check('within 8 weeks of returning: x1.5; after that: back to normal', near(ch.win, 0.042) && near(ch.after, 0.028), ch);
 check('the chance never goes above 50%', ch.cap === 0.5, ch);
 
 // ---- the re-injury window favours the same body area ----

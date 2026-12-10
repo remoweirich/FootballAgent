@@ -21,9 +21,9 @@ const LeaguesScreen = {
         const country = this.state.country, isEurope = country === 'Europe';
         let tabs;
         if (country === 'International') {
+            // the tab row is World + the confederations; the competition is picked below it
             tabs = IntlScreen.tabs();
-            if (this.state.intlAutoTab !== false || !tabs.some(([k]) => k === this.state.tab)) this.state.tab = IntlScreen.defaultTab();
-            if (!tabs.some(([k]) => k === this.state.tab)) this.state.tab = tabs[0][0];
+            this.state.tab = IntlScreen.defaultTab();
         } else if (isEurope) {
             tabs = this.euPhaseTabs();
             if (this.state.euAutoTab) this.state.tab = this.euCurrentDefault();          // follow the live phase
@@ -43,8 +43,15 @@ const LeaguesScreen = {
         <div id="lgSection"></div>`;
         this.renderSection();
     },
-    setCountry(c) { this.state.country = c; this.state.tab = (c === 'Europe' || c === 'International') ? null : 'tables'; this.state.division = null; this.state.euAutoTab = true; this.state.intlAutoTab = true; Router.refresh(); },
-    setTab(t) { this.state.tab = t; if (this.state.country === 'Europe') this.state.euAutoTab = false; if (this.state.country === 'International') this.state.intlAutoTab = false; Router.refresh(); },   // a manual pick stops auto-following the phase
+    setCountry(c) {
+        this.state.country = c; this.state.tab = (c === 'Europe' || c === 'International') ? null : 'tables'; this.state.division = null; this.state.euAutoTab = true;
+        if (c === 'International' && typeof IntlScreen !== 'undefined') IntlScreen.resetPicks();   // follow what is being played again
+        Router.refresh();
+    },
+    setTab(t) {
+        if (this.state.country === 'International' && typeof IntlScreen !== 'undefined') { IntlScreen.setConf(t); return; }
+        this.state.tab = t; if (this.state.country === 'Europe') this.state.euAutoTab = false; Router.refresh();   // a manual pick stops auto-following the phase
+    },   // a manual pick stops auto-following the phase
     setDivision(d) { this.state.division = d; this.state.leagueMd = null; this.renderSection(); },
     setLeagueView(v) { this.state.leagueView = v; this.state.leagueMd = null; this.renderSection(); },
     setLeagueMd(n) { this.state.leagueMd = n; this.renderSection(); },
@@ -77,7 +84,7 @@ const LeaguesScreen = {
         if (country === 'Europe') {
             body.innerHTML = this.europeSection();
         } else if (country === 'International') {
-            body.innerHTML = IntlScreen.section(tab);
+            body.innerHTML = IntlScreen.section();
         } else if (tab === 'tables') {
             const divs = COUNTRY_DIVS[country];
             if (!divs.includes(this.state.division)) this.state.division = divs[0];
@@ -395,21 +402,23 @@ const LeaguesScreen = {
     setLgStat(k) { const v = this.STAT_VIEWS[k]; this.state.lgStat = { stat: k, col: v ? v[1] : 'goals', dir: 'desc' }; this.renderSection(); },
     sortLgStat(col) { GridTable.nextSort(this.state.lgStat, col); this.renderSection(); },
 
-    // ---- Achievements tab: the league's real-life records, for your clients to break ----
-    // All-time records add up a client's whole career in this division; season records this season's.
-    // Each broken record pays +1 Prestige, collected here (js/league-records.js).
-    LR_GROUPS: [['allTime', ['apps', 'goals', 'assists', 'cs', 'titles']], ['season', ['goalsSeason', 'assistsSeason', 'csSeason']]],
+    // ---- Achievements tab: the real-life records of a league, a competition or a national team, for
+    // your clients to break (js/league-records.js). All-time records add up a client's whole career
+    // there; season records his best season. Each broken record pays +1 reputation, collected here.
+    // The national team's tab on the Nation screen is this same function (NT_<nation> divisions).
     LR_ICONS: { apps: 'ti-shirt', goals: 'ti-target-arrow', assists: 'ti-send', cs: 'ti-shield-check', titles: 'ti-trophy',
-        goalsSeason: 'ti-target-arrow', assistsSeason: 'ti-send', csSeason: 'ti-shield-check' },
+        goalsSeason: 'ti-target-arrow', assistsSeason: 'ti-send', csSeason: 'ti-shield-check',
+        caps: 'ti-shirt', wcGoals: 'ti-target-arrow', wcAssists: 'ti-send', contGoals: 'ti-target-arrow', contAssists: 'ti-send' },
     leagueRecords(div) {
         const LR = LeagueRecords, D = LR.data()[div]; if (!D) return '';
+        const nat = LR.isNation(div), natClients = nat && typeof Agency !== 'undefined' ? LR._clientsFor(div, Agency.clients()).length : 0;
         const s = LR.state(), best = LR.best(div), c = LR.counts(div), full = LR.prestigeFull();
         const pct = c.total ? Math.round(c.broken / c.total * 100) : 0;
         const claimIds = LR.claimable(div);
         const head = `<div class="lr-head">
             <div class="lr-prog"><div class="lr-bar"><span style="width:${pct}%"></span></div>
             <span class="lr-progtxt">${I18n.t('lr.progress', { n: c.broken, total: c.total })}</span></div>
-            <p class="lr-intro">${I18n.t('lr.intro')}</p>
+            <p class="lr-intro">${I18n.t(nat ? 'lr.introNat' : LR.isLeague(div) ? 'lr.intro' : 'lr.introComp')}</p>
             ${claimIds.length > 1 && !full ? `<button class="btn btn--primary" style="width:100%;margin-top:var(--space-2)" onclick="LeaguesScreen.collectAllRecords('${div}')"><i class="ti ti-sparkles"></i>${I18n.t('lr.collectAll', { n: claimIds.length })}</button>` : ''}
             ${claimIds.length && full ? `<p class="lr-full"><i class="ti ti-info-circle"></i> ${I18n.t('lr.fullHint', { cap: Agency.PRESTIGE_CAP })}</p>` : ''}
         </div>`;
@@ -421,14 +430,18 @@ const LeaguesScreen = {
                 // the record is now a client's: his number, and what the real one was
                 lines.push(`<span class="lr-who lr-who--held"><i class="ti ti-award"></i>${I18n.t('lr.heldBy', { name: UI.esc(br.name), season: GameState.seasonLabelFor(br.year) })}</span>`);
                 lines.push(`<span class="lr-real">${I18n.t('lr.realWas', { v: rec.real })}</span>`);
+            } else if (rec.real === 0) {
+                // nobody has done it yet: whoever does it first sets the record
+                lines.push(`<span class="lr-real">${I18n.t('lr.zeroRecord')}</span>`);
             } else if (rec.name) {
                 lines.push(`<span class="lr-real">${UI.esc(this.lrHolders(rec.name))}</span>`);
             }
             if (chaser) {
-                const w = Math.min(100, Math.round(chaser.v / rec.v * 100));
+                const w = rec.v > 0 ? Math.min(100, Math.round(chaser.v / rec.v * 100)) : 100;
                 lines.push(`<span class="lr-who"><a href="${Router.link('client', chaser.p.id)}">${UI.esc(chaser.p.name)}</a> · ${chaser.v} / ${rec.v}</span><span class="lr-mini"><span style="width:${w}%"></span></span>`);
             } else if (!br) {
-                lines.push(`<span class="lr-who lr-who--none">${I18n.t('lr.noClient')}</span>`);
+                // a national team: only when none of your clients plays for it (one who does, at 0 so far, is no news)
+                if (!nat || !natClients) lines.push(`<span class="lr-who lr-who--none">${I18n.t(nat ? 'lr.noClientNat' : 'lr.noClient')}</span>`);
             }
             const right = !br ? `<span class="lr-reward">+${LR.REWARD} <i class="ti ti-star"></i></span>`
                 : got ? `<span class="lr-done"><i class="ti ti-circle-check"></i>${I18n.t('lr.collected')}</span>`
@@ -439,9 +452,12 @@ const LeaguesScreen = {
                 <div class="lr-main"><div class="lr-name">${I18n.t(labelKey)}</div>${lines.join('')}</div>
                 <div class="lr-side"><span class="lr-target">${rec.v}</span>${right}</div></div>`;
         };
-        const groups = this.LR_GROUPS.map(([g, keys]) => `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('lr.grp.' + g)}</div>
-            <div class="card lr-card">${keys.filter(k => k in D).map(k => row(k, 'lr.type.' + (LR.SEASON_KEYS[k] || k))).join('')}</div>`).join('');
-        return head + groups + `<p class="hint" style="margin-top:var(--space-3)">${I18n.t('lr.hint')}</p>`;
+        const groups = LR.groups(div).map(g => `<div class="section-label" style="margin-top:var(--space-4)">${UI.esc(g.label)}</div>
+            <div class="card lr-card">${g.keys.map(k => row(k, LR.rowKey(div, k))).join('')}</div>`).join('');
+        const cup = nat ? LR.contCupOf(LR.nationOf(div)) : null;
+        const hint = nat ? I18n.t('lr.hintNat', { wc: compName('INTL_WC'), cup: cup ? compName(cup) : '' })
+            : I18n.t(LR.isLeague(div) ? 'lr.hint' : LR.isIntl(div) ? 'lr.hintIntl' : 'lr.hintComp');
+        return head + groups + `<p class="hint" style="margin-top:var(--space-3)">${hint}</p>`;
     },
     // an imported holder line ("A, B, C, D") kept to two names: "A, B +2"
     lrHolders(str) {
@@ -449,17 +465,22 @@ const LeaguesScreen = {
         return names.length > 2 ? names.slice(0, 2).join(', ') + ' +' + (names.length - 2) : names.join(', ');
     },
     // only #lgSection is redrawn, so the screen keeps its scroll position; the row turning to
-    // "Collected" (and the Prestige count on the Reputation screen) is the feedback
+    // "Collected" (and the Prestige count on the Reputation screen) is the feedback. A national team's
+    // records sit on the Nation screen instead: Router.refresh redraws it where it was scrolled to.
     collectRecord(div, key) {
         const r = LeagueRecords.collect(div, key);
         if (r.ok) { GameState.save(); if (typeof Sound !== 'undefined') Sound.play('cash'); }
-        this.renderSection();
+        this._redrawRecords(div);
     },
     collectAllRecords(div) {
         let n = 0;
         LeagueRecords.claimable(div).forEach(id => { if (LeagueRecords.collect(div, id.split(':')[1]).ok) n++; });
         if (n) { GameState.save(); if (typeof Sound !== 'undefined') Sound.play('cash'); }
-        this.renderSection();
+        this._redrawRecords(div);
+    },
+    _redrawRecords(div) {
+        if (LeagueRecords.isNation(div) || !document.getElementById('lgSection')) Router.refresh();
+        else this.renderSection();
     },
 
     // ---- bracket boxes: both sides of a tie, the winner in green, each with its goals ----
@@ -707,7 +728,11 @@ const LeaguesScreen = {
             if (c.ko.final) t.push(['final', I18n.t('leagues.finalTab')]);
             if (c.ko.r16) t.push(['bracket', I18n.t('leagues.bracketTab')]);
         }
-        return t.length ? t : [['qual', I18n.t('leagues.qualifiersTab')]];
+        if (!t.length) t.push(['qual', I18n.t('leagues.qualifiersTab')]);
+        // the competition's real-life records (js/intl-records-data.js), whatever stage it is at
+        const comp = this.state.euComp || 'UCL';
+        if (typeof LeagueRecords !== 'undefined' && LeagueRecords.has(comp)) t.push(['ach', I18n.t('leagues.achTab') + this.countPill(LeagueRecords.counts(comp).claimable)]);
+        return t;
     },
     euDefaultTab(c) {   // the current stage: latest knockout round, else the league phase, else qualifying
         if (c.ko) { for (const k of ['final', 'sf', 'qf', 'r16', 'po']) if (c.ko[k]) return k; }
@@ -724,6 +749,7 @@ const LeaguesScreen = {
             case 'sf': return this.euRound(c, 'sf', I18n.t('leagues.sfTab'), this._euCal('SF', 44));
             case 'final': return this.euFinalView(c);
             case 'bracket': return this.euBracketTree(c);
+            case 'ach': return this.leagueRecords(comp);
             case 'qual': default: {
                 const firstWk = (typeof EUROPE_DATA !== 'undefined' && EUROPE_DATA.qualifying[comp] && EUROPE_DATA.qualifying[comp].rounds[0] && EUROPE_DATA.qualifying[comp].rounds[0].week) || 1;
                 return `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('leagues.euBlurb.' + comp)}</p>` + (this.euQualifying(c) || `<p class="hint">${I18n.t('leagues.qualBegins', { wk: firstWk })}</p>`);

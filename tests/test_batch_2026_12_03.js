@@ -58,8 +58,8 @@ const keys = J(`var A = { id: 'a1', name: 'Müller' }, B = { id: 'b1', name: 'Me
     ];
     return JSON.stringify(LiveSim.keyEvents(ev));`);
 const kk = keys.map(k => `${k.minute}${k.side[0]}:${k.type}:${k.name || '-'}:${k.assist || '-'}`).join(' ');
-check('key moments: named scorer + assistant, an anonymous goal gets a standalone assist pinned to it, a saved client kick reads as a miss for the taker AND a save for the client keeper, subs listed, an own goal counts for the other side',
-    kk === '34h:goal:Müller:Meier 38h:goal:-:Meier 42a:penmiss:Peter:- 42h:pensave:Beck:- 70h:sub:Müller:- 83h:goal:Müller:- 88h:og:Peter:-', kk);
+check('key moments: named scorer + assistant, an anonymous goal gets a standalone assist pinned to it, a saved client kick reads as saved for the taker AND a save for the client keeper, subs listed, an own goal counts for the other side',
+    kk === '34h:goal:Müller:Meier 38h:goal:-:Meier 42a:pensaved:Peter:- 42h:pensave:Beck:- 70h:sub:Müller:- 83h:goal:Müller:- 88h:og:Peter:-', kk);
 
 // a report nobody watched never moves an anonymous team goal to a client (nothing would bank it)
 const noadj = J(`var c = __client('ST'), d = __client('ST'), club = Clubs.getClubById(c.clubId), opp = Clubs.allClubs.find(function (x) { return x.id !== c.clubId && x.tier === 1; });

@@ -2,7 +2,7 @@
 // ambitions, career-moment scenes and their detection hooks.
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const root = require('path').join(__dirname, '..') + '/';
-const engine = ['i18n.js', 'i18n-en.js', 'i18n-de.js', 'storage.js', 'rng.js', 'names-data.js', 'clubs.js', 'players.js', 'game-state.js', 'upgrades.js', 'scouting.js', 'league.js', 'europe-data.js', 'europe.js', 'scouts.js', 'agency.js', 'injuries-data.js', 'simulation.js', 'live-sim-data.js', 'live-sim.js', 'attend.js', 'dialogue-data.js', 'dialogue-data-de.js', 'dialogue.js'];
+const engine = ['i18n.js', 'i18n-en.js', 'i18n-de.js', 'storage.js', 'rng.js', 'names-data.js', 'clubs.js', 'players.js', 'game-state.js', 'upgrades.js', 'scouting.js', 'league.js', 'europe-data.js', 'europe.js', 'scouts.js', 'agency.js', 'injuries-data.js', 'simulation.js', 'live-sim-data.js', 'live-sim.js', 'attend.js', 'personality-data.js', 'dialogue-data.js', 'dialogue-data-de.js', 'dialogue.js'];
 const uiFiles = ['shim.js', 'screen-dialogue.js'];
 function idb() { return { open() { const r = { result: null, onsuccess: null }; setTimeout(() => { r.result = { objectStoreNames: { contains: () => true }, createObjectStore() { return {}; }, transaction() { return { objectStore: () => ({ get() { return {}; }, put() { return {}; }, delete() { return {}; } }) }; } }; if (r.onsuccess) r.onsuccess(); }, 0); return r; } }; }
 const errors = [];
@@ -219,15 +219,25 @@ check('injury: visiting in person earns +3 bond; scene fills {weeks}', runv(`
 `));
 
 // ---- moment resolution matching ----
-check('moment: praise suits a showman (+2 bond), modest suits him less (+1)', runv(`
+check('moment: praise is a great call for a showman (+4 bond), a low-key word an awful one (-2)', runv(`
   P.personality = { primary: 'showman', secondary: 'loyal', revP: true, revS: true };
   const scene = { kind: 'moment', momentType: 'hattrick', playerId: P.id, extra: {} };
   P.bond = 30;
-  Dialogue.resolveMoment(P, scene, 'praise');
-  const praised = P.bond === 32;
+  const a = Dialogue.resolveMoment(P, scene, 'praise');
+  const praised = P.bond === 34 && a.reaction === 'great';
   P.bond = 30;
-  Dialogue.resolveMoment(P, scene, 'modest');
-  return praised && P.bond === 31;
+  const b = Dialogue.resolveMoment(P, scene, 'modest');
+  return praised && P.bond === 28 && b.reaction === 'awful';
+`));
+check('moment: a secondary pole alone makes it good or bad, not great or awful', runv(`
+  P.personality = { primary: 'loyal', secondary: 'showman', revP: true, revS: true };
+  const scene = { kind: 'moment', momentType: 'hattrick', playerId: P.id, extra: {} };
+  P.bond = 30;
+  const a = Dialogue.resolveMoment(P, scene, 'praise');
+  const good = P.bond === 32 && a.reaction === 'good';
+  P.bond = 30;
+  const b = Dialogue.resolveMoment(P, scene, 'modest');
+  return good && P.bond === 30 && b.reaction === 'bad';
 `));
 
 // ---- volunteered facts on tier upgrade ----

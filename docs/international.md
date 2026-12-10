@@ -9,10 +9,30 @@ qualifies for the World Cup through them. It starts in **2026-27** (after the 20
 | `js/intl-config.js` | **Every number**: weeks, slots, allocations, hosts, pairings |
 | `js/internationals.js` | The engine (`Internationals`), UEFA |
 | `js/intl-americas.js`, `js/intl-caf.js`, `js/intl-afc.js` | The Americas, Africa, Asia and Oceania |
+| `js/intl-editions.js` | Each competition's current or last edition (`Internationals.edition`), and the archive that keeps the last one |
 | `ui/js/screen-intl.js` (+ `-americas`, `-caf`, `-asia`) | Competitions > International (read-only) |
 | `tests/test_internationals.js`, `test_intl_americas.js`, `test_intl_caf.js`, `test_intl_afc.js`, `test_intl_screen.js` | 22 seasons in strict mode, every host scenario, saves, the screen |
 
 The calendar weeks around it are in `docs/international-football-spec.md`.
+
+## Editions and the screen (`js/intl-editions.js`, `ui/js/screen-intl.js`)
+
+Competitions > International is laid out like a country: the tab row is **World** and the six
+confederations; a picker below lists that tab's competitions (each with its edition and *Live* /
+*Last edition*), then *Nations & ranking*, *Calendar* and *Honours*. A competition has the view tabs
+[first stage: Groups / Leagues / Zones / Table / Rounds] · [Knockouts / Play-offs / Finals, once
+drawn] · Stats · Achievements (only if `js/intl-records-data.js` has it) · Nations.
+
+`Internationals.EDITIONS` says, per competition, where its edition lives (a season's part, or a
+World Cup cycle's) and when it is over. `Internationals.edition(code)` returns `{ E, year, archived }`:
+E holds only that competition's part, shaped like its season or cycle (E.tour, E.am.copa, E.cm, ...).
+
+Only the **last edition** of a competition keeps its full details. Seasons keep the current and the
+previous one, cycles until their World Cup; when one is pruned, every edition on it that is still the
+newest of its competition is copied to `I.arc[code]` (`_archiveSeason` / `_archiveCycle`), and that copy
+is dropped the week its next edition exists (`_sweepArchive`, at the start of every week). So a World
+Cup stays viewable for four years and goes when the next one is drawn. Honours, `I.fin` and the
+players' international records are kept for good, as before.
 
 ## Nations (`js/nations.js`)
 

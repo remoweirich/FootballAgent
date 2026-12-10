@@ -516,11 +516,15 @@ const Agency = {
                 : I18n.t('nego.sign.wageLong');
         else
             msg = I18n.t('nego.sign.sponsorOnly');
+        // He names the terms he WILL sign for at the length you offered, and means it: proposing
+        // exactly these (or less) is accepted next round, since his ceiling is deterministic.
+        const cw = Math.min(wage, Math.max(0, Math.round(max.wage))), cs = Math.min(sponsor, Math.max(0, Math.round(max.sponsor)));
+        msg += ' ' + I18n.t('nego.sign.offer', { wage: cw, sponsor: cs, yrs: this.yrs(term) });
         return {
             status: 'counter', message: msg,
             counter: {
-                wage: Math.min(wage, Math.max(0, Math.round(max.wage))),
-                sponsor: Math.min(sponsor, Math.max(0, Math.round(max.sponsor))),
+                wage: cw,
+                sponsor: cs,
                 term,
                 suggestTerm,
                 suggestWage: Math.min(wage, m2.wage),
@@ -591,6 +595,7 @@ const Agency = {
         p.repUntilSeason = GameState.seasonStartYear + term; p.repExpired = false;
         p.knownToAgent = true; p.everClient = true; p.dismissedTalent = false;
         p._signedAbs = GameState.absWeek();   // his first 52 weeks with you: wage morale never dips (see Sim._morale)
+        if (typeof Dialogue !== 'undefined' && Dialogue.rollHint) Dialogue.rollHint(p);   // the first impression (his diary)
         // was he already an international when he joined? (the call-up mail's NEW tag; js/intl-callups.js)
         if (p._intlPrior == null && typeof Internationals !== 'undefined' && Internationals.estimatePriorCaps) p._intlPrior = Internationals.estimatePriorCaps(p);
         if (!p.history) p.history = { ability: [], wage: [], fees: [] };
@@ -1131,28 +1136,46 @@ const Agency = {
         const role = offer.role || 'starter', RT = offer.loan ? K.loanRole : K.role, rw = RT[role] != null ? RT[role] : 0;
         if (rw < 0) add('bench', rw * this.clubFit(p, toClub, { role, wage: offer.wage, fresh: true }).patience);
         else if (rw > 0 && (offer.loan || !['key', 'starter'].includes(p.squadRole))) add('starter', rw);   // a loan is for games
-        // the pay (a loan doesn't change it)
+        // the pay (a loan doesn't change it); it weighs a little more with a man who plays for the money
+        const D = (typeof Dialogue !== 'undefined') ? Dialogue : null;
         if (!offer.loan && offer.wage && p.wage) {
-            const ratio = offer.wage / Math.max(1, p.wage);
-            add(ratio >= 1 ? 'payUp' : 'payDown', ratio >= 1 ? Math.min(2.5, (ratio - 1) * K.pay) : Math.max(-3, (ratio - 1) * K.pay));
+            const ratio = offer.wage / Math.max(1, p.wage), pw = D ? D.traitMult(p, 'offerPayWeight') : 1;
+            add(ratio >= 1 ? 'payUp' : 'payDown', (ratio >= 1 ? Math.min(2.5, (ratio - 1) * K.pay) : Math.max(-3, (ratio - 1) * K.pay)) * pw);
+        }
+        // the length of the deal, when one is on the table: a long contract suits a man who wants to put
+        // down roots and ties down one who wants to keep moving; a short one the reverse. Counted in the
+        // stars but never named among the reasons (the key starts with an underscore).
+        if (!offer.loan && offer.term && D) {
+            const pref = D.traitDelta(p, 'contractLengthLong'), T = (typeof PERSONALITY !== 'undefined') ? PERSONALITY : { TERM_LONG: 4, TERM_SHORT: 2, TERM_SCORE: 6 };
+            if (pref) add('_term', (offer.term >= T.TERM_LONG ? pref : offer.term <= T.TERM_SHORT ? -pref : 0) * T.TERM_SCORE);
         }
         // abroad
         const home = cur ? cur.country : (p.facts && p.facts.home);
         // abroad: a homebody would rather not (half as much for a giant), unless it is exactly where his dream points
-        if (home && toClub.country !== home && !servesAmbition) {
-            if (typeof Dialogue !== 'undefined' && Dialogue.hasTrait(p, 'homebody')) add('abroad', elite ? K.homebody / 2 : K.homebody);
-            else if (typeof Dialogue !== 'undefined' && Dialogue.hasTrait(p, 'adventurer')) add('adventure', 1);
+        if (home && toClub.country !== home && !servesAmbition && D) {
+            // (the numbers live in PERSONALITY_EFFECTS.abroadOffer; a harness without that table keeps the old rule)
+            const ab = D._effect('abroadOffer') ? D.traitFlat(p, 'abroadOffer') : (D.hasTrait(p, 'homebody') ? K.homebody : D.hasTrait(p, 'adventurer') ? 1 : null);
+            if (ab != null && ab < 0) add('abroad', elite ? ab / 2 : ab);
+            else if (ab != null && ab > 0) add('adventure', ab);
         }
         // he wants out where he is
         if (p.morale && (p.morale.club < 35 || p.morale.time < 35)) add('wantsOut', 1);
+        // you talked to him about it ("Ask his opinion", Dialogue.resolveOpinion): stars he warmed or cooled by
+        if (offer.adj) add('_talk', offer.adj * (K.stars.hi - K.stars.lo) / 3);
         const score = parts.reduce((s, x) => s + x.w, 0);
         const S = K.stars, t = Math.max(0, Math.min(1, (score - S.lo) / (S.hi - S.lo)));
         const stars = Math.round((2 + t * 3) * 2) / 2;
-        const reasons = parts.filter(x => Math.abs(x.w) >= 0.4).sort((x, y) => Math.abs(y.w) - Math.abs(x.w)).slice(0, 2).map(x => x.key);
+        const reasons = parts.filter(x => Math.abs(x.w) >= 0.4 && x.key.charAt(0) !== '_').sort((x, y) => Math.abs(y.w) - Math.abs(x.w)).slice(0, 2).map(x => x.key);
         return { stars, score: Math.round(score * 10) / 10, reasons };
     },
     // the multiplier on a week on the bench at his current club (1 = as before)
-    benchPatience(p) { return this.clubFit(p, Clubs.getClubById(effectiveClubId(p))).patience; },
+    // A humble man takes the bench a little better (PERSONALITY_EFFECTS.benchPatience): more patience
+    // is a SMALLER multiplier on the weekly bench tick, so the trait divides.
+    benchPatience(p) {
+        const base = this.clubFit(p, Clubs.getClubById(effectiveClubId(p))).patience;
+        const t = (typeof Dialogue !== 'undefined') ? Dialogue.traitMult(p, 'benchPatience') : 1;
+        return t === 1 ? base : Math.max(this.FIT.min, Math.min(this.FIT.max, base / t));
+    },
     // Transfer-listed: his club will sell, and the market reads his recent season (rating). The band sets how
     // much likelier a bid is (x the normal weekly chance, during the windows), which clubs bid (relative to his
     // ability; hi null = the usual ceiling) and the price his club accepts (x his value). Too few games for a
@@ -1285,6 +1308,15 @@ const Agency = {
         const w = PlayerGen.wageFor(p.ability, lvl) * clubWageMult(like);
         return Math.max(30, Math.min(w, this.clubWageCap(like)));
     },
+    // What HE thinks he is worth, which is what his wage morale measures his pay against: the market wage,
+    // shaded by temperament (PERSONALITY_EFFECTS.wageAsk: a showman or a mercenary rates himself higher,
+    // a humble man lower) and, at the club he is already at, by loyalty (renewalAtClub: a loyal man asks
+    // less of his own club).
+    wageAskMult(p, club) {
+        if (typeof Dialogue === 'undefined') return 1;
+        return Dialogue.traitMult(p, 'wageAsk') * ((club && p.clubId === club.id) ? Dialogue.traitMult(p, 'renewalAtClub') : 1);
+    },
+    wageExpect(p, club) { return this.marketWage(p, club) * this.wageAskMult(p, club); },
     // A club's wage budget for ONE player: what its reputation (and its league's money) can pay,
     // however good he becomes. A level-wage multiple: 2x below rep 70 (squads top out at ~1.4x),
     // climbing to 3.5x at 80 and 4.5x at 90, so the elite clubs have far deeper pockets. It follows
@@ -1792,7 +1824,7 @@ const Agency = {
     // closes an open moraleCase if its promise matches one of the just-fulfilled types
     _checkPromiseKeptBondHook(p) {
         // a promise kept is the quiet backbone of a long relationship (see js/dialogue.js)
-        if (typeof Dialogue !== 'undefined') Dialogue.addBond(p, 4, 'you kept your word');
+        if (typeof Dialogue !== 'undefined') { Dialogue.addBond(p, 4, 'you kept your word'); if (Dialogue.notePromise) Dialogue.notePromise(p, true); }
     },
     _checkPromiseKept(p, fulfillTypes) {
         const c = p.moraleCase;
@@ -1856,7 +1888,7 @@ const Agency = {
             cupKeeper: !!opts.cupKeeper && p.position === 'GK' && role === 'rotation',
             forced: !!opts.forced, credited: false,
             // how keen he was when he agreed (shapes his club morale on arrival; not for a forced move)
-            keen: opts.forced ? null : this.moveKeenness(p, toClub, { role: role || null, wage: agreedWage }).stars
+            keen: opts.forced ? null : this.moveKeenness(p, toClub, { role: role || null, wage: agreedWage, term, adj: o._keenAdj }).stars
         };
 
         // the signing bonus is banked at signature, not when he reports for duty
@@ -2011,11 +2043,19 @@ const Agency = {
         this.changeRelationship(club.id, this.concludeRelDelta('NEUTRAL', o.neg ? o.neg.round : 1));
         // a renewal only fully settles his wage grievance if it actually clears "underpaid"; if he
         // re-signs for love of the club but is still below market, the raise is only a small comfort
-        const mkt = PlayerGen.wageFor(p.ability, Math.max(club.reputation, p.ability));
+        const mkt = PlayerGen.wageFor(p.ability, Math.max(club.reputation, p.ability)) * this.wageAskMult(p, club);
         p.morale.wage = (agreedWage / Math.max(1, mkt) >= MORALE.WAGE_FAIR_FROM)
             ? Math.max(p.morale.wage, 85)
             : Math.min(100, p.morale.wage + 8);
-        p.morale.club = Math.min(100, p.morale.club + MORALE.CLUB_RENEW_BOOST);
+        // staying lifts how he feels about the club: more for a loyal man (renewalAtClub), and more or
+        // less by whether the length of the deal is the kind he likes (contractLengthLong)
+        let renewBoost = MORALE.CLUB_RENEW_BOOST;
+        if (typeof Dialogue !== 'undefined') {
+            const T = (typeof PERSONALITY !== 'undefined') ? PERSONALITY : { TERM_LONG: 4, TERM_SHORT: 2 };
+            const pref = Dialogue.traitDelta(p, 'contractLengthLong');
+            renewBoost *= (2 - Dialogue.traitMult(p, 'renewalAtClub')) * (1 + (term >= T.TERM_LONG ? pref : term <= T.TERM_SHORT ? -pref : 0));
+        }
+        p.morale.club = Math.min(100, p.morale.club + Math.round(renewBoost));
         this._checkPromiseKept(p, ['newContract', 'renegotiateRep']);
         this._creditAgentAction(p, MORALE.AGENT_DEAL_BONUS);
         GameState.removeMail(mail.id);
@@ -2102,8 +2142,12 @@ const Agency = {
         const entry = (typeof _INJ_BY_ID !== 'undefined' && inj.id && _INJ_BY_ID[inj.id])
             || (typeof _INJ_BY_NAME !== 'undefined' && _INJ_BY_NAME[String(inj.type || '').toLowerCase()]) || null;
         p.lastInjury = { id: (entry && entry.id) || inj.id || null, region: (entry && entry.region) || null, fitAbsWeek: GameState.absWeek() };
+        // a long lay-off costs a player who has stopped growing some ability for good (players.js AGEING),
+        // judged on the weeks he was really out: bringing him back sooner saves some of it
+        const lost = (typeof PlayerDev !== 'undefined' && PlayerDev.injurySetback) ? PlayerDev.injurySetback(p, entry, h.out != null ? h.out : inj.total) : 0;
         if (p.agentId === 'me') {
-            const t = I18n.t('ag.log.recovered', { name: p.name, type: (typeof injuryName === 'function' ? injuryName(inj) : inj.type) });
+            let t = I18n.t('ag.log.recovered', { name: p.name, type: (typeof injuryName === 'function' ? injuryName(inj) : inj.type) });
+            if (lost) t += ' ' + I18n.t('ag.injury.setback', { n: lost });
             GameState.addLog(t, 'info'); GameState.addMail({ playerId: p.id, kind: 'news', cat: 'injury', subject: I18n.t('ag.mail.fitSubj', { name: p.name }), body: t, ttl: 2 });
             // back from a long layoff (judged on its ORIGINAL length): he gets in touch himself
             if (typeof Dialogue !== 'undefined' && Dialogue.onComeback) Dialogue.onComeback(p, inj.total);

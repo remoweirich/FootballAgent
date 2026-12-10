@@ -136,6 +136,8 @@ const Router = {
     // document means it is showing. They sit on top of everything, so back must reach them first.
     TOP_OVERLAYS: ['artLightbox', 'ssOverlay', 'helpOverlay', 'setOverlay', 'cxOverlay'],
     hardwareBack() {
+        // 0. Season Wrapped (full screen, part of the week's pop-up flow): back closes it and the flow goes on
+        if (typeof SeasonWrapped !== 'undefined' && SeasonWrapped.isOpen()) { SeasonWrapped.close(); return; }
         // 1. topmost loose overlay (artwork lightbox, how-to-play, a Customize dialog) dismisses
         // itself rather than navigating underneath — matching its own tap-outside-to-close.
         for (const id of this.TOP_OVERLAYS) {

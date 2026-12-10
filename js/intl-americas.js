@@ -65,7 +65,7 @@ Object.assign(Internationals, {
         if (!S) return;
         const y = S.year, pos = this.cyclePos(y), A = this.am();
         S.am = S.am || {};
-        Object.keys(A.cycles).forEach(k => { if (+k.slice(3) < y) delete A.cycles[k]; });
+        Object.keys(A.cycles).forEach(k => { if (+k.slice(3) < y) { if (this._archiveCycle) this._archiveCycle('am', k, A.cycles[k]); delete A.cycles[k]; } });
         if (pos === 'NL_AFTER' || pos === 'NL_BEFORE') this._cnlDraw(S);
         if (pos === 'EURO') {
             const key = 'WC-' + (y + 3);

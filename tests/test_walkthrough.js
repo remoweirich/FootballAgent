@@ -5,7 +5,7 @@
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const base = path.join(__dirname, '..', 'js') + '/';
 const uiBase = path.join(__dirname, '..', 'ui', 'js') + '/';
-const files = ['i18n.js', 'i18n-en.js', 'i18n-de.js', 'storage.js', 'rng.js', 'names-data.js', 'clubs.js', 'players.js', 'game-state.js', 'upgrades.js', 'scouting.js', 'league.js', 'europe-data.js', 'europe.js', 'scouts.js', 'agency.js', 'dialogue.js', 'injuries-data.js', 'simulation.js'];
+const files = ['i18n.js', 'i18n-en.js', 'i18n-de.js', 'storage.js', 'rng.js', 'names-data.js', 'clubs.js', 'players.js', 'game-state.js', 'upgrades.js', 'scouting.js', 'league.js', 'europe-data.js', 'europe.js', 'scouts.js', 'agency.js', 'personality-data.js', 'dialogue.js', 'injuries-data.js', 'simulation.js'];
 function idb() { return { open() { const r = { result: null, onsuccess: null }; setTimeout(() => { r.result = { objectStoreNames: { contains: () => true }, createObjectStore() { return {}; }, transaction() { return { objectStore: () => ({ get() { return {}; }, put() { return {}; }, delete() { return {}; } }) }; } }; if (r.onsuccess) r.onsuccess(); }, 0); return r; } }; }
 const sb = {
     console: { log() { }, warn() { }, error() { } }, setTimeout, clearTimeout, setInterval, clearInterval,
@@ -208,6 +208,18 @@ check('Wayne Kane: 17, ST, England, 56, Birmingham Claret, 5050/wk', runv(`
       && Clubs.getClubById(w.clubId).name === 'Birmingham Claret'
       && w.squadRole === 'youth';`));
 
+// It used to credit scouts[0]: with Mo hired as well (first), the pop-up and mail named Mo.
+check('the find is credited to the scout posted to the West Midlands, even with Mo hired first', runv(`
+  const ag = GameState.agency, saved = ag.scouts.slice(), nPlayers = GameState.players.length, inbox = GameState.inbox.slice();
+  ag.scouts = [{ id: 'wt_jackson', name: 'Mo Jackson', region: null }].concat(saved);
+  const events = [];
+  Walkthrough._beatScoutReport(events);
+  const mail = GameState.inbox.find(m => inbox.indexOf(m) < 0);
+  const ok = events.length === 1 && /Gemma Harris/.test(events[0].text) && !/Mo Jackson/.test(events[0].text)
+      && mail && /Gemma Harris/.test(mail.subject) && !/Mo Jackson/.test(mail.subject + mail.body);
+  ag.scouts = saved; GameState.players.length = nPlayers; GameState.inbox = inbox;   // leave the tour as it was
+  return ok;`));
+
 check('Wayne shows up in the Scouting finds list, unsigned', runv(`
   const w = GameState.players.find(p => p.id === 'wt_wayne');
   return w.knownToAgent === true && w.agentId == null && !w.dismissedTalent
@@ -238,20 +250,22 @@ check('14% wages / 12% sponsor / 4 seasons is refused', runv(`
   const r = Agency.negotiateSign(w, 14, 12, 4, 1);
   return r.status === 'counter' && !!r.message;`));
 
-check('11% wages / 9% sponsor / 5 seasons is accepted', runv(`
+check('his counter to 14 / 12 / 4 is 11 / 12 over the same 4 seasons, and he names it', runv(`
   const w = GameState.players.find(p => p.id === 'wt_wayne');
-  const r = Agency.negotiateSign(w, 11, 9, 5, 2);
-  return r.status === 'accept';`));
+  const r = Agency.negotiateSign(w, 14, 12, 4, 1);
+  return r.counter.wage === 11 && r.counter.sponsor === 12 && r.counter.term === 4
+      && r.message.indexOf('11% of my wages and 12% of my sponsorships') >= 0;`));
 
-check('the scripted second offer is the FIRST that works at 5 seasons', runv(`
+check('the scripted second offer is his own counter, and it is accepted', runv(`
   const w = GameState.players.find(p => p.id === 'wt_wayne');
-  // anything greedier on wages at the same term must still be refused
-  return Agency.negotiateSign(w, 13, 9, 5, 2).status === 'counter'
-      && Agency.negotiateSign(w, 11, 9, 5, 2).status === 'accept';`));
+  const t = Walkthrough.SIGN_TERMS[2];
+  return t.wage === 11 && t.sponsor === 12 && t.term === 4
+      && Agency.negotiateSign(w, 11, 12, 4, 2).status === 'accept'
+      && Agency.negotiateSign(w, 12, 12, 4, 2).status === 'counter';`));
 
 check('signing him makes him a client of the agency', runv(`
   const w = GameState.players.find(p => p.id === 'wt_wayne');
-  Agency.signPlayer(w, 11, 9, 5);
+  Agency.signPlayer(w, 11, 12, 4);
   return w.agentId === 'me' && w.wageCommission > 0;`));
 
 check('the sign step unlocks once he has signed', runv(`
@@ -453,14 +467,14 @@ check('the required terms are per round and match the narration', runv(`
   Walkthrough._active = false;
   const offTour = Walkthrough.signTerms(1);
   return r1.wage === 14 && r1.sponsor === 12 && r1.term === 4
-      && r2.wage === 11 && r2.sponsor === 9 && r2.term === 5
+      && r2.wage === 11 && r2.sponsor === 12 && r2.term === 4
       && offTour === null;`));
 // the numbers in the text and the numbers the button checks must be the same numbers
 check('the narration quotes exactly those terms', (() => {
     const lines = fs.readFileSync(path.join(uiBase, 'i18n-en.js'), 'utf8').split('\n');
     const t = k => lines.find(x => x.indexOf("'" + k + "'") >= 0) || '';
     return /14%/.test(t('wt.wayne.neg1')) && /12%/.test(t('wt.wayne.neg1')) && /4<\/b> seasons|4 seasons/.test(t('wt.wayne.neg1'))
-        && /11%/.test(t('wt.wayne.neg2')) && /9%/.test(t('wt.wayne.neg2')) && /5<\/b>|5 seasons/.test(t('wt.wayne.neg2'));
+        && /11%/.test(t('wt.wayne.neg2')) && /12%/.test(t('wt.wayne.neg2')) && /4 seasons/.test(t('wt.wayne.neg2'));
 })());
 
 // Instructions must name the real controls. In German the tour said "Anheuern" where the tab

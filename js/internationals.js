@@ -8,6 +8,8 @@
 //    nlLeagues    { A, B, C }: Nations League membership for the next edition, in seeding order
 //    hosts        drawn hosts by tournament key ('EURO-2036'); awarded ones are in INTL_CONFIG.HOSTS
 //    seasons      { [startYear]: season } — the current season and the previous one only
+//    arc          { [compId]: { y, E } } the last edition of a competition no longer on a season or
+//                 cycle, kept until its next edition starts (js/intl-editions.js)
 //    honours      { NL, EURO, WC }: roll of honour
 //    last         { year, week } last week processed: step() catches up from here, so a save
 //                 that predates international football (or skipped a week) settles by itself
@@ -158,6 +160,7 @@ const Internationals = {
         const on = part => !only || only === part;
         this._weekCount = {}; this._amCount = {}; this._cafCount = {}; this._aoCount = {}; this._slotTeams = {};
         this._year = y;
+        if (this._sweepArchive) this._sweepArchive();   // an archived edition goes once the next one has started
         if (w === C.HOST_DRAW_WEEK) this._hostDraws(y);   // hosts become known (and shown) seasons ahead
         // weeks 1-2: the tail of the previous season's tournaments (they belong to that season)
         const ti = C.TOURNAMENT_WEEKS.indexOf(w);
@@ -213,7 +216,8 @@ const Internationals = {
     },
     _newSeason(y) {
         const I = this.state();
-        Object.keys(I.seasons).forEach(k => { if (+k < y - 1) delete I.seasons[k]; });
+        // an edition still the newest of its competition goes to the archive first (js/intl-editions.js)
+        Object.keys(I.seasons).forEach(k => { if (+k < y - 1) { if (this._archiveSeason) this._archiveSeason(I.seasons[k]); delete I.seasons[k]; } });
         const type = this.seasonType(y);
         const S = { year: y, type };
         I.seasons[y] = S;

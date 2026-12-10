@@ -130,11 +130,11 @@ run("Router.isFreshNav = false; ScoutCard.setTab('sc_on','assignment'); ScoutCar
 const locked = appHTML;
 // the requested behaviour: a working scout's brief is frozen until he is recalled
 const selects = locked.match(/<select[^>]*>/g) || [];
-check('every select is disabled while he is on assignment (' + selects.length + ' selects)',
+check('every select is disabled while the scout is on assignment (' + selects.length + ' selects)',
     selects.length >= 4 && selects.every(t => /disabled/.test(t)));
 check('the button is Recall, and the lock is explained',
     /ScoutCard\.recall\('sc_on'\)/.test(locked) && /Recall from assignment/.test(locked)
-    && /locked while he is out on assignment/.test(locked) && !/Set assignment/.test(locked));
+    && /locked while they are out on assignment/.test(locked) && !/Set assignment/.test(locked));
 
 // ---------------- international ----------------
 console.log('\n-- international scope --');
@@ -191,7 +191,7 @@ check('nobody was hired by rendering the market', run("return GameState.agency.s
 run("ScoutingScreen.openHire('" + offerId + "');");
 check('all six terms are offered', (sheetHTML.match(/ScoutingScreen\.pickTerm\(/g) || []).length === 6);
 check('one year is preselected', /pickTerm\('[^']+',52\)/.test(sheetHTML) && /accent-tint/.test(sheetHTML));
-check('the commitment is explained', /minimum contract is what you owe him/.test(sheetHTML));
+check('the commitment is explained', /minimum contract is what you owe a scout/.test(sheetHTML));
 // the point of the screen: longer is cheaper per week
 const quotes = JSON.parse(run("return JSON.stringify(GameState.agency.scoutMarket[0].quotes);"));
 check('the sheet prints the per-week price for each term',

@@ -33,7 +33,8 @@ Three principles the revamp is built on:
 | Sign a new client | +0.3 | `agency.js` `signPlayer` |
 | A client gains ability in a week | +0.05 × points | `simulation.js` weekly tick |
 | A client's ambition fulfilled | +1 | `dialogue.js` |
-| See a client into retirement, bond ≥ 50, once per player | **+3** | `dialogue.js` `resolveFarewell` |
+| See a client into retirement, once per player: bond at Family (≥ 75) | **+3** | `dialogue.js` `resolveFarewell`, `FAREWELL_REP` |
+| The same at Confidant (50 to 74); nothing below that | **+1** | `dialogue.js` `resolveFarewell`, `FAREWELL_REP` |
 | Sponsorship deal signed | **+0.1**, max **+2 per season** | `agency.js` `acceptSponsor` |
 | A client quits over morale | **−5** | `simulation.js` `MORALE.DEPARTURE_AGENCY_REP` |
 | A promise deadline passes unfulfilled | **−1** | `simulation.js` `MORALE.PROMISE_BROKEN_REP` |

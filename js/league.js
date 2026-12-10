@@ -2696,13 +2696,14 @@ const League = {
                     // the FINAL round may be a title decider the agent can attend: if a client's club can
                     // still win the division, play it with capture and hide the whole round's results.
                     let deciders = null, snapshot = null;
-                    if (md === s.length - 1 && typeof Attend !== 'undefined') {
-                        const dec = this._lastDayTitleDeciders(div);
-                        if (dec.size) {
-                            const clientClubs = new Set(Agency.clients().map(p => effectiveClubId(p)));
-                            if ([...dec].some(id => clientClubs.has(id))) { deciders = dec; snapshot = this.sortedTable(div).map(r => ({ ...r })); }
-                        }
+                    const dec = md === s.length - 1 ? this._lastDayTitleDeciders(div) : null;
+                    if (dec && dec.size && typeof Attend !== 'undefined') {
+                        const clientClubs = new Set(Agency.clients().map(p => effectiveClubId(p)));
+                        if ([...dec].some(id => clientClubs.has(id))) { deciders = dec; snapshot = this.sortedTable(div).map(r => ({ ...r })); }
                     }
+                    // the clubs this round decides the title for: playMatch tells the personality hooks, so a
+                    // client left out of the decider feels it (Dialogue.onMatchPlayed)
+                    this._titleDeciders = dec && dec.size ? dec : null;
                     const rec = [];   // this matchday's scores, aligned to s[md], for the fixtures view (wiped each season)
                     s[md].forEach(([h, a]) => {
                         let r;
@@ -2715,6 +2716,7 @@ const League = {
                     });
                     if (L.results) { if (!L.results[div]) L.results[div] = {}; L.results[div][md] = rec; }   // always stored; a hidden decider round is withheld in the fixtures view (Attend.leagueRoundHidden) until watched, then revealed
                     if (snapshot) Attend.stashLeagueSnapshot(div, snapshot);   // pre-round table, for the hidden view
+                    this._titleDeciders = null;
                     L.mdIndex[div] += 1;
                 }
             });
@@ -2882,6 +2884,13 @@ const League = {
         // homeAppear/awayAppear are undefined for clubs this save doesn't model in detail; only the
         // live sim reads them (see assignStats), every other caller uses hg/ag/winner as before.
         this._logClients(compId, homeId, awayId, hg, ag, homeAppear, awayAppear);
+        // A match that mattered (a final, a play-off, a last-day title decider, a derby): a client left
+        // out of it takes it to heart, and it may start a talk. `big` covers finals and the whole play-off
+        // phase; the deciders are the clubs still in the title race in this final league round.
+        if (typeof Dialogue !== 'undefined' && Dialogue.onMatchPlayed) {
+            const td = this._titleDeciders;
+            Dialogue.onMatchPlayed(compId, homeId, awayId, homeAppear, awayAppear, big, td && (td.has(homeId) || td.has(awayId)) ? td : null);
+        }
         return { hg, ag, winner, homeAppear, awayAppear };
     },
     // ---- what your clients did in each match (the fixture lists' client counts and match sheets) ----
@@ -3068,13 +3077,16 @@ const League = {
         const yellowRate = { GK: 0.02, CB: 0.15, LB: 0.13, RB: 0.13, CDM: 0.15, CM: 0.11, CAM: 0.08, LW: 0.06, RW: 0.06, ST: 0.06 };
         const win = scored > conceded, draw = scored === conceded;
         const resultBonus = win ? 0.55 : draw ? 0.05 : -0.4;
+        const hasDlg = typeof Dialogue !== 'undefined' && !!Dialogue.traitMult;
         appear.forEach(a => {
             const p = a.p, loan = p.onLoanAt === clubId;
             const c = statBucket(p, year, clubId, loan, false, compId);
             c.apps += 1; c.goals += a.g; c.assists += a.a;
             if (p.position === 'GK' && conceded === 0) c.cs = (c.cs || 0) + 1;   // clean sheet
             p._weekApps = (p._weekApps || 0) + (a.full ? 1 : 0.5);
-            const cb = sBias(p).card || 1, yRate = (yellowRate[p.position] ?? 0.10) * cb, rRate = yRate * redShare(cb);
+            // a hothead is booked and sent off a little more often (PERSONALITY_EFFECTS.cardChance); only
+            // players with a personality are asked, so the background squads are untouched
+            const cb = (sBias(p).card || 1) * (hasDlg ? Dialogue.traitMult(p, 'cardChance') : 1), yRate = (yellowRate[p.position] ?? 0.10) * cb, rRate = yRate * redShare(cb);
             const rr = Rng.next();
             if (rr < rRate) {
                 c.red += 1; a.red = 1;
@@ -3103,7 +3115,8 @@ const League = {
             let rating = RATING_BASE + levelGapRating(p.ability - (ghostClub ? ghostClub.reputation : 50)) + resultBonus + a.g * RATING_PER_GOAL + a.a * RATING_PER_ASSIST;
             if (conceded === 0 && (p.position === 'GK' || p.position === 'CB' || p.position === 'LB' || p.position === 'RB')) rating += 0.6;
             if (conceded >= 3 && (p.position === 'GK' || p.position === 'CB')) rating -= 0.45;
-            rating += PlayerGen.gauss(0, 0.62);        // match to match: some days it just doesn't click
+            // match to match: some days it just doesn't click (a professional's days vary a little less)
+            rating += PlayerGen.gauss(0, 0.62 * (hasDlg ? Dialogue.traitMult(p, 'ratingVariance') : 1));
             rating += formBiasOf(p);                   // this season's form, and his temperament
             rating += moraleRatingMod(moraleAvg(p));   // derived from avg morale only — never a single dimension
             if (p.settling) rating -= 0.3;             // abroad and not yet at home: a small, temporary form drag
@@ -3178,7 +3191,11 @@ const League = {
                 clientWinners.push(p.id);
                 const rep = Agency.trophyRep(compId);
                 if (rep > 0) Agency.bumpRep(rep, 'trophy');
-                if (p.morale) { p.morale.club = Math.min(100, p.morale.club + MORALE.TROPHY_CLUB); p.morale.agent = Math.min(100, p.morale.agent + MORALE.TROPHY_AGENT); p.morale.time = Math.min(100, p.morale.time + (MORALE.TROPHY_TIME || 0)); }
+                if (p.morale) {
+                    // a medal means a little more to a showman (PERSONALITY_EFFECTS.bigMomentMorale)
+                    const big = (typeof Dialogue !== 'undefined' && Dialogue.traitMult) ? Dialogue.traitMult(p, 'bigMomentMorale') : 1;
+                    p.morale.club = Math.min(100, p.morale.club + Math.round(MORALE.TROPHY_CLUB * big)); p.morale.agent = Math.min(100, p.morale.agent + Math.round(MORALE.TROPHY_AGENT * big)); p.morale.time = Math.min(100, p.morale.time + Math.round((MORALE.TROPHY_TIME || 0) * big));
+                }
             }
         });
         awarded.push({ clubId, compId, clients: clientWinners });

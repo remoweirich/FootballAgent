@@ -1,63 +1,16 @@
 // ============================================================
 //  Competitions > International, the Americas (js/intl-americas.js): South America (World Cup
 //  qualifying table, Copa América) and North & Central America (Nations League A/B/C, Gold Cup
-//  with its preliminary round, World Cup qualifying R1-R3). Plus a nation's match list (with
-//  friendlies) for every confederation. Read-only, like the rest of IntlScreen.
+//  with its preliminary round, World Cup qualifying R1-R3). Read-only, like the rest of IntlScreen.
+//  Every view gets its edition E from Internationals.edition (js/intl-editions.js): the current one
+//  or, between editions, the last one.
 // ============================================================
 Object.assign(IntlScreen, {
-    AM_CONFS: ['CONMEBOL', 'CONCACAF'],
-    isAm(conf) { return this.AM_CONFS.includes(conf); },
-    am() { const I = GameState.intl; return (I && I.am) || null; },
-    // the World Cup qualifying cycle running now (or the last one, until the World Cup is over)
-    cycle() {
-        const A = this.am(); if (!A) return null;
-        const keys = Object.keys(A.cycles).sort();
-        const y = GameState.seasonStartYear;
-        const k = keys.find(k => +k.slice(3) >= y + (GameState.week <= 2 ? 0 : 1)) || keys[keys.length - 1];
-        return k ? Object.assign({ key: k, year: +k.slice(3) }, A.cycles[k]) : null;
-    },
-    amTabs(conf) {
-        const S = this.season(), t = [], cyc = this.cycle();
-        if (conf === 'CONMEBOL') {
-            if (cyc && cyc.cm) t.push(['cmq', I18n.t('intl.tab.wcq')]);
-            if (S && S.am && S.am.copa) t.push(['copa', compName('INTL_COPA') + ' ' + (S.year + 1)]);
-        } else {
-            if (S && S.am && S.am.cnl) t.push(['cnl', compName('INTL_CNL')]);
-            if (S && S.am && S.am.gold) t.push(['gold', compName('INTL_GOLD') + ' ' + (S.year + 1)]);
-            if (cyc && cyc.cc) t.push(['ccq', I18n.t('intl.tab.wcq')]);
-        }
-        // the World Cup tournament itself is shown under World (IntlScreen.worldTabs)
-        t.push(['teams', I18n.t('intl.tab.teams')]);
-        t.push(['info', I18n.t('intl.tab.info')]);
-        return t;
-    },
-    amDefault(conf) {
-        const S = this.season(), tabs = this.amTabs(conf).map(t => t[0]);
-        const wk = GameState.week, tourOn = wk >= 49 || wk <= 2;
-        if (tabs.includes('tour') && tourOn) return 'tour';
-        if (conf === 'CONMEBOL') return tourOn && tabs.includes('copa') ? 'copa' : tabs.includes('cmq') ? 'cmq' : tabs.includes('copa') ? 'copa' : 'teams';
-        if (tabs.includes('gold') && (tourOn || wk >= INTL_CONFIG.ROUND_DRAW_WEEK && S && S.am.gold && S.am.gold.prelims && wk >= 36)) return 'gold';
-        return tabs.includes('cnl') ? 'cnl' : tabs.includes('ccq') ? 'ccq' : 'teams';
-    },
-    amSection(conf, tab) {
-        const S = this.season();
-        switch (tab) {
-            case 'cmq': return this.cmqView();
-            case 'copa': return this.copaView(S);
-            case 'cnl': return this.cnlView(S);
-            case 'gold': return this.goldView(S);
-            case 'ccq': return this.ccqView();
-            case 'tour': return S && S.tour ? this.tournament(S) : '';
-            case 'info': return this.info(conf);
-            default: return this.confTeams(conf);
-        }
-    },
-    setCnlView(v) { this.state.cnlView = v; LeaguesScreen.renderSection(); },
-
     // ---------------- CONMEBOL qualifying: one table ----------------
-    cmqView() {
-        const cyc = this.cycle(); if (!cyc || !cyc.cm) return '';
-        const cm = cyc.cm, H = cm.hosts.length, C = this.COL;
+    // E = { key: 'WC-2030', year: 2030, cm }
+    cmqView(E) {
+        const cm = E && E.cm; if (!cm) return '';
+        const H = cm.hosts.length, C = this.COL;
         const rows = Internationals.cmqTable(cm);
         let direct = 0, po = 0;
         const zone = r => {
@@ -76,42 +29,34 @@ Object.assign(IntlScreen, {
             const f0 = cm.fx.find(f => f.md === md);
             return `<div class="section-label" style="margin-top:var(--space-3)">${I18n.t('leagues.matchdayN', { n: md })} <span class="muted" style="font-weight:400">· ${GameState.seasonLabelFor(f0.y)} · ${I18n.t('leagues.wkShort')} ${f0.w}${f0.s === 'B' ? ' (B)' : ''}</span></div><div class="fcard">${cm.fx.filter(f => f.md === md).map(f => this.match(f)).join('')}</div>`;
         }).join('')}</details>`;
-        return `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.cmqHint', { comp: compName('INTL_WC'), year: cyc.year, n: played })}</p>
+        return `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.cmqHint', { comp: compName('INTL_WC'), year: E.year, n: played })}</p>
             <div style="overflow-x:auto"><table class="standings"><thead><tr><th>#</th><th>${I18n.t('intl.nation')}</th><th class="num">P</th><th class="num">GD</th><th class="num">Pts</th></tr></thead><tbody>${body}</tbody></table></div>
             ${this.legend([[C.green, I18n.t('intl.wcqDirect')], [C.blue, I18n.t('intl.icPlayoff')], ['', I18n.t('intl.zone.host')]])}${fixtures}`;
     },
 
     // ---------------- Copa América ----------------
-    copaView(S) {
-        const P = S.am.copa, C = this.COL;
-        let html = '';
-        if (P.tour && P.tour.winner && IntlScreen.shown(P.tour)) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_COPA') + ' ' + (S.year + 1), nation: this.nation(P.tour.winner) })}</div>`;
-        html += `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.tourInfo', { n: 16, hosts: P.hosts.map(id => this.nation(id)).join(', ') })}</p>`;
-        if (P.tour) html += this.amBracket(P.tour) + this.amGroups(P.tour);
-        const G = this.am() && this.am().lastGold;
+    // the groups (once drawn), who takes part and the play-in; the bracket is on the Knockouts tab
+    copaMain(E) {
+        const P = E.am.copa;
+        let html = `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.tourInfo', { n: 16, hosts: P.hosts.map(id => this.nation(id)).join(', ') })}</p>`;
+        if (P.tour) html += this.amGroups(P.tour);
         const semis = P.cc.filter(id => !P.hosts.includes(id));
+        const ccHosts = P.hosts.filter(id => Internationals.conf(id) === 'CONCACAF');
         html += `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('intl.copaEntrants')}</div><div class="fcard" style="padding:8px 12px;line-height:1.7">
             <div><b>${this.confName('CONMEBOL')}</b>: ${P.cm.map(id => this.nation(id)).join(', ')}</div>
-            ${P.hosts.filter(id => Internationals.conf(id) === 'CONCACAF').length ? `<div><b>${I18n.t('intl.zone.host')}</b>: ${P.hosts.filter(id => Internationals.conf(id) === 'CONCACAF').map(id => this.nation(id)).join(', ')}</div>` : ''}
-            <div><b>${P.fromGold ? I18n.t('intl.copaFromGold', { comp: compName('INTL_GOLD'), year: S.year }) : I18n.t('intl.copaByRep')}</b>: ${semis.map(id => this.nation(id)).join(', ')}</div></div>`;
+            ${ccHosts.length ? `<div><b>${I18n.t('intl.zone.host')}</b>: ${ccHosts.map(id => this.nation(id)).join(', ')}</div>` : ''}
+            <div><b>${P.fromGold ? I18n.t('intl.copaFromGold', { comp: compName('INTL_GOLD'), year: E.year }) : I18n.t('intl.copaByRep')}</b>: ${semis.map(id => this.nation(id)).join(', ')}</div></div>`;
         if (P.playin.length) html += `<div class="section-label">${I18n.t('intl.copaPlayin')} <span class="muted" style="font-weight:400">· ${I18n.t('leagues.wkShort')} ${INTL_CONFIG.STD_SLOTS[INTL_CONFIG.COPA_PLAYIN_SLOT - 1][0]}</span></div><div class="fcard">${P.playin.map(t => this.match(t.fx || { h: t.hi, a: t.lo, hg: null })).join('')}</div>`;
         return html;
     },
 
     // ---------------- CONCACAF Nations League ----------------
-    cnlView(S) {
-        const N = S.am.cnl, C = this.COL;
-        const L = ['A', 'B', 'C'].includes(this.state.nlLeague) ? this.state.nlLeague : 'A';
+    _cnlLeague(N) { return ['A', 'B', 'C'].includes(this.state.nlLeague) && N[this.state.nlLeague] ? this.state.nlLeague : 'A'; },
+    // the groups of League A / B / C, and who goes up or down
+    cnlMain(E) {
+        const N = E.am.cnl, C = this.COL, L = this._cnlLeague(N), X = N[L];
         let html = this.chips(['A', 'B', 'C'].map(k => [k, I18n.t('intl.leagueX', { x: k })]), L, 'IntlScreen.setNlLeague');
-        const X = N[L];
-        if (X.winner && IntlScreen.shown(X)) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_CNL') + ' · ' + I18n.t('intl.leagueX', { x: L }), nation: this.nation(X.winner) })}</div>`;
-        // knockouts first once they exist
-        if (L === 'A') {
-            html += `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.qfSeeds', { list: N.seeds.map(id => this.nation(id)).join(', ') })}</p>`;
-            if (N.A.qf) html += this.cnlBracket(N);
-        } else if (X.sf) {
-            html += `<div class="section-label">${I18n.t('intl.championship')}</div><div class="fcard">${X.sf.map(m => this.match(m)).join('')}${X.final ? `<div class="hint" style="margin:6px 0 2px">${I18n.t('leagues.final')}</div>${this.match(X.final)}<div class="hint" style="margin:6px 0 2px">${I18n.t('intl.third')}</div>${this.match(X.third)}` : ''}</div>`;
-        }
+        if (L === 'A' && N.seeds) html += `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.qfSeeds', { list: N.seeds.map(id => this.nation(id)).join(', ') })}</p>`;
         const zone = (r, pos) => L === 'A' ? (pos <= 2 ? C.green : pos <= 4 ? C.amber : C.red)
             : L === 'B' ? (pos === 1 ? C.green : pos === 2 ? C.amber : pos === 4 ? C.red : '')
             : (pos === 1 ? C.green : pos === 2 ? C.light : '');
@@ -126,6 +71,16 @@ Object.assign(IntlScreen, {
         }
         return html;
     },
+    // League A: the quarter-finals -> final bracket; Leagues B and C: their championship
+    cnlKo(E) {
+        const N = E.am.cnl, L = this._cnlLeague(N), X = N[L];
+        let html = this.chips(['A', 'B', 'C'].map(k => [k, I18n.t('intl.leagueX', { x: k })]), L, 'IntlScreen.setNlLeague');
+        const fin = X.final;
+        if (X.winner && !(fin && this.hidden(fin))) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_CNL') + ' · ' + I18n.t('intl.leagueX', { x: L }), nation: this.nation(X.winner) })}</div>`;
+        if (L === 'A') return html + (X.qf ? this.cnlBracket(N) : `<p class="hint">${I18n.t('intl.koDrawWeek', { w: INTL_CONFIG.ROUND_DRAW_WEEK })}</p>`);
+        if (!X.sf) return html + `<p class="hint">${I18n.t('leagues.toCome')}</p>`;
+        return html + `<div class="section-label">${I18n.t('intl.championship')}</div><div class="fcard">${X.sf.map(m => this.match(m)).join('')}${X.final ? `<div class="hint" style="margin:6px 0 2px">${I18n.t('leagues.final')}</div>${this.match(X.final)}<div class="hint" style="margin:6px 0 2px">${I18n.t('intl.third')}</div>${this.match(X.third)}` : ''}</div>`;
+    },
     // League A: quarter-finals (seed v group qualifier, two legs) -> semi-finals -> final
     cnlBracket(N) {
         const A = N.A;
@@ -138,19 +93,14 @@ Object.assign(IntlScreen, {
             + col(I18n.t('leagues.final'), sfBox(A.final || null), 420)
             + `</div></div>${A.third ? `<div class="section-label" style="margin-top:var(--space-3)">${I18n.t('intl.third')}</div><div class="fcard">${this.match(A.third)}</div>` : ''}`;
     },
-    koBox(m) {
-        const w = m && m.hg != null ? Internationals.winnerOf(m) : null;
-        const side = id => `<div style="padding:5px 8px;font-size:var(--fs-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;justify-content:space-between;gap:8px;${w && w === id ? 'font-weight:var(--weight-semibold);color:#16A34A' : (id ? '' : 'color:var(--text-secondary)')}"><span>${id ? this.nation(id) : '–'}</span><span>${m && m.hg != null ? (id === m.h ? m.hg : m.ag) : ''}</span></div>`;
-        const tag = m && m.pens ? `<div class="muted" style="font-size:10px;text-align:center">${I18n.t('leagues.pens')} ${m.pens.h}–${m.pens.a}</div>` : '';
-        return `<div style="border:1px solid rgba(128,128,128,.28);border-radius:8px;overflow:hidden;background:rgba(128,128,128,.06)">${side(m && m.h)}<div style="border-top:1px solid rgba(128,128,128,.28)"></div>${side(m && m.a)}${tag}</div>`;
-    },
+    // koBox (the shared knockout box) lives in screen-intl.js, in the club brackets' look
 
     // ---------------- Gold Cup ----------------
-    goldView(S) {
-        const G = S.am.gold;
+    // the groups (once drawn), the preliminary round and who is in directly
+    goldMain(E) {
+        const G = E.am.gold;
         let html = '';
-        if (G.tour && G.tour.winner && IntlScreen.shown(G.tour)) html += `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">🏆 ${I18n.t('intl.winnerLine', { comp: compName('INTL_GOLD') + ' ' + (S.year + 1), nation: this.nation(G.tour.winner) })}</div>`;
-        if (G.tour) html += `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.tourInfo', { n: 16, hosts: G.tour.hosts.map(id => this.nation(id)).join(', ') || '–' })}</p>` + this.amBracket(G.tour) + this.amGroups(G.tour);
+        if (G.tour) html += `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.tourInfo', { n: 16, hosts: G.tour.hosts.map(id => this.nation(id)).join(', ') || '–' })}</p>` + this.amGroups(G.tour);
         if (G.prelims) html += `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('intl.prelims')} <span class="muted" style="font-weight:400">· ${I18n.t('intl.weeks', { a: 36, b: 37 })}</span></div><div class="fcard">${G.prelims.map(t => this.twoLeg(t)).join('')}</div>`;
         else html += `<p class="hint">${I18n.t('intl.koDrawWeek', { w: INTL_CONFIG.ROUND_DRAW_WEEK })}</p>`;
         if (G.direct) html += `<div class="section-label">${I18n.t('intl.wcqDirect')}</div><div class="fcard" style="padding:8px 12px;line-height:1.7">${G.direct.map(id => this.nation(id)).join(', ')}</div>`;
@@ -158,10 +108,11 @@ Object.assign(IntlScreen, {
     },
 
     // ---------------- CONCACAF qualifying ----------------
-    ccqView() {
-        const cyc = this.cycle(); if (!cyc || !cyc.cc) return '';
-        const cc = cyc.cc, C = this.COL;
-        let html = `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.ccqHint', { comp: compName('INTL_WC'), year: cyc.year })}</p>`;
+    // E = { key, year, cc }: round 3 (groups) on top once drawn, then rounds 2 and 1
+    ccqView(E) {
+        const cc = E && E.cc; if (!cc) return '';
+        const C = this.COL;
+        let html = `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('intl.ccqHint', { comp: compName('INTL_WC'), year: E.year })}</p>`;
         if (cc.r3) {
             const direct = new Set(cc.result ? cc.result.direct : []), po = new Set(cc.result ? cc.result.po : []);
             const zone = (r, pos) => cc.result ? (direct.has(r.id) ? C.green : po.has(r.id) ? C.blue : '') : (pos <= 2 ? C.green : pos === 3 ? C.light : '');
@@ -180,11 +131,11 @@ Object.assign(IntlScreen, {
     amGroups(T) {
         const C = this.COL;
         const hostTag = id => T.hosts.includes(id) ? ` <span class="pill" style="padding:0 5px;font-size:10px">H</span>` : '';
-        return `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('intl.groupStage')}</div>` + T.groups.map(g => `<div class="section-label">${I18n.t('intl.groupX', { x: g.id })}</div>${this.groupTable(g, 'rr', (r, p) => p <= 2 ? C.green : '', hostTag)}${this.groupFixtures(g)}`).join('');
+        return `<div class="section-label">${I18n.t('intl.groupStage')}</div>` + T.groups.map(g => `<div class="section-label">${I18n.t('intl.groupX', { x: g.id })}</div>${this.groupTable(g, 'rr', (r, p) => p <= 2 ? C.green : '', hostTag)}${this.groupFixtures(g)}`).join('');
     },
     amBracket(T) {
-        const K = T.ko;
-        if (!K.qf) return `<p class="hint">${I18n.t('intl.bracketAfterGroups')}</p>`;
+        const K = T && T.ko;
+        if (!K || !K.qf) return `<p class="hint">${I18n.t('intl.bracketAfterGroups')}</p>`;
         const col = (title, list) => `<div style="display:flex;flex-direction:column;min-width:160px;flex:none"><div style="font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:var(--tracking-caps);color:var(--text-secondary);text-align:center;margin-bottom:8px">${title}</div><div style="display:flex;flex-direction:column;justify-content:space-around;gap:8px;flex:1;min-height:420px">${list.map(m => this.koBox(m)).join('')}</div></div>`;
         return `<div class="section-label">${I18n.t('leagues.bracketTab')}</div><div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><div style="display:flex;gap:12px;min-width:max-content;padding:2px 2px 6px">`
             + col(I18n.t('leagues.qfTab'), K.qf) + col(I18n.t('leagues.sfTab'), K.sf || [null, null]) + col(I18n.t('leagues.final'), [K.final || null])

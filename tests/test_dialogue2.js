@@ -2,7 +2,7 @@
 // party, consolation) and the retirement farewell.
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const root = require('path').join(__dirname, '..') + '/';
-const engine = ['i18n.js', 'i18n-en.js', 'i18n-de.js', 'storage.js', 'rng.js', 'names-data.js', 'clubs.js', 'players.js', 'game-state.js', 'upgrades.js', 'scouting.js', 'league.js', 'europe-data.js', 'europe.js', 'scouts.js', 'agency.js', 'injuries-data.js', 'simulation.js', 'live-sim-data.js', 'live-sim.js', 'attend.js', 'dialogue-data.js', 'dialogue-data-de.js', 'dialogue.js'];
+const engine = ['i18n.js', 'i18n-en.js', 'i18n-de.js', 'storage.js', 'rng.js', 'names-data.js', 'clubs.js', 'players.js', 'game-state.js', 'upgrades.js', 'scouting.js', 'league.js', 'europe-data.js', 'europe.js', 'scouts.js', 'agency.js', 'injuries-data.js', 'simulation.js', 'live-sim-data.js', 'live-sim.js', 'attend.js', 'personality-data.js', 'dialogue-data.js', 'dialogue-data-de.js', 'dialogue.js'];
 const uiFiles = ['shim.js', 'screen-dialogue.js'];
 function idb() { return { open() { const r = { result: null, onsuccess: null }; setTimeout(() => { r.result = { objectStoreNames: { contains: () => true }, createObjectStore() { return {}; }, transaction() { return { objectStore: () => ({ get() { return {}; }, put() { return {}; }, delete() { return {}; } }) }; } }; if (r.onsuccess) r.onsuccess(); }, 0); return r; } }; }
 const errors = [];
@@ -65,17 +65,26 @@ check('prematch: scene builds with opponent slot and 3 choices', runv(`
   return s.kind === 'prematch' && s.open && s.open.text.length > 5 && !s.open.text.includes('{')
     && s.choices.map(c => c.key).join(',') === 'calm,fireup,bonus' && s.extra.opponent === OPP.name;
 `));
-check('prematch: calm on a hothead is matched and stored', runv(`
-  P.personality = { primary: 'hothead', secondary: 'loyal', revP: false, revS: false };
+// (choice fit, the Choices sheet: calm suits professional / humble / homebody and rubs a showman;
+//  fireup suits showman / hothead / adventurer and rubs humble / professional)
+check('prematch: calm on a professional lands and the reaction is stored for the final whistle', runv(`
+  P.personality = { primary: 'professional', secondary: 'loyal', revP: false, revS: false };
   const s = Dialogue.buildPrematchScene(P, mkMatch(true));
+  const bond = Dialogue.bondOf(P);
   const r = Dialogue.resolvePrematch(P, s, 'calm');
-  return r.ok && r.outcome === 'good' && P._finalTalk && P._finalTalk.matched === true && P._finalTalk.matchId === 'am_test1';
+  return r.ok && r.outcome === 'good' && r.reaction === 'great' && P._finalTalk && P._finalTalk.reaction === 'great'
+    && P._finalTalk.matchId === 'am_test1' && Dialogue.bondOf(P) === bond;   // nothing is settled before kickoff
 `));
-check('prematch: fireup on a professional misses', runv(`
+check('prematch: calm on a hothead is neither here nor there', runv(`
+  P.personality = { primary: 'hothead', secondary: 'loyal', revP: false, revS: false };
+  const r = Dialogue.resolvePrematch(P, Dialogue.buildPrematchScene(P, mkMatch(true)), 'calm');
+  return r.ok && r.reaction === 'neutral' && P._finalTalk.reaction === 'neutral';
+`));
+check('prematch: fireup on a professional misses badly', runv(`
   P.personality = { primary: 'professional', secondary: 'homebody', revP: false, revS: false };
   const s = Dialogue.buildPrematchScene(P, mkMatch(true));
   const r = Dialogue.resolvePrematch(P, s, 'fireup');
-  return r.ok && r.outcome === 'bad' && P._finalTalk.matched === false;
+  return r.ok && r.outcome === 'bad' && r.reaction === 'awful' && P._finalTalk.reaction === 'awful';
 `));
 check('prematch: bonus promise stores tier, blocks when broke', runv(`
   GameState.agency.balance = 100000000;
@@ -116,29 +125,47 @@ check('postmatch: matched pre-match word adds +2 bond via notes', runv(`
   const s = Dialogue.buildPostmatchScene(P, mkMatch(true), true);
   return P.bond === 32 && s.notes.some(n => n.includes('steadied him'));
 `));
-check('postmatch win: toast matches a showman (+3 bond)', runv(`
+check('postmatch: a dressing-room word that missed costs him at the final whistle', runv(`
+  P.bond = 30; P.morale.agent = 50;
+  P._finalTalk = { matchId: 'am_test1', choice: 'fireup', reaction: 'awful' };
+  const s = Dialogue.buildPostmatchScene(P, mkMatch(true), true);
+  return P.bond === 28 && P.morale.agent === 47 && s.notes.some(n => n.includes('did not land')) && P._finalTalk === undefined;
+`));
+check('postmatch win: a toast is a great call for a showman (+4 bond, +3 morale)', runv(`
+  P.personality = { primary: 'showman', secondary: 'loyal', revP: true, revS: true };
   P.bond = 30; P.morale.agent = 60;
   const r = Dialogue.resolvePostmatch(P, 'toast', true, { opponent: OPP.name });
-  return r.ok && r.outcome === 'good' && P.bond === 33 && P.morale.agent === 63;
+  return r.ok && r.outcome === 'good' && r.reaction === 'great' && P.bond === 34 && P.morale.agent === 63;
 `));
-check('postmatch win: tab always lands, costs a medium gift', runv(`
+check('postmatch win: tab always lands and costs a medium gift; who he is only shifts it', runv(`
+  P.personality = { primary: 'hothead', secondary: 'homebody', revP: true, revS: true };   // neither pole cares
   P.bond = 30;
   const cost = Agency.giftCost('medium', P);
   const before = GameState.agency.balance;
   const r = Dialogue.resolvePostmatch(P, 'tab', true, { opponent: OPP.name });
-  return r.ok && GameState.agency.balance === before - cost && P.bond === 34 && r.note && r.note.includes('on you');
+  const plain = r.ok && GameState.agency.balance === before - cost && P.bond === 34 && r.note && r.note.includes('on you');
+  P.personality = { primary: 'mercenary', secondary: 'homebody', revP: true, revS: true };  // a night on you is his language
+  P.bond = 30;
+  Dialogue.resolvePostmatch(P, 'tab', true, { opponent: OPP.name });
+  return plain && P.bond === 37;
 `));
-check('postmatch loss: sit on a humble player converts the moment (+4 bond)', runv(`
+check('postmatch loss: sitting with a humble, loyal player is a great call (+4 bond)', runv(`
   P.personality = { primary: 'humble', secondary: 'loyal', revP: true, revS: true };
   P.bond = 30; P.morale.agent = 50;
   const r = Dialogue.resolvePostmatch(P, 'sit', false, { opponent: OPP.name });
-  return r.ok && r.outcome === 'good' && P.bond === 34 && P.morale.agent === 52;
+  return r.ok && r.outcome === 'good' && r.reaction === 'great' && P.bond === 34 && P.morale.agent === 53;
 `));
-check('postmatch loss: wrong call costs morale, small bond for showing up', runv(`
+check('postmatch loss: words that neither suit nor rub him still count for showing up (+1 bond)', runv(`
   P.personality = { primary: 'humble', secondary: 'loyal', revP: true, revS: true };
   P.bond = 30; P.morale.agent = 50;
   const r = Dialogue.resolvePostmatch(P, 'space', false, { opponent: OPP.name });
-  return r.ok && r.outcome === 'bad' && P.bond === 31 && P.morale.agent === 48;
+  return r.ok && r.reaction === 'neutral' && P.bond === 31 && P.morale.agent === 50;
+`));
+check('postmatch loss: the wrong call for the man costs bond and morale', runv(`
+  P.personality = { primary: 'homebody', secondary: 'loyal', revP: true, revS: true };   // leaving a homebody alone is awful
+  P.bond = 30; P.morale.agent = 50; P.talkMem = null;   // (a second awful talk in a season costs extra: tested in test_personality_2)
+  const r = Dialogue.resolvePostmatch(P, 'space', false, { opponent: OPP.name });
+  return r.ok && r.outcome === 'bad' && r.reaction === 'awful' && P.bond === 28 && P.morale.agent === 47;
 `));
 
 // ---- scene ordering guarantee: banked result untouched ----
@@ -169,13 +196,19 @@ check('farewell: montage reflects his real record', runv(`
   const s = Dialogue.buildFarewellScene(P);
   return s.montage.includes('appearances') && s.montage.includes('goals');
 `));
-check('farewell: Confidant+ farewell bumps agency reputation once', runv(`
-  P.bond = 60; delete P._farewellDone;
+check('farewell: a Family farewell bumps agency reputation by 3, once', runv(`
+  P.bond = 80; delete P._farewellDone;
   const before = GameState.agency.reputation;
   const r1 = Dialogue.resolveFarewell(P, 'personal');
   const mid = GameState.agency.reputation;
   const r2 = Dialogue.resolveFarewell(P, 'career');
-  return r1.ok && r1.note && mid === before + 3 && GameState.agency.reputation === mid;   // +3 since the rep revamp
+  return r1.ok && r1.note && mid === before + 3 && GameState.agency.reputation === mid;   // +3 since the rep revamp; Family only since Dec 2026
+`));
+check('farewell: a Confidant farewell bumps it by 1', runv(`
+  P.bond = 60; delete P._farewellDone;
+  const before = GameState.agency.reputation;
+  const r = Dialogue.resolveFarewell(P, 'personal');
+  return r.ok && /\\+1/.test(r.note || '') && GameState.agency.reputation === before + 1;
 `));
 check('farewell: low bond farewell gives no rep bump', runv(`
   P.bond = 10; delete P._farewellDone;

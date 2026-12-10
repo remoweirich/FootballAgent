@@ -521,6 +521,851 @@ const DIALOGUE_DATA = {
    "outcome": "bad",
    "personality": "any",
    "text": "Hm. That's not really an answer, is it."
+  },
+  {
+   "id": "C053",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "favclub",
+   "outcome": "good",
+   "personality": "any",
+   "text": "{favclub}. Yeah. I was that kid in the stands once. Alright, {agent}, point taken."
+  },
+  {
+   "id": "C054",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "favclub",
+   "outcome": "good",
+   "personality": "loyal",
+   "text": "You remembered that? {favclub} taught me you don't walk out when it gets hard. Thanks for the reminder."
+  },
+  {
+   "id": "C055",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "favclub",
+   "outcome": "good",
+   "personality": "homebody",
+   "text": "Funny. I still ring home after every {favclub} game. Okay. I needed that."
+  },
+  {
+   "id": "C056",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "favclub",
+   "outcome": "neutral",
+   "personality": "any",
+   "text": "{favclub} was a long time ago, {agent}. Nice thought, but it doesn't put me on the pitch."
+  },
+  {
+   "id": "C057",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "favclub",
+   "outcome": "neutral",
+   "personality": "any",
+   "text": "Sure, I remember. It doesn't change much about today, though."
+  },
+  {
+   "id": "C058",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "family",
+   "outcome": "good",
+   "personality": "any",
+   "text": "You'd do that? A weekend with them here would do me the world of good."
+  },
+  {
+   "id": "C059",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "family",
+   "outcome": "good",
+   "personality": "homebody",
+   "text": "The whole family, here? {agent}, you have no idea what that means to me. I feel lighter already."
+  },
+  {
+   "id": "C060",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "family",
+   "outcome": "neutral",
+   "personality": "any",
+   "text": "That's kind, {agent}. It'll be nice to see them. The problem will still be here on Monday, though."
+  },
+  {
+   "id": "C061",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "family",
+   "outcome": "neutral",
+   "personality": "any",
+   "text": "Sure, why not. A weekend off from thinking about it can't hurt."
+  },
+  {
+   "id": "C062",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "hobby",
+   "outcome": "good",
+   "personality": "any",
+   "text": "A day of {hobby}? Ha. You know what, yes. I haven't switched off in weeks."
+  },
+  {
+   "id": "C063",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "hobby",
+   "outcome": "good",
+   "personality": "any",
+   "text": "You remembered the {hobby}. Alright, {agent}, you're on. I'll complain again on Monday."
+  },
+  {
+   "id": "C064",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "hobby",
+   "outcome": "great",
+   "personality": "any",
+   "text": "I needed this more than I'd admit. A day of {hobby} and nobody asking about football. Thank you."
+  },
+  {
+   "id": "C065",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "cover",
+   "outcome": "good",
+   "personality": "any",
+   "text": "A cover? Now you're talking. Make sure they use my good side."
+  },
+  {
+   "id": "C066",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "cover",
+   "outcome": "good",
+   "personality": "showman",
+   "text": "Finally, someone who understands what I'm worth. Book the photographer, {agent}."
+  },
+  {
+   "id": "C067",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "numbers",
+   "outcome": "good",
+   "personality": "any",
+   "text": "Now we're speaking the same language. Show me the figures and we have a deal."
+  },
+  {
+   "id": "C068",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "numbers",
+   "outcome": "good",
+   "personality": "mercenary",
+   "text": "Good. I like you best when you talk in numbers. Ten percent, and I'll hold you to it."
+  },
+  {
+   "id": "C069",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "straight",
+   "outcome": "good",
+   "personality": "any",
+   "text": "From anyone else I'd have walked out. From you I'll take it. Fine. I'll get my head down."
+  },
+  {
+   "id": "C070",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "straight",
+   "outcome": "good",
+   "personality": "any",
+   "text": "That's a friend talking, not an agent. Alright. You've earned the right to say it."
+  },
+  {
+   "id": "C071",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "straight",
+   "outcome": "bad",
+   "personality": "any",
+   "text": "Don't play the friend card on me, {agent}. Not today."
+  },
+  {
+   "id": "C072",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "straight",
+   "outcome": "bad",
+   "personality": "hothead",
+   "text": "A friend would be on my side! Save the speech."
+  },
+  {
+   "id": "C073",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "trust",
+   "outcome": "good",
+   "personality": "any",
+   "text": "You did deliver last time. Okay. Once more, I'm trusting you."
+  },
+  {
+   "id": "C074",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "trust",
+   "outcome": "good",
+   "personality": "any",
+   "text": "True. You kept your word when it counted. I'll give you the time."
+  },
+  {
+   "id": "C075",
+   "beat": "open",
+   "dim": "time",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "Before you start: don't tell me to be patient again. Last time that went nowhere.",
+   "lastOutcome": "bad"
+  },
+  {
+   "id": "C076",
+   "beat": "open",
+   "dim": "time",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "I'm still not playing, {agent}. And I still remember how our last chat went.",
+   "lastOutcome": "bad"
+  },
+  {
+   "id": "C077",
+   "beat": "open",
+   "dim": "club",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "Last time I raised this, you brushed it off. So I'm raising it again.",
+   "lastOutcome": "bad"
+  },
+  {
+   "id": "C078",
+   "beat": "open",
+   "dim": "club",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "Nothing has changed at {club} since we last spoke. Except my mood.",
+   "lastOutcome": "bad"
+  },
+  {
+   "id": "C079",
+   "beat": "open",
+   "dim": "wage",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "I asked you about my wage before and got a lecture. Let's try that again, properly.",
+   "lastOutcome": "bad"
+  },
+  {
+   "id": "C080",
+   "beat": "open",
+   "dim": "wage",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "Same question as last time, {agent}. I'm hoping for a better answer.",
+   "lastOutcome": "bad"
+  },
+  {
+   "id": "C081",
+   "beat": "open",
+   "dim": "agent",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "Last time we spoke, it didn't end well. That's sort of my point.",
+   "lastOutcome": "bad"
+  },
+  {
+   "id": "C082",
+   "beat": "open",
+   "dim": "agent",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "Not this again, I know. But you didn't hear me last time.",
+   "lastOutcome": "bad"
+  },
+  {
+   "id": "C083",
+   "beat": "open",
+   "dim": "any",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "Not this again. And before you tell me I'm wrong a second time: I'm not.",
+   "lastOutcome": "pushback:awful"
+  },
+  {
+   "id": "C084",
+   "beat": "open",
+   "dim": "time",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "humble",
+   "text": "I don't want to make a fuss, {agent}. But I haven't started in weeks and I'm beginning to wonder why."
+  },
+  {
+   "id": "C085",
+   "beat": "open",
+   "dim": "time",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "homebody",
+   "text": "I moved my whole life here to play. Sitting in the stands every weekend was not the plan."
+  },
+  {
+   "id": "C086",
+   "beat": "open",
+   "dim": "time",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "loyal",
+   "text": "I'd run through a wall for this club. I just need them to let me onto the pitch to do it."
+  },
+  {
+   "id": "C087",
+   "beat": "open",
+   "dim": "time",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "mercenary",
+   "text": "No minutes means no bonuses and no shop window. This bench is costing me money, {agent}."
+  },
+  {
+   "id": "C088",
+   "beat": "open",
+   "dim": "time",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "adventurer",
+   "text": "I didn't come here to watch. If I'm not playing, I might as well be watching somewhere new."
+  },
+  {
+   "id": "C089",
+   "beat": "open",
+   "dim": "club",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "hothead",
+   "text": "This club is a mess, {agent}! Nobody knows what they're doing and I'm sick of pretending otherwise."
+  },
+  {
+   "id": "C090",
+   "beat": "open",
+   "dim": "club",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "professional",
+   "text": "The standards here have dropped. Training, preparation, all of it. I can't do my job properly like this."
+  },
+  {
+   "id": "C091",
+   "beat": "open",
+   "dim": "club",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "showman",
+   "text": "Nobody is watching us any more, {agent}. A player like me needs a bigger stage than this."
+  },
+  {
+   "id": "C092",
+   "beat": "open",
+   "dim": "club",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "mercenary",
+   "text": "A club going nowhere is bad for my value. I need to know what we do about that."
+  },
+  {
+   "id": "C093",
+   "beat": "open",
+   "dim": "wage",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "hothead",
+   "text": "I'm being robbed, {agent}! Look at what the others earn and tell me that's fair!"
+  },
+  {
+   "id": "C094",
+   "beat": "open",
+   "dim": "wage",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "professional",
+   "text": "I've compared my output with my pay, calmly. The gap is real. I'd like it addressed."
+  },
+  {
+   "id": "C095",
+   "beat": "open",
+   "dim": "wage",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "loyal",
+   "text": "I've never asked this club for anything. But I see what the new lads get, and it stings a bit."
+  },
+  {
+   "id": "C096",
+   "beat": "open",
+   "dim": "wage",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "adventurer",
+   "text": "If they won't pay what I'm worth here, somebody somewhere else will. Just saying."
+  },
+  {
+   "id": "C097",
+   "beat": "open",
+   "dim": "agent",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "professional",
+   "text": "I'll be direct. I expect regular contact from my agent, and I haven't had it."
+  },
+  {
+   "id": "C098",
+   "beat": "open",
+   "dim": "agent",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "showman",
+   "text": "A player with my profile, and I can't get my own agent on the phone? Come on."
+  },
+  {
+   "id": "C099",
+   "beat": "open",
+   "dim": "agent",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "mercenary",
+   "text": "You take your cut every week, {agent}. Lately I'm not sure what I'm paying for."
+  },
+  {
+   "id": "C100",
+   "beat": "open",
+   "dim": "agent",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "humble",
+   "text": "I know you're busy with bigger names. I'd just like to hear from you now and then."
+  },
+  {
+   "id": "C101",
+   "beat": "open",
+   "dim": "agent",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "homebody",
+   "text": "You used to drop by. Now it's all messages. I liked it better before."
+  },
+  {
+   "id": "C102",
+   "beat": "open",
+   "dim": "agent",
+   "stage": "1",
+   "choice": "",
+   "outcome": "",
+   "personality": "adventurer",
+   "text": "I keep moving forward, {agent}. I need an agent who keeps up."
+  },
+  {
+   "id": "C103",
+   "beat": "open",
+   "dim": "time",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "I would like to talk about my playing time, {agent}. I think it is reasonable to expect more.",
+   "bondMax": 24
+  },
+  {
+   "id": "C104",
+   "beat": "open",
+   "dim": "time",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "You know me better than anyone. So you know I wouldn't moan about minutes unless it was eating me up.",
+   "bondMin": 75
+  },
+  {
+   "id": "C105",
+   "beat": "open",
+   "dim": "club",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "I'd like your professional view on my situation at {club}. I have concerns.",
+   "bondMax": 24
+  },
+  {
+   "id": "C106",
+   "beat": "open",
+   "dim": "club",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "I can only say this to you. I think {club} and I are coming to the end of something.",
+   "bondMin": 75
+  },
+  {
+   "id": "C107",
+   "beat": "open",
+   "dim": "wage",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "I'd like to discuss my wage. I believe it no longer reflects my contribution.",
+   "bondMax": 24
+  },
+  {
+   "id": "C108",
+   "beat": "open",
+   "dim": "wage",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "This is awkward between friends. But I have to ask you about my money.",
+   "bondMin": 75
+  },
+  {
+   "id": "C109",
+   "beat": "open",
+   "dim": "agent",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "I don't feel well represented at the moment, {agent}. I thought you should hear that from me.",
+   "bondMax": 24
+  },
+  {
+   "id": "C110",
+   "beat": "open",
+   "dim": "agent",
+   "stage": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "After everything we've been through, I didn't think I'd have to chase you. What's going on?",
+   "bondMin": 75
+  },
+  {
+   "id": "C111",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "Alright. Apology accepted. Just listen first next time.",
+   "round": 2,
+   "after": "pushback:bad"
+  },
+  {
+   "id": "C112",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "Okay. I got heated too. Let's leave it there.",
+   "round": 2,
+   "after": "pushback:bad"
+  },
+  {
+   "id": "C113",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "hothead",
+   "text": "Fine. FINE. But don't ever talk down to me like that again.",
+   "round": 2,
+   "after": "pushback:bad"
+  },
+  {
+   "id": "C114",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "Thank you. That's all I wanted, for you to take it seriously.",
+   "round": 2,
+   "after": "deflect:bad"
+  },
+  {
+   "id": "C115",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "Good. Then we understand each other. I do need this sorted.",
+   "round": 2,
+   "after": "deflect:bad"
+  },
+  {
+   "id": "C116",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "I know you meant well. I just wasn't ready to hear it.",
+   "round": 2,
+   "after": "straight:bad"
+  },
+  {
+   "id": "C117",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "Alright. We're good. You caught me on a bad day.",
+   "round": 2,
+   "after": "straight:bad"
+  },
+  {
+   "id": "C118",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "Okay. I appreciate you saying that.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "C119",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "Fair enough. We all get it wrong sometimes.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "C120",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "humble",
+   "text": "No, I'm sorry too. I shouldn't have gone off like that.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "C121",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "professional",
+   "text": "Noted, and accepted. Let's deal with the actual problem now.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "C122",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "stand",
+   "outcome": "good",
+   "personality": "any",
+   "text": "Hm. You don't back down, do you. Maybe that's why I signed with you.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "C123",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "stand",
+   "outcome": "good",
+   "personality": "any",
+   "text": "Alright. If you're that sure, there must be something in it.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "C124",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "stand",
+   "outcome": "good",
+   "personality": "professional",
+   "text": "You held your position and gave me your reasons. I can respect that.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "C125",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "stand",
+   "outcome": "neutral",
+   "personality": "any",
+   "text": "We'll have to agree to disagree, then.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "C126",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "stand",
+   "outcome": "neutral",
+   "personality": "any",
+   "text": "Suit yourself. My view hasn't changed either.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "C127",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "stand",
+   "outcome": "bad",
+   "personality": "any",
+   "text": "So you're doubling down? Unbelievable.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "C128",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "stand",
+   "outcome": "bad",
+   "personality": "any",
+   "text": "Then we've got nothing more to say to each other today.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "C129",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "stand",
+   "outcome": "bad",
+   "personality": "hothead",
+   "text": "You're STILL lecturing me? I'm done with this conversation!",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "C130",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "deflect",
+   "outcome": "neutral",
+   "personality": "any",
+   "text": "Alright. I'll give it a little longer."
+  },
+  {
+   "id": "C131",
+   "beat": "reply",
+   "dim": "",
+   "stage": "",
+   "choice": "deflect",
+   "outcome": "neutral",
+   "personality": "any",
+   "text": "If you say so. We'll see how the next few weeks go."
   }
  ],
  "gifts": [
@@ -1163,6 +2008,354 @@ const DIALOGUE_DATA = {
    "outcome": "any",
    "personality": "any",
    "text": "Our part's done — we did our job. It's the game we couldn't control that killed us."
+  },
+  {
+   "id": "F093",
+   "beat": "loss-reply",
+   "choice": "hobby",
+   "outcome": "good",
+   "personality": "any",
+   "text": "{hobby}? Tonight I'd have said no. Ask me tomorrow and it's a yes. Thanks, {agent}."
+  },
+  {
+   "id": "F094",
+   "beat": "loss-reply",
+   "choice": "hobby",
+   "outcome": "good",
+   "personality": "any",
+   "text": "A day of {hobby} and no football talk. That might be the best offer I've had all week."
+  },
+  {
+   "id": "F095",
+   "beat": "win-open",
+   "choice": "",
+   "outcome": "",
+   "personality": "professional",
+   "text": "Job done. We prepared for exactly this and it showed. Good day, {agent}."
+  },
+  {
+   "id": "F096",
+   "beat": "win-open",
+   "choice": "",
+   "outcome": "",
+   "personality": "homebody",
+   "text": "I want to ring home. They'll all be crying, I know it. What a night."
+  },
+  {
+   "id": "F097",
+   "beat": "win-open",
+   "choice": "",
+   "outcome": "",
+   "personality": "adventurer",
+   "text": "That's one more thing ticked off. What a feeling, {agent}! What's next?"
+  },
+  {
+   "id": "F098",
+   "beat": "win-open",
+   "choice": "",
+   "outcome": "",
+   "personality": "mercenary",
+   "text": "A winner's medal. That'll look nice at the next contract talk, won't it?"
+  },
+  {
+   "id": "F099",
+   "beat": "loss-open",
+   "choice": "",
+   "outcome": "",
+   "personality": "professional",
+   "text": "We got the details wrong and they punished us. I'll watch it back tomorrow."
+  },
+  {
+   "id": "F100",
+   "beat": "loss-open",
+   "choice": "",
+   "outcome": "",
+   "personality": "showman",
+   "text": "All those cameras, and that's the game I give them. I can't believe it."
+  },
+  {
+   "id": "F101",
+   "beat": "loss-open",
+   "choice": "",
+   "outcome": "",
+   "personality": "homebody",
+   "text": "I just want to go home, {agent}. Shut the door and not see anyone."
+  },
+  {
+   "id": "F102",
+   "beat": "loss-open",
+   "choice": "",
+   "outcome": "",
+   "personality": "adventurer",
+   "text": "So that's how it feels. I never want to feel it again."
+  },
+  {
+   "id": "F103",
+   "beat": "loss-open",
+   "choice": "",
+   "outcome": "",
+   "personality": "mercenary",
+   "text": "No medal, no bonus. And worse than that, it actually hurts."
+  },
+  {
+   "id": "F104",
+   "beat": "loss-reply",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "No, stay. I didn't mean it like that. I just didn't want to be on my own.",
+   "round": 2,
+   "after": "space:bad"
+  },
+  {
+   "id": "F105",
+   "beat": "loss-reply",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "It's fine. Thanks for coming back.",
+   "round": 2,
+   "after": "space:bad"
+  },
+  {
+   "id": "F106",
+   "beat": "loss-reply",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "I know you meant well. Tonight I just can't hear about next season.",
+   "round": 2,
+   "after": "speech:bad"
+  },
+  {
+   "id": "F107",
+   "beat": "loss-reply",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "Thanks. Tell me the speech again in a week.",
+   "round": 2,
+   "after": "speech:bad"
+  },
+  {
+   "id": "F108",
+   "beat": "loss-reply",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "Sorry, {agent}. It's not you. I just need to be by myself for a bit.",
+   "round": 2,
+   "after": "sit:bad"
+  },
+  {
+   "id": "F109",
+   "beat": "loss-reply",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "No harm done. I'll ring you tomorrow.",
+   "round": 2,
+   "after": "sit:bad"
+  },
+  {
+   "id": "F110",
+   "beat": "loss-reply",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "It's alright. Nothing was going to sound right tonight.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "F111",
+   "beat": "loss-reply",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "Don't worry. I know you're only trying to help.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "F112",
+   "beat": "loss-reply",
+   "choice": "stand",
+   "outcome": "good",
+   "personality": "professional",
+   "text": "No, you're right to say it. Better to hear it now than in a month.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "F113",
+   "beat": "loss-reply",
+   "choice": "stand",
+   "outcome": "good",
+   "personality": "any",
+   "text": "Okay. Hard to hear. But okay.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "F114",
+   "beat": "loss-reply",
+   "choice": "stand",
+   "outcome": "neutral",
+   "personality": "any",
+   "text": "Maybe. I can't think straight tonight.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "F115",
+   "beat": "loss-reply",
+   "choice": "stand",
+   "outcome": "neutral",
+   "personality": "any",
+   "text": "We'll see. Not now.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "F116",
+   "beat": "loss-reply",
+   "choice": "stand",
+   "outcome": "bad",
+   "personality": "any",
+   "text": "I don't need this tonight. I really don't.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "F117",
+   "beat": "loss-reply",
+   "choice": "stand",
+   "outcome": "bad",
+   "personality": "hothead",
+   "text": "Not now! Can you not see the state I'm in?!",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "F118",
+   "beat": "win-reply",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "It's alright. I just don't like a fuss made of me. The night is still a good one.",
+   "round": 2,
+   "after": "toast:bad"
+  },
+  {
+   "id": "F119",
+   "beat": "win-reply",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "Don't worry about it. Come on, sit with us.",
+   "round": 2,
+   "after": "toast:bad"
+  },
+  {
+   "id": "F120",
+   "beat": "win-reply",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "Ha, no need to be sorry. I just wanted everyone to hear it!",
+   "round": 2,
+   "after": "quiet:bad"
+  },
+  {
+   "id": "F121",
+   "beat": "win-reply",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "Forgiven. Now come and celebrate properly.",
+   "round": 2,
+   "after": "quiet:bad"
+  },
+  {
+   "id": "F122",
+   "beat": "win-reply",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "Forget it. Nothing spoils tonight.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "F123",
+   "beat": "win-reply",
+   "choice": "apologise",
+   "outcome": "",
+   "personality": "any",
+   "text": "It's fine, honestly. Go and get a drink.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "F124",
+   "beat": "win-reply",
+   "choice": "stand",
+   "outcome": "good",
+   "personality": "any",
+   "text": "Fair enough. You said what you thought. I like that about you.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "F125",
+   "beat": "win-reply",
+   "choice": "stand",
+   "outcome": "good",
+   "personality": "any",
+   "text": "Alright, alright. You've got a point.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "F126",
+   "beat": "win-reply",
+   "choice": "stand",
+   "outcome": "neutral",
+   "personality": "any",
+   "text": "If you say so. I'm going back to the lads.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "F127",
+   "beat": "win-reply",
+   "choice": "stand",
+   "outcome": "neutral",
+   "personality": "any",
+   "text": "Hm. Let's talk about it another day.",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "F128",
+   "beat": "win-reply",
+   "choice": "stand",
+   "outcome": "bad",
+   "personality": "any",
+   "text": "Really? You want to argue tonight, of all nights?",
+   "round": 2,
+   "after": "any:bad"
+  },
+  {
+   "id": "F129",
+   "beat": "win-reply",
+   "choice": "stand",
+   "outcome": "bad",
+   "personality": "any",
+   "text": "Wow. Read the room, {agent}.",
+   "round": 2,
+   "after": "any:bad"
   }
  ],
  "farewell": [
@@ -1510,7 +2703,9 @@ const DIALOGUE_DATA = {
    "choice": "q-room",
    "variant": "any",
    "personality": "any",
-   "text": "Dressing room's good. Few big egos, but show me one without."
+   "text": "Dressing room's good. Few big egos, but show me one without.",
+   "moraleMin": 45,
+   "moraleMax": 100
   },
   {
    "id": "K028",
@@ -1518,7 +2713,9 @@ const DIALOGUE_DATA = {
    "choice": "q-room",
    "variant": "any",
    "personality": "any",
-   "text": "Honestly, great group of lads. Best I've been part of."
+   "text": "Honestly, great group of lads. Best I've been part of.",
+   "moraleMin": 65,
+   "moraleMax": 100
   },
   {
    "id": "K029",
@@ -1526,7 +2723,9 @@ const DIALOGUE_DATA = {
    "choice": "q-room",
    "variant": "any",
    "personality": "hothead",
-   "text": "There's one guy who keeps nicking my parking spot. We've had words."
+   "text": "There's one guy who keeps nicking my parking spot. We've had words.",
+   "moraleMin": 0,
+   "moraleMax": 100
   },
   {
    "id": "K030",
@@ -1534,7 +2733,9 @@ const DIALOGUE_DATA = {
    "choice": "q-room",
    "variant": "any",
    "personality": "showman",
-   "text": "Honestly, I feel like my team mates don't sufficiently appreciate my excellence..."
+   "text": "Honestly, I feel like my team mates don't sufficiently appreciate my excellence...",
+   "moraleMin": 0,
+   "moraleMax": 55
   },
   {
    "id": "K031",
@@ -1542,7 +2743,9 @@ const DIALOGUE_DATA = {
    "choice": "q-room",
    "variant": "any",
    "personality": "showman",
-   "text": "Ha! It's a blast most of the time, and you know I'm the DJ!"
+   "text": "Ha! It's a blast most of the time, and you know I'm the DJ!",
+   "moraleMin": 60,
+   "moraleMax": 100
   },
   {
    "id": "K032",
@@ -1550,7 +2753,9 @@ const DIALOGUE_DATA = {
    "choice": "q-room",
    "variant": "any",
    "personality": "homebody",
-   "text": "I feel very at home here! I see no reason to ever leave at the moment."
+   "text": "I feel very at home here! I see no reason to ever leave at the moment.",
+   "moraleMin": 70,
+   "moraleMax": 100
   },
   {
    "id": "K033",
@@ -1558,7 +2763,9 @@ const DIALOGUE_DATA = {
    "choice": "q-room",
    "variant": "any",
    "personality": "loyal",
-   "text": "I feel very at home here! I see no reason to ever leave at the moment."
+   "text": "I feel very at home here! I see no reason to ever leave at the moment.",
+   "moraleMin": 70,
+   "moraleMax": 100
   },
   {
    "id": "K034",
@@ -1566,7 +2773,9 @@ const DIALOGUE_DATA = {
    "choice": "q-room",
    "variant": "any",
    "personality": "hothead",
-   "text": "We have a bunch of two-faced snakes among us... Always talking behind the others backs."
+   "text": "We have a bunch of two-faced snakes among us... Always talking behind the others backs.",
+   "moraleMin": 0,
+   "moraleMax": 45
   },
   {
    "id": "K035",
@@ -1574,7 +2783,9 @@ const DIALOGUE_DATA = {
    "choice": "q-room",
    "variant": "any",
    "personality": "any",
-   "text": "We lack a real team cohesion right now... I think the manager has assembled a squad of mercenaries."
+   "text": "We lack a real team cohesion right now... I think the manager has assembled a squad of mercenaries.",
+   "moraleMin": 0,
+   "moraleMax": 50
   },
   {
    "id": "K036",
@@ -1582,7 +2793,9 @@ const DIALOGUE_DATA = {
    "choice": "q-room",
    "variant": "any",
    "personality": "humble",
-   "text": "I look around at times and am just so grateful to be part of this amazing team! Thank you for making this possible for me."
+   "text": "I look around at times and am just so grateful to be part of this amazing team! Thank you for making this possible for me.",
+   "moraleMin": 65,
+   "moraleMax": 100
   },
   {
    "id": "K037",
@@ -1590,7 +2803,9 @@ const DIALOGUE_DATA = {
    "choice": "q-room",
    "variant": "any",
    "personality": "any",
-   "text": "I have made a lot of friend in my time at this club. I really feel blessed."
+   "text": "I have made a lot of friend in my time at this club. I really feel blessed.",
+   "moraleMin": 60,
+   "moraleMax": 100
   },
   {
    "id": "K038",
@@ -1639,6 +2854,183 @@ const DIALOGUE_DATA = {
    "variant": "any",
    "personality": "any",
    "text": "Nice of you to reach out, what did you want to speak with me about?"
+  },
+  {
+   "id": "K044",
+   "beat": "reply",
+   "choice": "favclub",
+   "variant": "any",
+   "personality": "any",
+   "text": "{favclub}? Everything. Saturdays with my dad, cold feet, hot chips. You'd have loved it.",
+   "outcome": "good"
+  },
+  {
+   "id": "K045",
+   "beat": "reply",
+   "choice": "favclub",
+   "variant": "any",
+   "personality": "loyal",
+   "text": "It's where I learned what a club is. You stand by it, win or lose. Good of you to ask again.",
+   "outcome": "good"
+  },
+  {
+   "id": "K046",
+   "beat": "reply",
+   "choice": "favclub",
+   "variant": "any",
+   "personality": "homebody",
+   "text": "It was home, {agent}. Still is. You can hear the ground from my mum's kitchen.",
+   "outcome": "good"
+  },
+  {
+   "id": "K047",
+   "beat": "reply",
+   "choice": "favclub",
+   "variant": "any",
+   "personality": "any",
+   "text": "Ha, you remembered. It was a long time ago. Good days, though.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "K048",
+   "beat": "reply",
+   "choice": "favclub",
+   "variant": "any",
+   "personality": "any",
+   "text": "Just a kid with a scarf, really. Not much more to tell.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "K049",
+   "beat": "open",
+   "choice": "",
+   "variant": "any",
+   "personality": "hothead",
+   "text": "Finally! I was starting to think you'd lost my number. Go on, what is it?"
+  },
+  {
+   "id": "K050",
+   "beat": "open",
+   "choice": "",
+   "variant": "any",
+   "personality": "professional",
+   "text": "Morning, {agent}. I've got twenty minutes before recovery. What do you need?"
+  },
+  {
+   "id": "K051",
+   "beat": "open",
+   "choice": "",
+   "variant": "any",
+   "personality": "professional",
+   "text": "Good timing. Session's done, notes are written. I'm all yours."
+  },
+  {
+   "id": "K052",
+   "beat": "open",
+   "choice": "",
+   "variant": "any",
+   "personality": "showman",
+   "text": "There's my agent! Did you catch my interview? No? We'll get to that."
+  },
+  {
+   "id": "K053",
+   "beat": "open",
+   "choice": "",
+   "variant": "any",
+   "personality": "humble",
+   "text": "Oh, hello {agent}. You didn't have to come all this way for me."
+  },
+  {
+   "id": "K054",
+   "beat": "open",
+   "choice": "",
+   "variant": "any",
+   "personality": "homebody",
+   "text": "Sit down, the kettle's just boiled. How was the journey?"
+  },
+  {
+   "id": "K055",
+   "beat": "open",
+   "choice": "",
+   "variant": "any",
+   "personality": "adventurer",
+   "text": "{agent}! You just caught me. I was looking at flights for the break."
+  },
+  {
+   "id": "K056",
+   "beat": "open",
+   "choice": "",
+   "variant": "any",
+   "personality": "adventurer",
+   "text": "Hey! Good to see you. Sitting still is driving me mad this week."
+  },
+  {
+   "id": "K057",
+   "beat": "open",
+   "choice": "",
+   "variant": "any",
+   "personality": "loyal",
+   "text": "{agent}. I've always got time for you, you know that."
+  },
+  {
+   "id": "K058",
+   "beat": "open",
+   "choice": "",
+   "variant": "any",
+   "personality": "loyal",
+   "text": "Good to see you. Come on, I'll show you round the place again. It never gets old."
+  },
+  {
+   "id": "K059",
+   "beat": "open",
+   "choice": "",
+   "variant": "any",
+   "personality": "mercenary",
+   "text": "{agent}. Tell me you've brought good news with numbers in it."
+  },
+  {
+   "id": "K060",
+   "beat": "open",
+   "choice": "",
+   "variant": "any",
+   "personality": "mercenary",
+   "text": "Ah, the person who looks after my money. Sit down."
+  },
+  {
+   "id": "K061",
+   "beat": "open",
+   "choice": "",
+   "variant": "any",
+   "personality": "any",
+   "text": "Good afternoon, {agent}. Is there something we need to discuss?",
+   "bondMax": 24
+  },
+  {
+   "id": "K062",
+   "beat": "open",
+   "choice": "",
+   "variant": "any",
+   "personality": "any",
+   "text": "{agent}. Thank you for coming. What can I do for you?",
+   "bondMax": 24
+  },
+  {
+   "id": "K063",
+   "beat": "open",
+   "choice": "",
+   "variant": "any",
+   "personality": "any",
+   "text": "There you are! Come in. You don't need a reason to visit, you know that.",
+   "bondMin": 75
+  },
+  {
+   "id": "K064",
+   "beat": "open",
+   "choice": "",
+   "variant": "any",
+   "personality": "any",
+   "text": "My favourite visitor. Sit down and tell me everything. How are YOU?",
+   "bondMin": 75
   }
  ],
  "moments": [
@@ -2945,231 +4337,5153 @@ const DIALOGUE_DATA = {
    "choice": "honest",
    "personality": "hothead",
    "text": "A while? Fine. Anything is better than another season at {oldclub}."
+  },
+  {
+   "id": "M164",
+   "kind": "any",
+   "beat": "reply",
+   "choice": "cover",
+   "personality": "any",
+   "text": "A cover? After a day like this? Yes. Strike while I'm hot.",
+   "outcome": "good"
+  },
+  {
+   "id": "M165",
+   "kind": "any",
+   "beat": "reply",
+   "choice": "cover",
+   "personality": "showman",
+   "text": "This is why I keep you around, {agent}. Front page, please.",
+   "outcome": "good"
+  },
+  {
+   "id": "M166",
+   "kind": "reqcover",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "Quick one, {agent}. Half the squad has had a magazine spread and I haven't. Can you sort me a cover?"
+  },
+  {
+   "id": "M167",
+   "kind": "reqcover",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I've been thinking about my profile. A cover shoot, something big. You know people. Make a call?"
+  },
+  {
+   "id": "M168",
+   "kind": "reqcover",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "Be honest: this face belongs on a cover. Get me one, {agent}."
+  },
+  {
+   "id": "M169",
+   "kind": "reqcover",
+   "beat": "reply",
+   "choice": "agree",
+   "personality": "any",
+   "text": "Yes! I knew I could count on you. Tell them I'm free any afternoon.",
+   "outcome": "good"
+  },
+  {
+   "id": "M170",
+   "kind": "reqcover",
+   "beat": "reply",
+   "choice": "agree",
+   "personality": "any",
+   "text": "That's my agent. I'll start thinking about what to wear.",
+   "outcome": "good"
+  },
+  {
+   "id": "M171",
+   "kind": "reqcover",
+   "beat": "reply",
+   "choice": "decline",
+   "personality": "any",
+   "text": "No? It's one phone call, {agent}. Other agents would have said yes already.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M172",
+   "kind": "reqcover",
+   "beat": "reply",
+   "choice": "decline",
+   "personality": "any",
+   "text": "Right. Good to know where my profile sits on your list.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M173",
+   "kind": "reqmoney",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "Can we talk about my money, {agent}? Not next season. Now."
+  },
+  {
+   "id": "M174",
+   "kind": "reqmoney",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I've been doing the sums. What I bring and what I earn don't match. I want to hear your plan."
+  },
+  {
+   "id": "M175",
+   "kind": "reqmoney",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "Let's skip the small talk. I want a better wage and I want to know when."
+  },
+  {
+   "id": "M176",
+   "kind": "reqmoney",
+   "beat": "reply",
+   "choice": "agree",
+   "personality": "any",
+   "text": "Good. Ten percent, half a season. I'm writing it down.",
+   "outcome": "good"
+  },
+  {
+   "id": "M177",
+   "kind": "reqmoney",
+   "beat": "reply",
+   "choice": "agree",
+   "personality": "any",
+   "text": "That's all I wanted to hear. Now make it happen.",
+   "outcome": "good"
+  },
+  {
+   "id": "M178",
+   "kind": "reqmoney",
+   "beat": "reply",
+   "choice": "decline",
+   "personality": "any",
+   "text": "Not the time? It's always the time when it's my money.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M179",
+   "kind": "reqmoney",
+   "beat": "reply",
+   "choice": "decline",
+   "personality": "any",
+   "text": "Then I'll remember that when someone else comes calling.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M180",
+   "kind": "hattrick",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "A hat-trick today, {agent}. I thought you would want to hear it from me.",
+   "bondMax": 24
+  },
+  {
+   "id": "M181",
+   "kind": "hattrick",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "Three goals! I had to ring you before anyone else. You've seen all of it, from the start.",
+   "bondMin": 75
+  },
+  {
+   "id": "M182",
+   "kind": "milestone",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "{milestone}, {agent}. I wanted to mark the occasion with you.",
+   "bondMax": 24
+  },
+  {
+   "id": "M183",
+   "kind": "milestone",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "{milestone}. Remember the first one? You were there. You've been there for every single one.",
+   "bondMin": 75
+  },
+  {
+   "id": "M184",
+   "kind": "firsttrophy",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "We won the {trophy}, {agent}. Thank you for your part in getting me here.",
+   "bondMax": 24
+  },
+  {
+   "id": "M185",
+   "kind": "firsttrophy",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "The {trophy}! This one's yours too. I mean that. We did this together.",
+   "bondMin": 75
+  },
+  {
+   "id": "M186",
+   "kind": "injury",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I'm afraid I have bad news. I'll be out for {weeks} weeks.",
+   "bondMax": 24
+  },
+  {
+   "id": "M187",
+   "kind": "injury",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "{weeks} weeks out. I didn't want to tell anyone before I'd told you.",
+   "bondMin": 75
+  },
+  {
+   "id": "M188",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "It's harder than I thought out here, {agent}. Nice club, nice people. But it isn't home."
+  },
+  {
+   "id": "M189",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I don't sleep well. Everything is different here, even the bread. Is that a stupid thing to say?"
+  },
+  {
+   "id": "M190",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "I miss my street, {agent}. I miss knowing everyone at the bakery. Here I'm nobody."
+  },
+  {
+   "id": "M191",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "My mum rings every night and I pretend it's all fine. It isn't. I want to go home."
+  },
+  {
+   "id": "M192",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "I wanted this move, I really did. I just didn't expect the evenings to be this quiet."
+  },
+  {
+   "id": "M193",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "Funny. I always wanted to see the world, and now I catch myself looking up flights back."
+  },
+  {
+   "id": "M194",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "I hate it here! Nothing works, nobody understands me, and the food is a joke!"
+  },
+  {
+   "id": "M195",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "Every little thing is a fight in this country. The bank, the flat, the phone. I've had enough!"
+  },
+  {
+   "id": "M196",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "Training is fine. It's the hours after training I haven't solved yet."
+  },
+  {
+   "id": "M197",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "I've a plan for the football. I have no plan for the weekends, and it's starting to show."
+  },
+  {
+   "id": "M198",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "Back home they stopped me in the street. Here I can walk around all day and nobody looks twice."
+  },
+  {
+   "id": "M199",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "I thought I'd be the big signing. Instead I'm the new boy who can't order a coffee."
+  },
+  {
+   "id": "M200",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I don't want to complain, they've all been kind. I just feel a long way from everyone."
+  },
+  {
+   "id": "M201",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "It's probably just me. Everyone else seems to settle in so easily."
+  },
+  {
+   "id": "M202",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "I keep checking my old club's results. Is that bad? I know I play here now."
+  },
+  {
+   "id": "M203",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "I left a lot of good people behind, {agent}. I think about them more than I should."
+  },
+  {
+   "id": "M204",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "The money's good, I won't pretend otherwise. I just didn't think I'd pay for it like this."
+  },
+  {
+   "id": "M205",
+   "kind": "homesick",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "I did this move for the contract. Nobody told me how long a week can be out here."
+  },
+  {
+   "id": "M206",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "family",
+   "personality": "any",
+   "text": "You'd do that? Having them here, even for a weekend, would change everything.",
+   "outcome": "good"
+  },
+  {
+   "id": "M207",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "family",
+   "personality": "homebody",
+   "text": "Yes. Please. I'll cook for all of them.",
+   "outcome": "good"
+  },
+  {
+   "id": "M208",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "family",
+   "personality": "any",
+   "text": "That's kind of you. It might help for a few days.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M209",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "family",
+   "personality": "any",
+   "text": "I'm not a child, {agent}. I don't need my family flown in.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M210",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "language",
+   "personality": "any",
+   "text": "You're right. Half of it is not understanding a word. Book it.",
+   "outcome": "good"
+  },
+  {
+   "id": "M211",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "language",
+   "personality": "professional",
+   "text": "A course. Sensible. If I can talk to people, the rest will follow.",
+   "outcome": "good"
+  },
+  {
+   "id": "M212",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "language",
+   "personality": "any",
+   "text": "Fine, I'll give it a go. Languages were never my thing.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M213",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "language",
+   "personality": "hothead",
+   "text": "A language course? I'm lonely, not stupid!",
+   "outcome": "bad"
+  },
+  {
+   "id": "M214",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "language",
+   "personality": "any",
+   "text": "A course won't fix this, {agent}.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M215",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "time",
+   "personality": "any",
+   "text": "You're probably right. It's only been a few weeks. I'll stick at it.",
+   "outcome": "good"
+  },
+  {
+   "id": "M216",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "time",
+   "personality": "any",
+   "text": "Fair. Nothing good comes quickly. Thanks for hearing me out.",
+   "outcome": "good"
+  },
+  {
+   "id": "M217",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "time",
+   "personality": "any",
+   "text": "Time. Yes. Everyone says that.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M218",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "time",
+   "personality": "any",
+   "text": "Give it time? That's easy to say from your office at home.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M219",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "time",
+   "personality": "homebody",
+   "text": "That's it? I tell you I'm miserable and you tell me to wait?",
+   "outcome": "bad"
+  },
+  {
+   "id": "M220",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "home",
+   "personality": "any",
+   "text": "Thank you. Just knowing there's a way back makes it easier to breathe.",
+   "outcome": "good"
+  },
+  {
+   "id": "M221",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "home",
+   "personality": "homebody",
+   "text": "You mean it? Then I can get through this season.",
+   "outcome": "good"
+  },
+  {
+   "id": "M222",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "home",
+   "personality": "any",
+   "text": "Maybe. Let's see how I feel in a few months.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M223",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "home",
+   "personality": "any",
+   "text": "Go home? I've only just got here. I'm not a quitter, {agent}.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M224",
+   "kind": "homesick",
+   "beat": "reply",
+   "choice": "home",
+   "personality": "adventurer",
+   "text": "Home? No. I said it was hard. I didn't say I wanted out.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M225",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "Can I be honest? I've been at {club} a while now. I'm starting to wonder what else is out there."
+  },
+  {
+   "id": "M226",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "Same training ground, same faces, same away trips. I think I need something new, {agent}."
+  },
+  {
+   "id": "M227",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "I've seen every corner of this league twice. I need a new country, a new everything."
+  },
+  {
+   "id": "M228",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "My feet are itching, {agent}. Three years in one place is a long time for me."
+  },
+  {
+   "id": "M229",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "I never thought I'd say it, because I like it here. But even I'm getting restless."
+  },
+  {
+   "id": "M230",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "It's comfortable at {club}. Maybe too comfortable. Does that make sense?"
+  },
+  {
+   "id": "M231",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "I'm bored, {agent}! Same thing every week. Get me something that wakes me up!"
+  },
+  {
+   "id": "M232",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "If I have to play one more season of this, I'll go mad. I mean it."
+  },
+  {
+   "id": "M233",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "I've stopped improving here. That's my honest assessment. I need a new challenge."
+  },
+  {
+   "id": "M234",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "Three seasons, same level. My development has flattened out and I want to change that."
+  },
+  {
+   "id": "M235",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "Everyone here has seen my tricks. I need a new audience."
+  },
+  {
+   "id": "M236",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "I've done all I can do on this stage, {agent}. Find me a bigger one."
+  },
+  {
+   "id": "M237",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I feel ungrateful even saying it. They've been good to me. But I wonder about a change."
+  },
+  {
+   "id": "M238",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "Maybe it's nothing. I just catch myself thinking about playing somewhere else."
+  },
+  {
+   "id": "M239",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "This is hard for me to say about {club}. But I wonder if I've given them all I have to give."
+  },
+  {
+   "id": "M240",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "I love this club, you know I do. So why do I keep looking at other leagues?"
+  },
+  {
+   "id": "M241",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "Three years on roughly the same money. A move is the quickest way to change that."
+  },
+  {
+   "id": "M242",
+   "kind": "itchy",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "Nothing against {club}. But my price doesn't go up by staying put."
+  },
+  {
+   "id": "M243",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "move",
+   "personality": "any",
+   "text": "Next summer. I'll hold you to that. I feel better already.",
+   "outcome": "good"
+  },
+  {
+   "id": "M244",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "move",
+   "personality": "adventurer",
+   "text": "That's what I wanted to hear. One more season, then somewhere new.",
+   "outcome": "good"
+  },
+  {
+   "id": "M245",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "move",
+   "personality": "any",
+   "text": "Alright. We'll see what comes up.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M246",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "move",
+   "personality": "any",
+   "text": "A move? I said I was restless. I didn't say I wanted to walk out on them.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M247",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "move",
+   "personality": "loyal",
+   "text": "Hang on. Leaving is not what I meant at all.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M248",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "stay",
+   "personality": "any",
+   "text": "You're right. I'd miss this place the minute I left. Thanks for talking me round.",
+   "outcome": "good"
+  },
+  {
+   "id": "M249",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "stay",
+   "personality": "loyal",
+   "text": "When you put it like that, I've got it good here.",
+   "outcome": "good"
+  },
+  {
+   "id": "M250",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "stay",
+   "personality": "any",
+   "text": "Hm. Maybe. I'll think about it.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M251",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "stay",
+   "personality": "any",
+   "text": "You're not listening. I didn't ask why I should stay.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M252",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "stay",
+   "personality": "adventurer",
+   "text": "That's the answer I'd get from the club. I expected more from you.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M253",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "role",
+   "personality": "any",
+   "text": "A bigger role. Yes. That would feel like something new without packing a single box.",
+   "outcome": "good"
+  },
+  {
+   "id": "M254",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "role",
+   "personality": "any",
+   "text": "Do that. If they give me more to do, I've no reason to leave.",
+   "outcome": "good"
+  },
+  {
+   "id": "M255",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "role",
+   "personality": "any",
+   "text": "It can't hurt to ask them.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M256",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "role",
+   "personality": "humble",
+   "text": "I don't want to make demands. That's not how I do things.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M257",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "My contract's up in the summer and nobody has said a word to me. Should I be worried?"
+  },
+  {
+   "id": "M258",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "Last year of my deal, {agent}. I'd like to know where I stand before it gets late."
+  },
+  {
+   "id": "M259",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "I want to stay at {club}. I just need to hear that they want me too."
+  },
+  {
+   "id": "M260",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "I can't picture myself in another shirt. So why hasn't the club called?"
+  },
+  {
+   "id": "M261",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "My contract runs out in the summer. That makes me a very interesting player, doesn't it?"
+  },
+  {
+   "id": "M262",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "A free transfer means a signing-on fee. Tell me you've thought about that."
+  },
+  {
+   "id": "M263",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "They're letting my contract run down! After everything I've done for them!"
+  },
+  {
+   "id": "M264",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "No offer, no call, nothing. Do they think I'll beg?"
+  },
+  {
+   "id": "M265",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "My deal ends in June. I'd like a clear plan by the winter window, one way or the other."
+  },
+  {
+   "id": "M266",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "I don't like loose ends. What's our timeline for the contract?"
+  },
+  {
+   "id": "M267",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "A player like me, out of contract? There should be a queue. Is there a queue?"
+  },
+  {
+   "id": "M268",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "The papers are already asking where I'll be next season. What do I tell them?"
+  },
+  {
+   "id": "M269",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I don't want to be a nuisance. But my contract ends soon, and I do worry."
+  },
+  {
+   "id": "M270",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "Do you think they still want me? I'd understand if they didn't."
+  },
+  {
+   "id": "M271",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "We're settled here. The thought of starting again somewhere else keeps me awake."
+  },
+  {
+   "id": "M272",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "I just want to know I can stay. This is home now."
+  },
+  {
+   "id": "M273",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "My contract's nearly done. Honestly? Part of me hopes they don't renew."
+  },
+  {
+   "id": "M274",
+   "kind": "contractyear",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "A free summer. Any club, any country. That sounds good to me."
+  },
+  {
+   "id": "M275",
+   "kind": "contractyear",
+   "beat": "reply",
+   "choice": "reassure",
+   "personality": "any",
+   "text": "Thanks. I needed someone to say it'll be alright.",
+   "outcome": "good"
+  },
+  {
+   "id": "M276",
+   "kind": "contractyear",
+   "beat": "reply",
+   "choice": "reassure",
+   "personality": "any",
+   "text": "You're right. I'll keep playing and leave the rest to you.",
+   "outcome": "good"
+  },
+  {
+   "id": "M277",
+   "kind": "contractyear",
+   "beat": "reply",
+   "choice": "reassure",
+   "personality": "any",
+   "text": "If you say so. I'd still like something on paper.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M278",
+   "kind": "contractyear",
+   "beat": "reply",
+   "choice": "reassure",
+   "personality": "any",
+   "text": "Don't pat me on the head. I asked for a plan.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M279",
+   "kind": "contractyear",
+   "beat": "reply",
+   "choice": "reassure",
+   "personality": "mercenary",
+   "text": "Nice words. They don't pay the bills.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M280",
+   "kind": "contractyear",
+   "beat": "reply",
+   "choice": "market",
+   "personality": "any",
+   "text": "Now you're talking. Let's see what I'm worth out there.",
+   "outcome": "good"
+  },
+  {
+   "id": "M281",
+   "kind": "contractyear",
+   "beat": "reply",
+   "choice": "market",
+   "personality": "mercenary",
+   "text": "Do it. If the club wants me, let them compete for me.",
+   "outcome": "good"
+  },
+  {
+   "id": "M282",
+   "kind": "contractyear",
+   "beat": "reply",
+   "choice": "market",
+   "personality": "any",
+   "text": "It doesn't hurt to look, I suppose.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M283",
+   "kind": "contractyear",
+   "beat": "reply",
+   "choice": "market",
+   "personality": "any",
+   "text": "The market? I told you I want to stay.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M284",
+   "kind": "contractyear",
+   "beat": "reply",
+   "choice": "market",
+   "personality": "loyal",
+   "text": "I'm not for sale to the highest bidder, {agent}.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M285",
+   "kind": "contractyear",
+   "beat": "reply",
+   "choice": "renew",
+   "personality": "any",
+   "text": "Yes. Go and see them. I want my future sorted here.",
+   "outcome": "good"
+  },
+  {
+   "id": "M286",
+   "kind": "contractyear",
+   "beat": "reply",
+   "choice": "renew",
+   "personality": "loyal",
+   "text": "That's the right move. Push them, and I'll sign.",
+   "outcome": "good"
+  },
+  {
+   "id": "M287",
+   "kind": "contractyear",
+   "beat": "reply",
+   "choice": "renew",
+   "personality": "any",
+   "text": "Fine. Let's hear what they say.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M288",
+   "kind": "contractyear",
+   "beat": "reply",
+   "choice": "renew",
+   "personality": "any",
+   "text": "Push for a renewal? I'd rather keep my options open.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M289",
+   "kind": "contractyear",
+   "beat": "reply",
+   "choice": "renew",
+   "personality": "adventurer",
+   "text": "Why tie me down now? A free summer is worth more.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M290",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "The biggest game of the season and I watched it in a tracksuit. How do you think I feel?"
+  },
+  {
+   "id": "M291",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "Not one minute against {opponent}. I don't understand it, {agent}."
+  },
+  {
+   "id": "M292",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "A full house, cameras everywhere, and I'm on the bench? That's a waste of everyone's evening."
+  },
+  {
+   "id": "M293",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "Games like {opponent} are MY games. The manager sat me down for it. Me!"
+  },
+  {
+   "id": "M294",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "He left me out against {opponent}! I nearly walked down the tunnel there and then!"
+  },
+  {
+   "id": "M295",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "I'm fuming. The one game that matters and he doesn't trust me."
+  },
+  {
+   "id": "M296",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "I was fit, I trained well, and I didn't play against {opponent}. I'd like to know the reasoning."
+  },
+  {
+   "id": "M297",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "Being left out of that game tells me where I stand. I need to understand why."
+  },
+  {
+   "id": "M298",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I suppose the manager knows best. It still hurt to miss that one."
+  },
+  {
+   "id": "M299",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "The lads did well without me against {opponent}. Maybe that says something."
+  },
+  {
+   "id": "M300",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "My whole family came for that game. I had to wave at them from the bench."
+  },
+  {
+   "id": "M301",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "That's the game everyone at home was watching. And I never got on."
+  },
+  {
+   "id": "M302",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "If I can't play in the big ones here, I'll find somewhere I can."
+  },
+  {
+   "id": "M303",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "I didn't join this club to watch its best nights from the side."
+  },
+  {
+   "id": "M304",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "You know what that fixture means to me. To sit it out at this club broke my heart a bit."
+  },
+  {
+   "id": "M305",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "I'd have given anything to be out there for {club} that day."
+  },
+  {
+   "id": "M306",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "The big games are where your value goes up. I just lost a shop window."
+  },
+  {
+   "id": "M307",
+   "kind": "benched",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "No appearance, no bonus, no headlines. That bench cost me, {agent}."
+  },
+  {
+   "id": "M308",
+   "kind": "benched",
+   "beat": "reply",
+   "choice": "sympathise",
+   "personality": "any",
+   "text": "Thanks. I needed someone on my side today.",
+   "outcome": "good"
+  },
+  {
+   "id": "M309",
+   "kind": "benched",
+   "beat": "reply",
+   "choice": "sympathise",
+   "personality": "any",
+   "text": "It helps to hear that. I'll be alright.",
+   "outcome": "good"
+  },
+  {
+   "id": "M310",
+   "kind": "benched",
+   "beat": "reply",
+   "choice": "sympathise",
+   "personality": "any",
+   "text": "Yeah. Well. It is what it is.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M311",
+   "kind": "benched",
+   "beat": "reply",
+   "choice": "sympathise",
+   "personality": "professional",
+   "text": "I don't want sympathy. I want to know what to do about it.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M312",
+   "kind": "benched",
+   "beat": "reply",
+   "choice": "blame",
+   "personality": "hothead",
+   "text": "Exactly! He got it wrong and everyone could see it!",
+   "outcome": "good"
+  },
+  {
+   "id": "M313",
+   "kind": "benched",
+   "beat": "reply",
+   "choice": "blame",
+   "personality": "any",
+   "text": "Thank you. Finally someone says it.",
+   "outcome": "good"
+  },
+  {
+   "id": "M314",
+   "kind": "benched",
+   "beat": "reply",
+   "choice": "blame",
+   "personality": "any",
+   "text": "Maybe. I'm not sure it's that simple.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M315",
+   "kind": "benched",
+   "beat": "reply",
+   "choice": "blame",
+   "personality": "any",
+   "text": "Careful. He's the manager, and he's been fair to me until now.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M316",
+   "kind": "benched",
+   "beat": "reply",
+   "choice": "blame",
+   "personality": "professional",
+   "text": "I don't want to hear that. It doesn't help me get back in the team.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M317",
+   "kind": "benched",
+   "beat": "reply",
+   "choice": "earn",
+   "personality": "professional",
+   "text": "You're right. No excuses. I'll make it impossible to leave me out.",
+   "outcome": "good"
+  },
+  {
+   "id": "M318",
+   "kind": "benched",
+   "beat": "reply",
+   "choice": "earn",
+   "personality": "any",
+   "text": "Fair. Back to work on Monday.",
+   "outcome": "good"
+  },
+  {
+   "id": "M319",
+   "kind": "benched",
+   "beat": "reply",
+   "choice": "earn",
+   "personality": "any",
+   "text": "I suppose so. Easier said than done.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M320",
+   "kind": "benched",
+   "beat": "reply",
+   "choice": "earn",
+   "personality": "hothead",
+   "text": "Earn it? I've earned it ten times over!",
+   "outcome": "bad"
+  },
+  {
+   "id": "M321",
+   "kind": "benched",
+   "beat": "reply",
+   "choice": "earn",
+   "personality": "any",
+   "text": "So it's MY fault now? Unbelievable.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M322",
+   "kind": "bustup",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "You'll hear it from someone, so hear it from me. I had a row with the manager. A big one."
+  },
+  {
+   "id": "M323",
+   "kind": "bustup",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "Training ended early for me today. The gaffer and I had words in front of everyone."
+  },
+  {
+   "id": "M324",
+   "kind": "bustup",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "He called me lazy in front of the squad! I told him exactly what I thought of him!"
+  },
+  {
+   "id": "M325",
+   "kind": "bustup",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "I lost it, {agent}. Kicked the water bottles, slammed the door, the lot. He had it coming!"
+  },
+  {
+   "id": "M326",
+   "kind": "bustup",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "He tried to embarrass me in front of the lads. Nobody does that to me."
+  },
+  {
+   "id": "M327",
+   "kind": "bustup",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "The whole squad was watching, so I gave them a show. Maybe too much of one."
+  },
+  {
+   "id": "M328",
+   "kind": "bustup",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I don't know what came over me. I shouted at the manager. I've never done that before."
+  },
+  {
+   "id": "M329",
+   "kind": "bustup",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I'm ashamed, honestly. But he pushed and pushed until I snapped."
+  },
+  {
+   "id": "M330",
+   "kind": "bustup",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "I just want a quiet life here, and now I've gone and shouted at the boss."
+  },
+  {
+   "id": "M331",
+   "kind": "bustup",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "It blew up today. I hate that. I have to walk in there again tomorrow."
+  },
+  {
+   "id": "M332",
+   "kind": "bustup",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "If that's how he talks to players, maybe it's time I looked elsewhere."
+  },
+  {
+   "id": "M333",
+   "kind": "bustup",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "We had a proper bust-up. Honestly, it's made me think about moving on."
+  },
+  {
+   "id": "M334",
+   "kind": "bustup",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "I said things to the manager I shouldn't have. At this club, of all places."
+  },
+  {
+   "id": "M335",
+   "kind": "bustup",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "I love {club}, but that man tested me today, and I failed the test."
+  },
+  {
+   "id": "M336",
+   "kind": "bustup",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "I had it out with the manager. If it costs me my place, it costs me money. Help me fix it."
+  },
+  {
+   "id": "M337",
+   "kind": "bustup",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "He fined me for answering back. A fine! I want that sorted, {agent}."
+  },
+  {
+   "id": "M338",
+   "kind": "bustup",
+   "beat": "reply",
+   "choice": "calm",
+   "personality": "any",
+   "text": "You're right. Breathe. It's one bad morning, not the end of the world.",
+   "outcome": "good"
+  },
+  {
+   "id": "M339",
+   "kind": "bustup",
+   "beat": "reply",
+   "choice": "calm",
+   "personality": "any",
+   "text": "Okay. Okay. I'm calmer already. Thanks for talking me down.",
+   "outcome": "good"
+  },
+  {
+   "id": "M340",
+   "kind": "bustup",
+   "beat": "reply",
+   "choice": "calm",
+   "personality": "any",
+   "text": "I'm calm. Mostly.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M341",
+   "kind": "bustup",
+   "beat": "reply",
+   "choice": "calm",
+   "personality": "any",
+   "text": "Don't tell me to calm down! Nobody ever calmed down from being told to!",
+   "outcome": "bad"
+  },
+  {
+   "id": "M342",
+   "kind": "bustup",
+   "beat": "reply",
+   "choice": "calm",
+   "personality": "any",
+   "text": "You sound just like him.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M343",
+   "kind": "bustup",
+   "beat": "reply",
+   "choice": "back",
+   "personality": "any",
+   "text": "That's what I wanted to hear. You're with me, whatever happens.",
+   "outcome": "good"
+  },
+  {
+   "id": "M344",
+   "kind": "bustup",
+   "beat": "reply",
+   "choice": "back",
+   "personality": "showman",
+   "text": "Good. Let them all know whose side my agent is on.",
+   "outcome": "good"
+  },
+  {
+   "id": "M345",
+   "kind": "bustup",
+   "beat": "reply",
+   "choice": "back",
+   "personality": "any",
+   "text": "Thanks. I'm not sure a public fight helps, though.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M346",
+   "kind": "bustup",
+   "beat": "reply",
+   "choice": "back",
+   "personality": "loyal",
+   "text": "No, don't. Don't drag the club through the papers because of me.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M347",
+   "kind": "bustup",
+   "beat": "reply",
+   "choice": "back",
+   "personality": "any",
+   "text": "Please keep it quiet. I've made enough noise already.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M348",
+   "kind": "bustup",
+   "beat": "reply",
+   "choice": "apologise",
+   "personality": "any",
+   "text": "You're right. I was out of order. I'll knock on his door first thing.",
+   "outcome": "good"
+  },
+  {
+   "id": "M349",
+   "kind": "bustup",
+   "beat": "reply",
+   "choice": "apologise",
+   "personality": "loyal",
+   "text": "It'll sting, but I'll do it. The club matters more than my pride.",
+   "outcome": "good"
+  },
+  {
+   "id": "M350",
+   "kind": "bustup",
+   "beat": "reply",
+   "choice": "apologise",
+   "personality": "any",
+   "text": "Maybe. Let me sleep on it.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M351",
+   "kind": "bustup",
+   "beat": "reply",
+   "choice": "apologise",
+   "personality": "any",
+   "text": "Apologise? To HIM? Not a chance!",
+   "outcome": "bad"
+  },
+  {
+   "id": "M352",
+   "kind": "bustup",
+   "beat": "reply",
+   "choice": "apologise",
+   "personality": "showman",
+   "text": "I'd rather sit in the stands all season.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M353",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "My phone hasn't stopped all week. Interviews, brands, all sorts. What do we do with it?"
+  },
+  {
+   "id": "M354",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "Everyone suddenly wants a piece of me, {agent}. I'm not sure how to handle it."
+  },
+  {
+   "id": "M355",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "This is it! The attention I've been waiting for. Let's squeeze every drop out of it."
+  },
+  {
+   "id": "M356",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "Finally the world is catching up. Line them up, {agent}. All of them."
+  },
+  {
+   "id": "M357",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "All this fuss makes me uncomfortable. Can we keep it small?"
+  },
+  {
+   "id": "M358",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I just want to play football. Do I have to do all these interviews?"
+  },
+  {
+   "id": "M359",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "Half these people ignored me last year! Now they all want a quote?"
+  },
+  {
+   "id": "M360",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "The press is everywhere. One stupid question and I'll say something I regret."
+  },
+  {
+   "id": "M361",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "The attention is fine as long as it doesn't touch my routine. Where do we draw the line?"
+  },
+  {
+   "id": "M362",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "Let's be organised about it. Which requests actually help my career?"
+  },
+  {
+   "id": "M363",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "They even turned up at the house. I don't like that, {agent}."
+  },
+  {
+   "id": "M364",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "I'd rather none of this reached my family. Can you keep them away?"
+  },
+  {
+   "id": "M365",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "Offers from three countries this week. Three! This is getting interesting."
+  },
+  {
+   "id": "M366",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "Suddenly people abroad know my name. I like where this could lead."
+  },
+  {
+   "id": "M367",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "It's nice, but I don't want it to look like I'm bigger than the club."
+  },
+  {
+   "id": "M368",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "The fans here made me. Whatever we do, I want them to be part of it."
+  },
+  {
+   "id": "M369",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "Attention is money, {agent}. How much money, exactly?"
+  },
+  {
+   "id": "M370",
+   "kind": "spotlight",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "Everyone wants me this week. So this is the week we name our price."
+  },
+  {
+   "id": "M371",
+   "kind": "spotlight",
+   "beat": "reply",
+   "choice": "push",
+   "personality": "showman",
+   "text": "Yes! Strike while it's hot. Get me the biggest deal out there.",
+   "outcome": "good"
+  },
+  {
+   "id": "M372",
+   "kind": "spotlight",
+   "beat": "reply",
+   "choice": "push",
+   "personality": "any",
+   "text": "Now you're thinking like my agent. Go and get it.",
+   "outcome": "good"
+  },
+  {
+   "id": "M373",
+   "kind": "spotlight",
+   "beat": "reply",
+   "choice": "push",
+   "personality": "any",
+   "text": "If you think so. Just don't let it get in the way of the football.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M374",
+   "kind": "spotlight",
+   "beat": "reply",
+   "choice": "push",
+   "personality": "humble",
+   "text": "No. Please. I asked you to keep it small.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M375",
+   "kind": "spotlight",
+   "beat": "reply",
+   "choice": "push",
+   "personality": "any",
+   "text": "I don't want my face on everything. That isn't me.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M376",
+   "kind": "spotlight",
+   "beat": "reply",
+   "choice": "lowkey",
+   "personality": "humble",
+   "text": "Thank you. That's a weight off. Let my feet do the talking.",
+   "outcome": "good"
+  },
+  {
+   "id": "M377",
+   "kind": "spotlight",
+   "beat": "reply",
+   "choice": "lowkey",
+   "personality": "any",
+   "text": "Good. A couple of interviews, then back to work.",
+   "outcome": "good"
+  },
+  {
+   "id": "M378",
+   "kind": "spotlight",
+   "beat": "reply",
+   "choice": "lowkey",
+   "personality": "any",
+   "text": "Alright. Quietly, then.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M379",
+   "kind": "spotlight",
+   "beat": "reply",
+   "choice": "lowkey",
+   "personality": "showman",
+   "text": "Low-key? This is my moment and you want me to hide?",
+   "outcome": "bad"
+  },
+  {
+   "id": "M380",
+   "kind": "spotlight",
+   "beat": "reply",
+   "choice": "lowkey",
+   "personality": "any",
+   "text": "You're thinking too small, {agent}.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M381",
+   "kind": "callup",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I'm in the squad, {agent}! {nation} have called me up!"
+  },
+  {
+   "id": "M382",
+   "kind": "callup",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "The call came this morning. I'm going to play for {nation}."
+  },
+  {
+   "id": "M383",
+   "kind": "callup",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "{nation} finally picked me! About time. I'll show them what they've been missing!"
+  },
+  {
+   "id": "M384",
+   "kind": "callup",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "{nation} have named me in the squad. I've already asked for the camp schedule."
+  },
+  {
+   "id": "M385",
+   "kind": "callup",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "The whole country will be watching me in a {nation} shirt. I was born for this."
+  },
+  {
+   "id": "M386",
+   "kind": "callup",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I still can't believe it. Me, in the {nation} squad. There must be better players."
+  },
+  {
+   "id": "M387",
+   "kind": "callup",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "My family cried when they heard. Playing for {nation} is playing for all of them."
+  },
+  {
+   "id": "M388",
+   "kind": "callup",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "{nation} have called. New stadiums, new teammates, new everything. I can't wait."
+  },
+  {
+   "id": "M389",
+   "kind": "callup",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "To wear the {nation} shirt. I've sung that anthem since I was a boy."
+  },
+  {
+   "id": "M390",
+   "kind": "callup",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "An international now. You know what that does to my value, {agent}."
+  },
+  {
+   "id": "M391",
+   "kind": "callup",
+   "beat": "reply",
+   "choice": "show",
+   "personality": "showman",
+   "text": "Exactly! The world is the stage now. Watch me.",
+   "outcome": "good"
+  },
+  {
+   "id": "M392",
+   "kind": "callup",
+   "beat": "reply",
+   "choice": "show",
+   "personality": "any",
+   "text": "That's the plan. Every scout on the planet will be there.",
+   "outcome": "good"
+  },
+  {
+   "id": "M393",
+   "kind": "callup",
+   "beat": "reply",
+   "choice": "show",
+   "personality": "any",
+   "text": "I'll do my best. Let's not get ahead of ourselves.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M394",
+   "kind": "callup",
+   "beat": "reply",
+   "choice": "honour",
+   "personality": "loyal",
+   "text": "It is. It's the greatest honour there is. Thank you for seeing that.",
+   "outcome": "good"
+  },
+  {
+   "id": "M395",
+   "kind": "callup",
+   "beat": "reply",
+   "choice": "honour",
+   "personality": "any",
+   "text": "That's exactly how it feels. I won't let them down.",
+   "outcome": "good"
+  },
+  {
+   "id": "M396",
+   "kind": "callup",
+   "beat": "reply",
+   "choice": "honour",
+   "personality": "any",
+   "text": "Thanks. It's a proud day.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M397",
+   "kind": "callup",
+   "beat": "reply",
+   "choice": "chance",
+   "personality": "professional",
+   "text": "Agreed. Train well, take my minutes, and build from there.",
+   "outcome": "good"
+  },
+  {
+   "id": "M398",
+   "kind": "callup",
+   "beat": "reply",
+   "choice": "chance",
+   "personality": "any",
+   "text": "A chance to learn from the best. I'll make it count.",
+   "outcome": "good"
+  },
+  {
+   "id": "M399",
+   "kind": "callup",
+   "beat": "reply",
+   "choice": "chance",
+   "personality": "any",
+   "text": "I will. Thanks, {agent}.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M400",
+   "kind": "snub",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "The {nation} squad is out and I'm not in it. Nobody even rang me."
+  },
+  {
+   "id": "M401",
+   "kind": "snub",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "Dropped, {agent}. After all those camps, {nation} have left me out."
+  },
+  {
+   "id": "M402",
+   "kind": "snub",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "Left out! By {nation}! After everything I've given that team!"
+  },
+  {
+   "id": "M403",
+   "kind": "snub",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "I've been left out of the {nation} squad. I'd like to know what I need to do differently."
+  },
+  {
+   "id": "M404",
+   "kind": "snub",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "{nation} without me? Good luck selling tickets."
+  },
+  {
+   "id": "M405",
+   "kind": "snub",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I wasn't picked for {nation} this time. I suppose the others deserved it more."
+  },
+  {
+   "id": "M406",
+   "kind": "snub",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "My family had already booked tickets for the {nation} game. Now I have to tell them."
+  },
+  {
+   "id": "M407",
+   "kind": "snub",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "No {nation} trip this time. I was looking forward to it more than I knew."
+  },
+  {
+   "id": "M408",
+   "kind": "snub",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "I'd walk to every {nation} game barefoot. And they've dropped me."
+  },
+  {
+   "id": "M409",
+   "kind": "snub",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "Out of the {nation} squad. That's caps and bonuses gone, and my price with them."
+  },
+  {
+   "id": "M410",
+   "kind": "snub",
+   "beat": "reply",
+   "choice": "lobby",
+   "personality": "any",
+   "text": "Would you? A word in the right ear could make all the difference.",
+   "outcome": "good"
+  },
+  {
+   "id": "M411",
+   "kind": "snub",
+   "beat": "reply",
+   "choice": "lobby",
+   "personality": "any",
+   "text": "Yes. Remind them what I can do.",
+   "outcome": "good"
+  },
+  {
+   "id": "M412",
+   "kind": "snub",
+   "beat": "reply",
+   "choice": "lobby",
+   "personality": "any",
+   "text": "If you think it helps. I doubt they listen to agents.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M413",
+   "kind": "snub",
+   "beat": "reply",
+   "choice": "lobby",
+   "personality": "professional",
+   "text": "Please don't. I want to be picked for my football, not for a phone call.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M414",
+   "kind": "snub",
+   "beat": "reply",
+   "choice": "lobby",
+   "personality": "any",
+   "text": "No. If I have to beg my way in, I'd rather stay out.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M415",
+   "kind": "snub",
+   "beat": "reply",
+   "choice": "club",
+   "personality": "professional",
+   "text": "You're right. Play well here and they can't ignore me.",
+   "outcome": "good"
+  },
+  {
+   "id": "M416",
+   "kind": "snub",
+   "beat": "reply",
+   "choice": "club",
+   "personality": "any",
+   "text": "Head down, good games, and the call will come again.",
+   "outcome": "good"
+  },
+  {
+   "id": "M417",
+   "kind": "snub",
+   "beat": "reply",
+   "choice": "club",
+   "personality": "any",
+   "text": "I suppose that's all I can do.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M418",
+   "kind": "snub",
+   "beat": "reply",
+   "choice": "club",
+   "personality": "hothead",
+   "text": "Focus on my club? I've just been dropped by my COUNTRY!",
+   "outcome": "bad"
+  },
+  {
+   "id": "M419",
+   "kind": "snub",
+   "beat": "reply",
+   "choice": "club",
+   "personality": "any",
+   "text": "That's what you say to a kid, {agent}.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M420",
+   "kind": "snub",
+   "beat": "reply",
+   "choice": "loss",
+   "personality": "hothead",
+   "text": "Ha! Exactly. They'll come crawling back.",
+   "outcome": "good"
+  },
+  {
+   "id": "M421",
+   "kind": "snub",
+   "beat": "reply",
+   "choice": "loss",
+   "personality": "any",
+   "text": "Their loss. I like that. I'll make them regret it.",
+   "outcome": "good"
+  },
+  {
+   "id": "M422",
+   "kind": "snub",
+   "beat": "reply",
+   "choice": "loss",
+   "personality": "any",
+   "text": "Maybe. It doesn't feel like it today.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M423",
+   "kind": "snub",
+   "beat": "reply",
+   "choice": "loss",
+   "personality": "any",
+   "text": "It isn't their loss, though, is it. It's mine.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M424",
+   "kind": "snub",
+   "beat": "reply",
+   "choice": "loss",
+   "personality": "professional",
+   "text": "I don't want jokes. I want to understand why.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M425",
+   "kind": "rival",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I'll be straight with you. {rival} have been in touch. They say they can do better for me."
+  },
+  {
+   "id": "M426",
+   "kind": "rival",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "Someone from {rival} took me to dinner, {agent}. They made some big promises."
+  },
+  {
+   "id": "M427",
+   "kind": "rival",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "{rival} want to represent me. Lower commission, bigger deals. Give me a reason to say no."
+  },
+  {
+   "id": "M428",
+   "kind": "rival",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "Business is business. {rival} made me an offer. What's yours?"
+  },
+  {
+   "id": "M429",
+   "kind": "rival",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "{rival} say you've been asleep on my career! Are they wrong?"
+  },
+  {
+   "id": "M430",
+   "kind": "rival",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "Another agency wants me, and after the year I've had with you, I'm tempted!"
+  },
+  {
+   "id": "M431",
+   "kind": "rival",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "{rival} have presented a detailed plan for my next three years. I'd like to see yours."
+  },
+  {
+   "id": "M432",
+   "kind": "rival",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "I've had an approach from {rival}. I'm weighing it properly, and you should know."
+  },
+  {
+   "id": "M433",
+   "kind": "rival",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "{rival} look after some very big names. They think I belong on that list."
+  },
+  {
+   "id": "M434",
+   "kind": "rival",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "They promised me covers, campaigns, the lot. {rival} think big, {agent}."
+  },
+  {
+   "id": "M435",
+   "kind": "rival",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I feel bad even telling you. {rival} called, and I didn't hang up."
+  },
+  {
+   "id": "M436",
+   "kind": "rival",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I didn't go looking, I promise. {rival} came to me."
+  },
+  {
+   "id": "M437",
+   "kind": "rival",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "{rival} have an office round the corner from me. They say they'd always be close by."
+  },
+  {
+   "id": "M438",
+   "kind": "rival",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "They came to the house and met everyone. {rival} know how to make a man feel looked after."
+  },
+  {
+   "id": "M439",
+   "kind": "rival",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "{rival} have contacts in leagues you've never placed a player in. That interests me."
+  },
+  {
+   "id": "M440",
+   "kind": "rival",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "They talked about doors abroad that you can't open. Can you?"
+  },
+  {
+   "id": "M441",
+   "kind": "rival",
+   "beat": "reply",
+   "choice": "cut",
+   "personality": "any",
+   "text": "That's a real offer. Alright. I'm staying, on those terms.",
+   "outcome": "good"
+  },
+  {
+   "id": "M442",
+   "kind": "rival",
+   "beat": "reply",
+   "choice": "cut",
+   "personality": "any",
+   "text": "Now you're talking my language. Tell {rival} thanks, but no.",
+   "outcome": "good"
+  },
+  {
+   "id": "M443",
+   "kind": "rival",
+   "beat": "reply",
+   "choice": "cut",
+   "personality": "any",
+   "text": "It's a start, but it isn't enough. I'm going with {rival}.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M444",
+   "kind": "rival",
+   "beat": "reply",
+   "choice": "cut",
+   "personality": "any",
+   "text": "Too little, too late, {agent}. I've made up my mind.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M445",
+   "kind": "rival",
+   "beat": "reply",
+   "choice": "remind",
+   "personality": "any",
+   "text": "You're right. You've done well by me, and I was forgetting it. I'm staying.",
+   "outcome": "good"
+  },
+  {
+   "id": "M446",
+   "kind": "rival",
+   "beat": "reply",
+   "choice": "remind",
+   "personality": "any",
+   "text": "Fair. The numbers are on your side. I'll tell {rival} no.",
+   "outcome": "good"
+  },
+  {
+   "id": "M447",
+   "kind": "rival",
+   "beat": "reply",
+   "choice": "remind",
+   "personality": "any",
+   "text": "Have you, though? Look at my wage and tell me again. I'm leaving.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M448",
+   "kind": "rival",
+   "beat": "reply",
+   "choice": "remind",
+   "personality": "any",
+   "text": "That's not much of a list, {agent}. {rival} it is.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M449",
+   "kind": "rival",
+   "beat": "reply",
+   "choice": "bluff",
+   "personality": "any",
+   "text": "Alright, you've got me. I wasn't really going anywhere.",
+   "outcome": "good"
+  },
+  {
+   "id": "M450",
+   "kind": "rival",
+   "beat": "reply",
+   "choice": "bluff",
+   "personality": "any",
+   "text": "Ha. I had to try. Same terms, then.",
+   "outcome": "good"
+  },
+  {
+   "id": "M451",
+   "kind": "rival",
+   "beat": "reply",
+   "choice": "bluff",
+   "personality": "any",
+   "text": "It wasn't a bluff. I'll have {rival} send the papers.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M452",
+   "kind": "rival",
+   "beat": "reply",
+   "choice": "bluff",
+   "personality": "any",
+   "text": "You should have taken me seriously. Goodbye, {agent}.",
+   "outcome": "bad"
+  }
+ ],
+ "opinion": [
+  {
+   "id": "O001",
+   "beat": "open",
+   "tone": "keen",
+   "reason": "step",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "{newclub}? Yes. That's a step up and I'm ready for it."
+  },
+  {
+   "id": "O002",
+   "beat": "open",
+   "tone": "keen",
+   "reason": "dream",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "You know what {newclub} means to me. Don't let this one slip, {agent}."
+  },
+  {
+   "id": "O003",
+   "beat": "open",
+   "tone": "keen",
+   "reason": "pay",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "Have you seen the wage? I like it. I like it a lot."
+  },
+  {
+   "id": "O004",
+   "beat": "open",
+   "tone": "keen",
+   "reason": "pay",
+   "choice": "",
+   "outcome": "",
+   "personality": "mercenary",
+   "text": "Now that's a number. Get it signed before they change their minds."
+  },
+  {
+   "id": "O005",
+   "beat": "open",
+   "tone": "keen",
+   "reason": "games",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "They'd actually play me. That's all I've been asking for."
+  },
+  {
+   "id": "O006",
+   "beat": "open",
+   "tone": "keen",
+   "reason": "out",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "Anything that gets me out of here sounds good right now."
+  },
+  {
+   "id": "O007",
+   "beat": "open",
+   "tone": "keen",
+   "reason": "adventure",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "A new country, a new league. That's the kind of move I've been waiting for."
+  },
+  {
+   "id": "O008",
+   "beat": "open",
+   "tone": "keen",
+   "reason": "adventure",
+   "choice": "",
+   "outcome": "",
+   "personality": "adventurer",
+   "text": "Somewhere new! I've been itching for exactly this."
+  },
+  {
+   "id": "O009",
+   "beat": "open",
+   "tone": "keen",
+   "reason": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "I like it, {agent}. I really do. What do we need to make it happen?"
+  },
+  {
+   "id": "O010",
+   "beat": "open",
+   "tone": "open",
+   "reason": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "I'm not sure yet. There's something in it, but I'm not jumping."
+  },
+  {
+   "id": "O011",
+   "beat": "open",
+   "tone": "open",
+   "reason": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "It could work. Tell me what you think it does for me."
+  },
+  {
+   "id": "O012",
+   "beat": "open",
+   "tone": "open",
+   "reason": "step",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "It's a bigger club, I see that. I just want to know where I'd stand."
+  },
+  {
+   "id": "O013",
+   "beat": "open",
+   "tone": "open",
+   "reason": "pay",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "The money's better. Is the football?"
+  },
+  {
+   "id": "O014",
+   "beat": "open",
+   "tone": "open",
+   "reason": "bench",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "I'm in two minds. A good club, but would I get on the pitch?"
+  },
+  {
+   "id": "O015",
+   "beat": "open",
+   "tone": "reluctant",
+   "reason": "down",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "{newclub}? That feels like a step backwards, {agent}."
+  },
+  {
+   "id": "O016",
+   "beat": "open",
+   "tone": "reluctant",
+   "reason": "bench",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "I'd be sitting on a bench there too, just a nicer one. No thanks."
+  },
+  {
+   "id": "O017",
+   "beat": "open",
+   "tone": "reluctant",
+   "reason": "paycut",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "They want me to earn less? Why would I say yes to that?"
+  },
+  {
+   "id": "O018",
+   "beat": "open",
+   "tone": "reluctant",
+   "reason": "abroad",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "It's a long way from home. I'm not sure I want to pack up my whole life."
+  },
+  {
+   "id": "O019",
+   "beat": "open",
+   "tone": "reluctant",
+   "reason": "abroad",
+   "choice": "",
+   "outcome": "",
+   "personality": "homebody",
+   "text": "My family is here. My whole life is here. I don't want to move abroad for a badge."
+  },
+  {
+   "id": "O020",
+   "beat": "open",
+   "tone": "reluctant",
+   "reason": "leave",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "Leave this club? This is where I always wanted to be."
+  },
+  {
+   "id": "O021",
+   "beat": "open",
+   "tone": "reluctant",
+   "reason": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "loyal",
+   "text": "I'm not looking to leave {club}. They've been good to me."
+  },
+  {
+   "id": "O022",
+   "beat": "open",
+   "tone": "reluctant",
+   "reason": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "Honestly? I'm not feeling it. Something about it doesn't sit right."
+  },
+  {
+   "id": "O023",
+   "beat": "open",
+   "tone": "reluctant",
+   "reason": "any",
+   "choice": "",
+   "outcome": "",
+   "personality": "any",
+   "text": "I'd rather not, {agent}. But tell me if I'm missing something."
+  },
+  {
+   "id": "O024",
+   "beat": "reply",
+   "tone": "",
+   "reason": "",
+   "choice": "agree",
+   "outcome": "any",
+   "personality": "any",
+   "text": "Good. I'm glad we see it the same way."
+  },
+  {
+   "id": "O025",
+   "beat": "reply",
+   "tone": "",
+   "reason": "",
+   "choice": "agree",
+   "outcome": "any",
+   "personality": "any",
+   "text": "Thanks for asking me first, {agent}. Not everyone would."
+  },
+  {
+   "id": "O026",
+   "beat": "reply",
+   "tone": "",
+   "reason": "",
+   "choice": "persuade",
+   "outcome": "good",
+   "personality": "any",
+   "text": "Hm. Put like that, it does sound different. Alright, I'm listening."
+  },
+  {
+   "id": "O027",
+   "beat": "reply",
+   "tone": "",
+   "reason": "",
+   "choice": "persuade",
+   "outcome": "good",
+   "personality": "any",
+   "text": "Okay, you've made me think. Maybe I was too quick."
+  },
+  {
+   "id": "O028",
+   "beat": "reply",
+   "tone": "",
+   "reason": "",
+   "choice": "persuade",
+   "outcome": "neutral",
+   "personality": "any",
+   "text": "I hear you. I'll sleep on it."
+  },
+  {
+   "id": "O029",
+   "beat": "reply",
+   "tone": "",
+   "reason": "",
+   "choice": "persuade",
+   "outcome": "neutral",
+   "personality": "any",
+   "text": "Maybe. You haven't changed my mind, but you haven't lost me either."
+  },
+  {
+   "id": "O030",
+   "beat": "reply",
+   "tone": "",
+   "reason": "",
+   "choice": "persuade",
+   "outcome": "bad",
+   "personality": "any",
+   "text": "Don't sell to me, {agent}. I asked what you think, not for a pitch."
+  },
+  {
+   "id": "O031",
+   "beat": "reply",
+   "tone": "",
+   "reason": "",
+   "choice": "persuade",
+   "outcome": "bad",
+   "personality": "any",
+   "text": "The harder you push, the less I like it."
+  },
+  {
+   "id": "O032",
+   "beat": "reply",
+   "tone": "",
+   "reason": "",
+   "choice": "overrule",
+   "outcome": "good",
+   "personality": "any",
+   "text": "Fine. You're the agent. If you say it's right, we do it."
+  },
+  {
+   "id": "O033",
+   "beat": "reply",
+   "tone": "",
+   "reason": "",
+   "choice": "overrule",
+   "outcome": "good",
+   "personality": "any",
+   "text": "Alright. You see the bigger picture. I'll trust it."
+  },
+  {
+   "id": "O034",
+   "beat": "reply",
+   "tone": "",
+   "reason": "",
+   "choice": "overrule",
+   "outcome": "neutral",
+   "personality": "any",
+   "text": "It's my career, {agent}. But okay. Your call."
+  },
+  {
+   "id": "O035",
+   "beat": "reply",
+   "tone": "",
+   "reason": "",
+   "choice": "overrule",
+   "outcome": "neutral",
+   "personality": "any",
+   "text": "I don't love it. I'll go along with it."
+  },
+  {
+   "id": "O036",
+   "beat": "reply",
+   "tone": "",
+   "reason": "",
+   "choice": "overrule",
+   "outcome": "bad",
+   "personality": "any",
+   "text": "So my opinion was just for show? Good to know."
+  },
+  {
+   "id": "O037",
+   "beat": "reply",
+   "tone": "",
+   "reason": "",
+   "choice": "overrule",
+   "outcome": "bad",
+   "personality": "any",
+   "text": "You asked what I think and then ignored it. That stays with me."
   }
  ],
  "choices": [
   {
+   "id": "CH01",
    "scene": "complaint",
    "choice": "listen",
    "label": "Hear him out",
-   "hint": "Safe. He wants to be heard."
+   "hint": "Safe. He wants to be heard.",
+   "fit": {
+    "humble": 1,
+    "homebody": 1,
+    "loyal": 1
+   }
   },
   {
+   "id": "CH02",
    "scene": "complaint",
    "choice": "promise",
    "label": "Make him a promise",
    "hint": "Opens a promise with a real deadline."
   },
   {
+   "id": "CH03",
    "scene": "complaint",
    "choice": "pushback",
    "label": "Push back",
    "hint": "Tell him he's wrong. Risky, depends on the man."
   },
   {
+   "id": "CH04",
    "scene": "complaint",
    "choice": "deflect",
    "label": "Play it down",
-   "hint": "Buys time. He may resent it."
+   "hint": "Buys time. He may resent it.",
+   "fit": {
+    "hothead": -1,
+    "professional": -1
+   }
   },
   {
+   "id": "CH05",
    "scene": "gift",
    "choice": "praise",
    "label": "You earned it",
-   "hint": ""
+   "hint": "",
+   "fit": {
+    "showman": 1,
+    "humble": -1,
+    "mercenary": 1
+   }
   },
   {
+   "id": "CH06",
    "scene": "gift",
    "choice": "modest",
    "label": "Keep your head down and play",
-   "hint": ""
+   "hint": "",
+   "fit": {
+    "professional": 1,
+    "showman": -1,
+    "humble": 1
+   }
   },
   {
+   "id": "CH07",
    "scene": "prematch",
    "choice": "calm",
    "label": "Keep him calm",
-   "hint": "Settle the nerves before the biggest game of his year."
+   "hint": "Settle the nerves before the biggest game of his year.",
+   "fit": {
+    "professional": 1,
+    "showman": -1,
+    "humble": 1,
+    "homebody": 1
+   }
   },
   {
+   "id": "CH08",
    "scene": "prematch",
    "choice": "fireup",
    "label": "Fire him up",
-   "hint": "Get the blood pumping."
+   "hint": "Get the blood pumping.",
+   "fit": {
+    "hothead": 1,
+    "professional": -1,
+    "showman": 1,
+    "humble": -1,
+    "adventurer": 1
+   }
   },
   {
+   "id": "CH09",
    "scene": "prematch",
    "choice": "bonus",
    "label": "Promise a win bonus",
-   "hint": "Pick a gift he gets if they lift the trophy. Costs nothing if they lose."
+   "hint": "Pick a gift he gets if they lift the trophy. Costs nothing if they lose.",
+   "fit": {
+    "showman": 1,
+    "humble": -1,
+    "loyal": -1,
+    "mercenary": 1
+   }
   },
   {
+   "id": "CH10",
    "scene": "postwin",
    "choice": "toast",
    "label": "Toast him in front of everyone",
-   "hint": "Public praise. Some love it, some squirm."
+   "hint": "Public praise. Some love it, some squirm.",
+   "fit": {
+    "hothead": 1,
+    "showman": 1,
+    "humble": -1,
+    "adventurer": 1
+   }
   },
   {
+   "id": "CH11",
    "scene": "postwin",
    "choice": "quiet",
    "label": "A quiet word aside",
-   "hint": "Just the two of you, away from the noise."
+   "hint": "Just the two of you, away from the noise.",
+   "fit": {
+    "professional": 1,
+    "showman": -1,
+    "humble": 1,
+    "homebody": 1,
+    "loyal": 1
+   }
   },
   {
+   "id": "CH12",
    "scene": "postwin",
    "choice": "tab",
    "label": "Pick up the tab tonight",
-   "hint": "Costs you, means a lot."
+   "hint": "Costs you, means a lot.",
+   "fit": {
+    "showman": 1,
+    "mercenary": 1
+   }
   },
   {
+   "id": "CH13",
    "scene": "postloss",
    "choice": "sit",
    "label": "Sit with him",
-   "hint": "Say nothing. Just stay."
+   "hint": "Say nothing. Just stay.",
+   "fit": {
+    "hothead": -1,
+    "humble": 1,
+    "homebody": 1,
+    "loyal": 1
+   }
   },
   {
+   "id": "CH14",
    "scene": "postloss",
    "choice": "space",
    "label": "Give him space",
-   "hint": "Some wounds close alone."
+   "hint": "Some wounds close alone.",
+   "fit": {
+    "hothead": 1,
+    "homebody": -1,
+    "adventurer": 1
+   }
   },
   {
+   "id": "CH15",
    "scene": "postloss",
    "choice": "speech",
    "label": "We go again next season",
-   "hint": "Straight to what comes next."
+   "hint": "Straight to what comes next.",
+   "fit": {
+    "professional": 1,
+    "showman": 1,
+    "humble": -1,
+    "mercenary": 1
+   }
   },
   {
+   "id": "CH16",
    "scene": "farewell",
    "choice": "career",
    "label": "To one hell of a career",
    "hint": ""
   },
   {
+   "id": "CH17",
    "scene": "farewell",
    "choice": "personal",
    "label": "To the man, not just the player",
    "hint": ""
   },
   {
+   "id": "CH18",
    "scene": "checkin",
    "choice": "q-life",
    "label": "Ask about life outside football",
    "hint": ""
   },
   {
+   "id": "CH19",
    "scene": "checkin",
    "choice": "q-club",
    "label": "Ask about his favourite club",
    "hint": ""
   },
   {
+   "id": "CH20",
    "scene": "checkin",
    "choice": "q-ambition",
    "label": "Ask about his ambitions",
    "hint": ""
   },
   {
+   "id": "CH21",
    "scene": "checkin",
    "choice": "q-room",
    "label": "Ask about the dressing room",
    "hint": ""
   },
   {
+   "id": "CH22",
    "scene": "checkin",
    "choice": "q-none",
    "label": "Nothing in particular",
    "hint": "Sometimes that says the most."
   },
   {
+   "id": "CH23",
    "scene": "moment",
    "choice": "praise",
    "label": "Hype him up about it",
-   "hint": ""
+   "hint": "",
+   "fit": {
+    "hothead": 1,
+    "showman": 1,
+    "humble": -1,
+    "mercenary": 1
+   }
   },
   {
+   "id": "CH24",
    "scene": "moment",
    "choice": "modest",
    "label": "Keep it low key",
-   "hint": ""
+   "hint": "",
+   "fit": {
+    "professional": 1,
+    "showman": -1,
+    "humble": 1,
+    "homebody": 1
+   }
   },
   {
+   "id": "CH25",
    "scene": "injury",
    "choice": "there",
    "label": "Visit him in person",
    "hint": ""
   },
   {
+   "id": "CH26",
    "scene": "injury",
    "choice": "flowers",
    "label": "Send flowers",
    "hint": ""
   },
   {
+   "id": "CH27",
    "scene": "thanks",
    "choice": "cherish",
    "label": "I'll treasure this",
-   "hint": ""
+   "hint": "",
+   "fit": {
+    "humble": 1,
+    "homebody": 1,
+    "loyal": 1
+   }
   },
   {
+   "id": "CH28",
    "scene": "thanks",
    "choice": "banter",
    "label": "About time you paid me back",
-   "hint": ""
+   "hint": "",
+   "fit": {
+    "hothead": 1,
+    "showman": 1,
+    "humble": -1,
+    "mercenary": 1
+   }
   },
   {
+   "id": "CH29",
    "scene": "invite",
    "choice": "attend",
    "label": "Clear the diary, you'll be there",
    "hint": "A weekend of your time. It matters more than any gift."
   },
   {
+   "id": "CH30",
    "scene": "invite",
    "choice": "gift",
    "label": "Send a generous gift",
    "hint": "You can't make it, but the thought arrives."
   },
   {
+   "id": "CH31",
    "scene": "invite",
    "choice": "decline",
    "label": "Politely decline",
    "hint": "He'll notice."
   },
   {
+   "id": "CH32",
    "scene": "comeback",
    "choice": "praise",
    "label": "Welcome him back in style",
-   "hint": "Make a big deal of it. Some love the fuss."
+   "hint": "Make a big deal of it. Some love the fuss.",
+   "fit": {
+    "hothead": 1,
+    "showman": 1,
+    "humble": -1,
+    "mercenary": 1
+   }
   },
   {
+   "id": "CH33",
    "scene": "comeback",
    "choice": "modest",
    "label": "Ease him back in",
-   "hint": "Patience first. No pressure on him."
+   "hint": "Patience first. No pressure on him.",
+   "fit": {
+    "professional": 1,
+    "showman": -1,
+    "humble": 1,
+    "homebody": 1
+   }
   },
   {
+   "id": "CH34",
    "scene": "parting",
    "choice": "wishwell",
    "label": "Wish him well",
-   "hint": "He's gone either way. A gracious goodbye can still help your name."
+   "hint": "He's gone either way. A gracious goodbye can still help your name.",
+   "fit": {
+    "professional": 1,
+    "humble": 1,
+    "homebody": 1,
+    "loyal": 1
+   }
   },
   {
+   "id": "CH35",
    "scene": "parting",
    "choice": "reconsider",
    "label": "Ask him to reconsider",
    "hint": "Worth a try?"
   },
   {
+   "id": "CH36",
    "scene": "freeagent",
    "choice": "reassure",
    "label": "Reassure him",
-   "hint": "Some players want to hear it'll be fine."
+   "hint": "Some players want to hear it'll be fine.",
+   "fit": {
+    "hothead": 1,
+    "professional": -1,
+    "showman": 1,
+    "homebody": 1,
+    "loyal": 1
+   }
   },
   {
+   "id": "CH37",
    "scene": "freeagent",
    "choice": "honest",
    "label": "Be honest with him",
-   "hint": "Others want it straight."
+   "hint": "Others want it straight.",
+   "fit": {
+    "hothead": -1,
+    "professional": 1,
+    "humble": 1,
+    "adventurer": 1,
+    "mercenary": 1
+   }
+  },
+  {
+   "id": "CH38",
+   "scene": "complaint",
+   "choice": "favclub",
+   "label": "Remember what {favclub} meant to you",
+   "hint": "Something he told you once.",
+   "fit": {
+    "homebody": 1,
+    "loyal": 2
+   },
+   "needFact": "favclub"
+  },
+  {
+   "id": "CH39",
+   "scene": "checkin",
+   "choice": "favclub",
+   "label": "Remember what {favclub} meant to you",
+   "hint": "",
+   "fit": {
+    "homebody": 1,
+    "loyal": 2
+   },
+   "needFact": "favclub"
+  },
+  {
+   "id": "CH40",
+   "scene": "complaint",
+   "choice": "family",
+   "label": "Fly the family over for a weekend",
+   "hint": "Costs {cost}. A piece of home.",
+   "fit": {
+    "homebody": 2
+   },
+   "needFact": "family",
+   "cost": "visit"
+  },
+  {
+   "id": "CH41",
+   "scene": "complaint",
+   "choice": "hobby",
+   "label": "Let's take a day for {hobby}, my treat",
+   "hint": "Costs {cost}. A day away from football.",
+   "needFact": "hobby",
+   "cost": "small",
+   "all": 1
+  },
+  {
+   "id": "CH42",
+   "scene": "postloss",
+   "choice": "hobby",
+   "label": "Let's take a day for {hobby}, my treat",
+   "hint": "Costs {cost}. A day away from football.",
+   "needFact": "hobby",
+   "cost": "small",
+   "all": 1
+  },
+  {
+   "id": "CH43",
+   "scene": "complaint",
+   "choice": "cover",
+   "label": "I can get you a magazine cover",
+   "hint": "Costs {cost}.",
+   "fit": {
+    "showman": 2,
+    "humble": -2
+   },
+   "needPole": "showman",
+   "cost": "small"
+  },
+  {
+   "id": "CH44",
+   "scene": "moment",
+   "choice": "cover",
+   "label": "I can get you a magazine cover",
+   "hint": "Costs {cost}.",
+   "fit": {
+    "showman": 2,
+    "humble": -2
+   },
+   "needPole": "showman",
+   "cost": "small"
+  },
+  {
+   "id": "CH45",
+   "scene": "complaint",
+   "choice": "numbers",
+   "label": "Let's talk numbers",
+   "hint": "A pledge: a better wage within half a season.",
+   "fit": {
+    "loyal": -1,
+    "mercenary": 2
+   },
+   "needPole": "mercenary"
+  },
+  {
+   "id": "CH46",
+   "scene": "complaint",
+   "choice": "straight",
+   "label": "Straight, as a friend",
+   "hint": "Only a friend can say this.",
+   "bondMin": 50
+  },
+  {
+   "id": "CH47",
+   "scene": "complaint",
+   "choice": "trust",
+   "label": "I delivered last time, trust me again",
+   "hint": "You kept your word before.",
+   "all": 1
+  },
+  {
+   "id": "CH48",
+   "scene": "reqcover",
+   "choice": "agree",
+   "label": "Get him the cover",
+   "hint": "Costs {cost}.",
+   "fit": {
+    "showman": 2
+   },
+   "cost": "small"
+  },
+  {
+   "id": "CH49",
+   "scene": "reqcover",
+   "choice": "decline",
+   "label": "Not right now",
+   "hint": "",
+   "fit": {
+    "showman": -2
+   }
+  },
+  {
+   "id": "CH50",
+   "scene": "reqmoney",
+   "choice": "agree",
+   "label": "Promise him a better wage",
+   "hint": "A pledge: 10% more within half a season.",
+   "fit": {
+    "mercenary": 2
+   }
+  },
+  {
+   "id": "CH51",
+   "scene": "reqmoney",
+   "choice": "decline",
+   "label": "Now is not the time",
+   "hint": "",
+   "fit": {
+    "mercenary": -2
+   }
+  },
+  {
+   "id": "CH52",
+   "scene": "opinion",
+   "choice": "agree",
+   "label": "Go with his feeling",
+   "hint": ""
+  },
+  {
+   "id": "CH53",
+   "scene": "opinion",
+   "choice": "persuade",
+   "label": "Try to change his mind",
+   "hint": "Some men listen to an argument. Some dig in.",
+   "fit": {
+    "hothead": -1,
+    "professional": 1,
+    "showman": -1,
+    "humble": 1,
+    "mercenary": 1
+   }
+  },
+  {
+   "id": "CH54",
+   "scene": "opinion",
+   "choice": "overrule",
+   "label": "Decide for him",
+   "hint": "It's your call in the end. He may not thank you.",
+   "fit": {
+    "hothead": -1,
+    "professional": 1,
+    "humble": 1,
+    "homebody": -2,
+    "loyal": -2
+   }
+  },
+  {
+   "id": "CH55",
+   "scene": "round2",
+   "choice": "apologise",
+   "label": "Apologise",
+   "hint": "Take the heat out of it."
+  },
+  {
+   "id": "CH56",
+   "scene": "round2",
+   "choice": "stand",
+   "label": "Stand your ground",
+   "hint": "Hold your line. Some respect that. Some do not.",
+   "fit": {
+    "hothead": -2,
+    "professional": 2
+   }
+  },
+  {
+   "id": "CH57",
+   "scene": "homesick",
+   "choice": "family",
+   "label": "Fly the family over",
+   "hint": "Costs {cost}.",
+   "fit": {
+    "homebody": 2,
+    "adventurer": -1,
+    "loyal": 1
+   },
+   "cost": "visit"
+  },
+  {
+   "id": "CH58",
+   "scene": "homesick",
+   "choice": "language",
+   "label": "Book him a language course",
+   "hint": "Costs {cost}.",
+   "fit": {
+    "hothead": -1,
+    "professional": 2,
+    "adventurer": 1
+   },
+   "cost": "course"
+  },
+  {
+   "id": "CH59",
+   "scene": "homesick",
+   "choice": "time",
+   "label": "Give it time",
+   "hint": "",
+   "fit": {
+    "hothead": -1,
+    "professional": 1,
+    "humble": 1,
+    "homebody": -2
+   }
+  },
+  {
+   "id": "CH60",
+   "scene": "homesick",
+   "choice": "home",
+   "label": "Start looking for a move home",
+   "hint": "A pledge: a club in his own country within a year.",
+   "fit": {
+    "professional": -1,
+    "homebody": 2,
+    "adventurer": -2,
+    "loyal": -1
+   }
+  },
+  {
+   "id": "CH61",
+   "scene": "itchy",
+   "choice": "move",
+   "label": "Promise a move next summer",
+   "hint": "A pledge: a new club within a year.",
+   "fit": {
+    "homebody": -1,
+    "adventurer": 2,
+    "loyal": -2,
+    "mercenary": 1
+   }
+  },
+  {
+   "id": "CH62",
+   "scene": "itchy",
+   "choice": "stay",
+   "label": "Sell him on staying",
+   "hint": "",
+   "fit": {
+    "homebody": 1,
+    "adventurer": -2,
+    "loyal": 2
+   }
+  },
+  {
+   "id": "CH63",
+   "scene": "itchy",
+   "choice": "role",
+   "label": "Push the club for a bigger role",
+   "hint": "",
+   "fit": {
+    "hothead": 1,
+    "professional": 1,
+    "showman": 1,
+    "humble": -1
+   }
+  },
+  {
+   "id": "CH64",
+   "scene": "contractyear",
+   "choice": "reassure",
+   "label": "Reassure him",
+   "hint": "",
+   "fit": {
+    "hothead": -1,
+    "humble": 1,
+    "homebody": 1,
+    "loyal": 1,
+    "mercenary": -1
+   }
+  },
+  {
+   "id": "CH65",
+   "scene": "contractyear",
+   "choice": "market",
+   "label": "Test the market",
+   "hint": "",
+   "fit": {
+    "showman": 1,
+    "homebody": -1,
+    "adventurer": 1,
+    "loyal": -2,
+    "mercenary": 2
+   }
+  },
+  {
+   "id": "CH66",
+   "scene": "contractyear",
+   "choice": "renew",
+   "label": "Push the club for a renewal",
+   "hint": "You ask the club for talks now.",
+   "fit": {
+    "professional": 1,
+    "homebody": 1,
+    "adventurer": -1,
+    "loyal": 2,
+    "mercenary": -1
+   }
+  },
+  {
+   "id": "CH67",
+   "scene": "benched",
+   "choice": "sympathise",
+   "label": "Sympathise",
+   "hint": "",
+   "fit": {
+    "professional": -1,
+    "humble": 1,
+    "homebody": 1,
+    "loyal": 1
+   }
+  },
+  {
+   "id": "CH68",
+   "scene": "benched",
+   "choice": "blame",
+   "label": "Blame the manager",
+   "hint": "",
+   "fit": {
+    "hothead": 2,
+    "professional": -2,
+    "showman": 1,
+    "loyal": -1
+   }
+  },
+  {
+   "id": "CH69",
+   "scene": "benched",
+   "choice": "earn",
+   "label": "Tell him to earn it back",
+   "hint": "",
+   "fit": {
+    "hothead": -2,
+    "professional": 2,
+    "showman": -1,
+    "humble": 1
+   }
+  },
+  {
+   "id": "CH70",
+   "scene": "bustup",
+   "choice": "calm",
+   "label": "Calm him down",
+   "hint": "",
+   "fit": {
+    "showman": -1,
+    "humble": 1,
+    "homebody": 1,
+    "loyal": 1
+   }
+  },
+  {
+   "id": "CH71",
+   "scene": "bustup",
+   "choice": "back",
+   "label": "Back him publicly",
+   "hint": "The club will not like it.",
+   "fit": {
+    "showman": 2,
+    "humble": -1,
+    "adventurer": 1,
+    "loyal": -1,
+    "mercenary": 1
+   }
+  },
+  {
+   "id": "CH72",
+   "scene": "bustup",
+   "choice": "apologise",
+   "label": "Tell him to apologise",
+   "hint": "",
+   "fit": {
+    "showman": -2,
+    "humble": 1,
+    "loyal": 2,
+    "mercenary": -1
+   }
+  },
+  {
+   "id": "CH73",
+   "scene": "spotlight",
+   "choice": "push",
+   "label": "Push the deal",
+   "hint": "",
+   "fit": {
+    "showman": 2,
+    "humble": -2,
+    "homebody": -1,
+    "mercenary": 1
+   }
+  },
+  {
+   "id": "CH74",
+   "scene": "spotlight",
+   "choice": "lowkey",
+   "label": "Keep it low-key",
+   "hint": "",
+   "fit": {
+    "professional": 1,
+    "showman": -2,
+    "humble": 2,
+    "homebody": 1
+   }
+  },
+  {
+   "id": "CH75",
+   "scene": "callup",
+   "choice": "show",
+   "label": "Show the world your worth",
+   "hint": "",
+   "fit": {
+    "showman": 2,
+    "mercenary": 1
+   }
+  },
+  {
+   "id": "CH76",
+   "scene": "callup",
+   "choice": "honour",
+   "label": "A true honour to wear the shirt",
+   "hint": "",
+   "fit": {
+    "humble": 1,
+    "homebody": 1,
+    "loyal": 2
+   }
+  },
+  {
+   "id": "CH77",
+   "scene": "callup",
+   "choice": "chance",
+   "label": "A great opportunity, make the most of it",
+   "hint": "",
+   "fit": {
+    "professional": 2,
+    "adventurer": 1
+   }
+  },
+  {
+   "id": "CH78",
+   "scene": "snub",
+   "choice": "lobby",
+   "label": "Lobby the federation",
+   "hint": "",
+   "fit": {
+    "hothead": 1,
+    "professional": -1,
+    "showman": 1,
+    "humble": -1,
+    "mercenary": 1
+   }
+  },
+  {
+   "id": "CH79",
+   "scene": "snub",
+   "choice": "club",
+   "label": "Focus on your club",
+   "hint": "",
+   "fit": {
+    "hothead": -1,
+    "professional": 2,
+    "showman": -1,
+    "humble": 1,
+    "loyal": 1
+   }
+  },
+  {
+   "id": "CH80",
+   "scene": "snub",
+   "choice": "loss",
+   "label": "Their loss",
+   "hint": "",
+   "fit": {
+    "hothead": 2,
+    "professional": -1,
+    "showman": 1,
+    "humble": -1,
+    "adventurer": 1
+   }
+  },
+  {
+   "id": "CH81",
+   "scene": "rival",
+   "choice": "cut",
+   "label": "Offer a lower commission",
+   "hint": "You pick how many points you give up."
+  },
+  {
+   "id": "CH82",
+   "scene": "rival",
+   "choice": "remind",
+   "label": "Remind him what you have done",
+   "hint": "Only as strong as your record with him."
+  },
+  {
+   "id": "CH83",
+   "scene": "rival",
+   "choice": "bluff",
+   "label": "Call his bluff",
+   "hint": "Your terms stay as they are."
+  },
+  {
+   "id": "CH84",
+   "scene": "spotlight",
+   "choice": "cover",
+   "label": "I can get you a magazine cover",
+   "hint": "Costs {cost}.",
+   "fit": {
+    "showman": 2,
+    "humble": -2
+   },
+   "needPole": "showman",
+   "cost": "small"
   }
- ]
+ ],
+ "say": [
+  {
+   "id": "S001",
+   "scene": "complaint",
+   "choice": "listen",
+   "variant": 1,
+   "text": "Talk to me. Whatever it is, I want to hear it. All of it."
+  },
+  {
+   "id": "S002",
+   "scene": "complaint",
+   "choice": "listen",
+   "variant": 2,
+   "tone": "formal",
+   "text": "Please, go on. I'd like to hear all of it before I say anything."
+  },
+  {
+   "id": "S003",
+   "scene": "complaint",
+   "choice": "listen",
+   "variant": 3,
+   "tone": "friendly",
+   "text": "Come on then, out with it. You know you can tell me anything."
+  },
+  {
+   "id": "S004",
+   "scene": "complaint",
+   "choice": "promise",
+   "variant": 1,
+   "text": "Alright. Here's what I'm going to do about it."
+  },
+  {
+   "id": "S005",
+   "scene": "complaint",
+   "choice": "promise",
+   "variant": 2,
+   "text": "You're right to raise it. So let me tell you what happens next."
+  },
+  {
+   "id": "S006",
+   "scene": "complaint",
+   "choice": "pushback",
+   "variant": 1,
+   "text": "I hear you. But let me be straight with you for a second."
+  },
+  {
+   "id": "S007",
+   "scene": "complaint",
+   "choice": "pushback",
+   "variant": 2,
+   "tone": "formal",
+   "text": "I understand. With respect, though, I see this differently."
+  },
+  {
+   "id": "S008",
+   "scene": "complaint",
+   "choice": "pushback",
+   "variant": 3,
+   "tone": "friendly",
+   "text": "I hear you. Now hear me, because you won't like this."
+  },
+  {
+   "id": "S009",
+   "scene": "complaint",
+   "choice": "deflect",
+   "variant": 1,
+   "text": "Let's not get ahead of ourselves. Give it a little time yet."
+  },
+  {
+   "id": "S010",
+   "scene": "complaint",
+   "choice": "deflect",
+   "variant": 2,
+   "text": "It's early days. These things have a way of settling."
+  },
+  {
+   "id": "S011",
+   "scene": "promise",
+   "choice": "move",
+   "variant": 1,
+   "text": "Leave it with me. I'll find you the right move. The right club, not just any club."
+  },
+  {
+   "id": "S012",
+   "scene": "promise",
+   "choice": "move",
+   "variant": 2,
+   "text": "I'll get you out. Give me the next window and I'll bring you something worth signing."
+  },
+  {
+   "id": "S013",
+   "scene": "promise",
+   "choice": "newContract",
+   "variant": 1,
+   "text": "I'll get you the deal you deserve at this club. Give me a bit of time."
+  },
+  {
+   "id": "S014",
+   "scene": "promise",
+   "choice": "newContract",
+   "variant": 2,
+   "text": "I'll sit down with the club and come back with a new contract. You have my word."
+  },
+  {
+   "id": "S015",
+   "scene": "promise",
+   "choice": "playingTime",
+   "variant": 1,
+   "text": "I'll have a proper word with the manager about your minutes. We'll sort this."
+  },
+  {
+   "id": "S016",
+   "scene": "promise",
+   "choice": "playingTime",
+   "variant": 2,
+   "text": "I'll go and see the manager myself. You should be playing, and I'll tell him so."
+  },
+  {
+   "id": "S017",
+   "scene": "promise",
+   "choice": "renegotiateRep",
+   "variant": 1,
+   "text": "And I'll take less on my end to make it happen. That's how much I back you."
+  },
+  {
+   "id": "S018",
+   "scene": "promise",
+   "choice": "renegotiateRep",
+   "variant": 2,
+   "text": "I'll cut my own share. If that's what it takes, that's what I'll do."
+  },
+  {
+   "id": "S019",
+   "scene": "gift",
+   "choice": "praise",
+   "variant": 1,
+   "text": "You earned this. Every bit of it. Don't let anyone tell you otherwise."
+  },
+  {
+   "id": "S020",
+   "scene": "gift",
+   "choice": "praise",
+   "variant": 2,
+   "tone": "friendly",
+   "text": "Don't look at me like that. You've earned it ten times over."
+  },
+  {
+   "id": "S021",
+   "scene": "gift",
+   "choice": "modest",
+   "variant": 1,
+   "text": "It's nothing, honestly. Just wanted you to know I'm paying attention."
+  },
+  {
+   "id": "S022",
+   "scene": "gift",
+   "choice": "modest",
+   "variant": 2,
+   "text": "A small thing. Now keep your head down and keep playing like that."
+  },
+  {
+   "id": "S023",
+   "scene": "prematch",
+   "choice": "calm",
+   "variant": 1,
+   "text": "Breathe. You've done all the work already. Just go and play your game."
+  },
+  {
+   "id": "S024",
+   "scene": "prematch",
+   "choice": "calm",
+   "variant": 2,
+   "text": "It's eleven against eleven, same as every week. Play what you see."
+  },
+  {
+   "id": "S025",
+   "scene": "prematch",
+   "choice": "fireup",
+   "variant": 1,
+   "text": "This is your night. Go out there and take it. Leave nothing behind."
+  },
+  {
+   "id": "S026",
+   "scene": "prematch",
+   "choice": "fireup",
+   "variant": 2,
+   "text": "Finals don't come round often. Go and make this one yours."
+  },
+  {
+   "id": "S027",
+   "scene": "prematch",
+   "choice": "bonus",
+   "variant": 1,
+   "text": "Tell you what: you win this one, and there's a little something extra in it for you."
+  },
+  {
+   "id": "S028",
+   "scene": "prematch",
+   "choice": "bonus",
+   "variant": 2,
+   "text": "One more reason to win it. Lift that trophy and I'll see you right."
+  },
+  {
+   "id": "S029",
+   "scene": "bonus",
+   "choice": "small",
+   "variant": 1,
+   "text": "You win tonight and there's a gift in it for you. My word on it."
+  },
+  {
+   "id": "S030",
+   "scene": "bonus",
+   "choice": "medium",
+   "variant": 1,
+   "text": "Win this and I'll look after you properly. That's a promise."
+  },
+  {
+   "id": "S031",
+   "scene": "bonus",
+   "choice": "large",
+   "variant": 1,
+   "text": "You bring this home and I'll make it worth your while, big time. My word."
+  },
+  {
+   "id": "S032",
+   "scene": "postwin",
+   "choice": "toast",
+   "variant": 1,
+   "text": "Come here. That was special. Let's enjoy this one."
+  },
+  {
+   "id": "S033",
+   "scene": "postwin",
+   "choice": "toast",
+   "variant": 2,
+   "text": "Everybody, a glass up for this man. What a night!"
+  },
+  {
+   "id": "S034",
+   "scene": "postwin",
+   "choice": "quiet",
+   "variant": 1,
+   "text": "Beautifully done. I'll let you get back to the lads."
+  },
+  {
+   "id": "S035",
+   "scene": "postwin",
+   "choice": "quiet",
+   "variant": 2,
+   "text": "Just wanted to say it to your face: well played. Go and enjoy it."
+  },
+  {
+   "id": "S036",
+   "scene": "postwin",
+   "choice": "tab",
+   "variant": 1,
+   "text": "Everything's on me tonight. You've more than earned it."
+  },
+  {
+   "id": "S037",
+   "scene": "postwin",
+   "choice": "tab",
+   "variant": 2,
+   "text": "Put your wallet away. Tonight is my treat, all of it."
+  },
+  {
+   "id": "S038",
+   "scene": "postloss",
+   "choice": "sit",
+   "variant": 1,
+   "text": "Sit with me a minute. It stings now. It won't for long."
+  },
+  {
+   "id": "S039",
+   "scene": "postloss",
+   "choice": "sit",
+   "variant": 2,
+   "text": "I'm not going anywhere. We can sit here as long as you like."
+  },
+  {
+   "id": "S040",
+   "scene": "postloss",
+   "choice": "space",
+   "variant": 1,
+   "text": "I'll leave you to it. Head up. We go again."
+  },
+  {
+   "id": "S041",
+   "scene": "postloss",
+   "choice": "space",
+   "variant": 2,
+   "text": "You don't need me talking at you tonight. Ring me when you're ready."
+  },
+  {
+   "id": "S042",
+   "scene": "postloss",
+   "choice": "speech",
+   "variant": 1,
+   "text": "Listen to me. One game doesn't define you. Don't you dare forget that."
+  },
+  {
+   "id": "S043",
+   "scene": "postloss",
+   "choice": "speech",
+   "variant": 2,
+   "text": "It hurts, I know. Next season we come back and we finish the job."
+  },
+  {
+   "id": "S044",
+   "scene": "farewell",
+   "choice": "career",
+   "variant": 1,
+   "text": "What a career it's been. You should be proud of every single minute."
+  },
+  {
+   "id": "S045",
+   "scene": "farewell",
+   "choice": "career",
+   "variant": 2,
+   "text": "Look at what you did out there, all those years. Not many can say the same."
+  },
+  {
+   "id": "S046",
+   "scene": "farewell",
+   "choice": "personal",
+   "variant": 1,
+   "text": "Forget the football a second. I'm just glad I got to know you."
+  },
+  {
+   "id": "S047",
+   "scene": "farewell",
+   "choice": "personal",
+   "variant": 2,
+   "text": "The medals are nice. The man I got to work with was better."
+  },
+  {
+   "id": "S048",
+   "scene": "checkin",
+   "choice": "q-life",
+   "variant": 1,
+   "text": "So how are things away from the pitch? Everything good at home?"
+  },
+  {
+   "id": "S049",
+   "scene": "checkin",
+   "choice": "q-life",
+   "variant": 2,
+   "tone": "formal",
+   "text": "If you don't mind me asking: how is life outside football?"
+  },
+  {
+   "id": "S050",
+   "scene": "checkin",
+   "choice": "q-life",
+   "variant": 3,
+   "tone": "friendly",
+   "text": "Enough football. How are you, really? How's home?"
+  },
+  {
+   "id": "S051",
+   "scene": "checkin",
+   "choice": "q-club",
+   "variant": 1,
+   "text": "Tell me something: which club did you support as a kid? Who was your team?"
+  },
+  {
+   "id": "S052",
+   "scene": "checkin",
+   "choice": "q-club",
+   "variant": 2,
+   "text": "I've never asked you this. Who did you cheer for when you were small?"
+  },
+  {
+   "id": "S053",
+   "scene": "checkin",
+   "choice": "q-ambition",
+   "variant": 1,
+   "text": "Where do you want all this to go? What are we really aiming for?"
+  },
+  {
+   "id": "S054",
+   "scene": "checkin",
+   "choice": "q-ambition",
+   "variant": 2,
+   "text": "Say it all goes right for you. Where does it end? What's the dream?"
+  },
+  {
+   "id": "S055",
+   "scene": "checkin",
+   "choice": "q-room",
+   "variant": 1,
+   "text": "Who do you knock about with in the dressing room these days?"
+  },
+  {
+   "id": "S056",
+   "scene": "checkin",
+   "choice": "q-room",
+   "variant": 2,
+   "text": "What's the dressing room like at the moment? Good group?"
+  },
+  {
+   "id": "S057",
+   "scene": "checkin",
+   "choice": "q-none",
+   "variant": 1,
+   "text": "No agenda today. I just wanted to see how you're doing."
+  },
+  {
+   "id": "S058",
+   "scene": "checkin",
+   "choice": "q-none",
+   "variant": 2,
+   "tone": "friendly",
+   "text": "Nothing to discuss. I was nearby and wanted to see your face."
+  },
+  {
+   "id": "S059",
+   "scene": "moment",
+   "choice": "praise",
+   "variant": 1,
+   "text": "That was some moment. Take it all in. You earned it."
+  },
+  {
+   "id": "S060",
+   "scene": "moment",
+   "choice": "praise",
+   "variant": 2,
+   "text": "What a thing to do! People will be talking about that for a while."
+  },
+  {
+   "id": "S061",
+   "scene": "moment",
+   "choice": "modest",
+   "variant": 1,
+   "text": "Quietly brilliant, that. Well played."
+  },
+  {
+   "id": "S062",
+   "scene": "moment",
+   "choice": "modest",
+   "variant": 2,
+   "text": "Good work. Enjoy it tonight, and tomorrow we carry on."
+  },
+  {
+   "id": "S063",
+   "scene": "injury",
+   "choice": "there",
+   "variant": 1,
+   "text": "I'm coming to see you. You're not going through this on your own."
+  },
+  {
+   "id": "S064",
+   "scene": "injury",
+   "choice": "there",
+   "variant": 2,
+   "text": "Stay where you are. I'll be on the next train."
+  },
+  {
+   "id": "S065",
+   "scene": "injury",
+   "choice": "flowers",
+   "variant": 1,
+   "text": "I'll send something over, just so you know I'm thinking of you."
+  },
+  {
+   "id": "S066",
+   "scene": "injury",
+   "choice": "flowers",
+   "variant": 2,
+   "text": "Rest up. There's something in the post for you."
+  },
+  {
+   "id": "S067",
+   "scene": "thanks",
+   "choice": "cherish",
+   "variant": 1,
+   "text": "This means a great deal to me. I'll keep it, honestly."
+  },
+  {
+   "id": "S068",
+   "scene": "thanks",
+   "choice": "cherish",
+   "variant": 2,
+   "text": "I don't know what to say. Thank you. This goes somewhere safe."
+  },
+  {
+   "id": "S069",
+   "scene": "thanks",
+   "choice": "banter",
+   "variant": 1,
+   "text": "You didn't have to do that, you soft sod. Cheers, though. Really."
+  },
+  {
+   "id": "S070",
+   "scene": "thanks",
+   "choice": "banter",
+   "variant": 2,
+   "text": "About time you paid me back! No, seriously. Thank you."
+  },
+  {
+   "id": "S071",
+   "scene": "invite",
+   "choice": "attend",
+   "variant": 1,
+   "text": "Wouldn't miss it for the world. I'll be right there in the stands."
+  },
+  {
+   "id": "S072",
+   "scene": "invite",
+   "choice": "attend",
+   "variant": 2,
+   "text": "Tell me the date and I'm there. Nothing gets in the way of this."
+  },
+  {
+   "id": "S073",
+   "scene": "invite",
+   "choice": "gift",
+   "variant": 1,
+   "text": "I can't make it in person, but let me send something to mark the day."
+  },
+  {
+   "id": "S074",
+   "scene": "invite",
+   "choice": "gift",
+   "variant": 2,
+   "text": "I'm stuck that weekend, I'm sorry. Something will arrive in my place."
+  },
+  {
+   "id": "S075",
+   "scene": "invite",
+   "choice": "decline",
+   "variant": 1,
+   "text": "I can't be there this time, but I'm with you in spirit. You know that."
+  },
+  {
+   "id": "S076",
+   "scene": "invite",
+   "choice": "decline",
+   "variant": 2,
+   "text": "I'm sorry, I can't make it. Have a wonderful day, all of you."
+  },
+  {
+   "id": "S077",
+   "scene": "comeback",
+   "choice": "praise",
+   "variant": 1,
+   "text": "Welcome back! Best signing your club will make all season: you, fit again."
+  },
+  {
+   "id": "S078",
+   "scene": "comeback",
+   "choice": "praise",
+   "variant": 2,
+   "text": "There he is! The pitch has missed you. So have I."
+  },
+  {
+   "id": "S079",
+   "scene": "comeback",
+   "choice": "modest",
+   "variant": 1,
+   "text": "Great news. Now take it step by step. No need to rush a single minute."
+  },
+  {
+   "id": "S080",
+   "scene": "comeback",
+   "choice": "modest",
+   "variant": 2,
+   "text": "Good to have you back. Ease into it. The season is long."
+  },
+  {
+   "id": "S081",
+   "scene": "parting",
+   "choice": "wishwell",
+   "variant": 1,
+   "text": "I'm sorry it ended this way. I mean it: good luck, wherever you go next."
+  },
+  {
+   "id": "S082",
+   "scene": "parting",
+   "choice": "wishwell",
+   "variant": 2,
+   "text": "No hard feelings. You were good to work with. Look after yourself."
+  },
+  {
+   "id": "S083",
+   "scene": "parting",
+   "choice": "reconsider",
+   "variant": 1,
+   "text": "Is there really nothing I can say to change your mind?"
+  },
+  {
+   "id": "S084",
+   "scene": "parting",
+   "choice": "reconsider",
+   "variant": 2,
+   "text": "Give me one more chance to put it right. Will you think about it?"
+  },
+  {
+   "id": "S085",
+   "scene": "freeagent",
+   "choice": "reassure",
+   "variant": 1,
+   "text": "Leave it with me. You'll have a club before you know it."
+  },
+  {
+   "id": "S086",
+   "scene": "freeagent",
+   "choice": "reassure",
+   "variant": 2,
+   "text": "Don't lose sleep over it. Clubs are already asking about you."
+  },
+  {
+   "id": "S087",
+   "scene": "freeagent",
+   "choice": "honest",
+   "variant": 1,
+   "text": "I won't lie to you: it may take a little while. Stay fit and stay ready."
+  },
+  {
+   "id": "S088",
+   "scene": "freeagent",
+   "choice": "honest",
+   "variant": 2,
+   "text": "I'll be honest. The phone isn't ringing yet. Keep training and it will."
+  },
+  {
+   "id": "S089",
+   "scene": "complaint",
+   "choice": "favclub",
+   "variant": 1,
+   "text": "You told me once what {favclub} meant to you as a boy. You wanted this life. Don't lose sight of that."
+  },
+  {
+   "id": "S090",
+   "scene": "complaint",
+   "choice": "favclub",
+   "variant": 2,
+   "text": "Remember standing in the crowd at {favclub}? That kid would give anything to be where you are."
+  },
+  {
+   "id": "S091",
+   "scene": "checkin",
+   "choice": "favclub",
+   "variant": 1,
+   "text": "I was thinking about what you told me. {favclub}. What did that club mean to you back then?"
+  },
+  {
+   "id": "S092",
+   "scene": "checkin",
+   "choice": "favclub",
+   "variant": 2,
+   "text": "Tell me about {favclub} again. What was it like, being a fan there?"
+  },
+  {
+   "id": "S093",
+   "scene": "complaint",
+   "choice": "family",
+   "variant": 1,
+   "text": "Here's a thought. I'll fly the family over for a weekend. My treat. You need them near you."
+  },
+  {
+   "id": "S094",
+   "scene": "complaint",
+   "choice": "family",
+   "variant": 2,
+   "text": "You've been away from them too long. Let me bring them over. I'll book it today."
+  },
+  {
+   "id": "S095",
+   "scene": "complaint",
+   "choice": "hobby",
+   "variant": 1,
+   "text": "You know what you need? A day off from all of it. A day of {hobby}, on me."
+  },
+  {
+   "id": "S096",
+   "scene": "complaint",
+   "choice": "hobby",
+   "variant": 2,
+   "text": "Forget football for a day. You, me and some {hobby}. I'm paying."
+  },
+  {
+   "id": "S097",
+   "scene": "postloss",
+   "choice": "hobby",
+   "variant": 1,
+   "text": "Not tonight. But this week, you and I take a day for {hobby}. No football. My treat."
+  },
+  {
+   "id": "S098",
+   "scene": "postloss",
+   "choice": "hobby",
+   "variant": 2,
+   "text": "When you're ready: a day of {hobby}, on me. Nothing else on the agenda."
+  },
+  {
+   "id": "S099",
+   "scene": "complaint",
+   "choice": "cover",
+   "variant": 1,
+   "text": "How about this. I get you a magazine cover. You deserve to be seen."
+  },
+  {
+   "id": "S100",
+   "scene": "complaint",
+   "choice": "cover",
+   "variant": 2,
+   "text": "Let me make a call. A cover story, your face, your words. Would that help?"
+  },
+  {
+   "id": "S101",
+   "scene": "moment",
+   "choice": "cover",
+   "variant": 1,
+   "text": "A moment like this belongs on a cover. Leave it with me."
+  },
+  {
+   "id": "S102",
+   "scene": "moment",
+   "choice": "cover",
+   "variant": 2,
+   "text": "I know an editor who'd love this story. Let me get you the front page."
+  },
+  {
+   "id": "S103",
+   "scene": "complaint",
+   "choice": "numbers",
+   "variant": 1,
+   "text": "Let's talk numbers. I'll get you a better wage, and soon. That's a pledge."
+  },
+  {
+   "id": "S104",
+   "scene": "complaint",
+   "choice": "numbers",
+   "variant": 2,
+   "text": "You want figures, not feelings. Fine. Ten percent more inside half a season. Hold me to it."
+  },
+  {
+   "id": "S105",
+   "scene": "complaint",
+   "choice": "straight",
+   "variant": 1,
+   "text": "I'm going to say this as your friend, not your agent. You're wrong about this one."
+  },
+  {
+   "id": "S106",
+   "scene": "complaint",
+   "choice": "straight",
+   "variant": 2,
+   "text": "We go back far enough for me to be honest. This isn't the hill to die on."
+  },
+  {
+   "id": "S107",
+   "scene": "complaint",
+   "choice": "trust",
+   "variant": 1,
+   "text": "I delivered for you last time. Give me the same trust again."
+  },
+  {
+   "id": "S108",
+   "scene": "complaint",
+   "choice": "trust",
+   "variant": 2,
+   "text": "When I gave you my word before, I kept it. I'm asking for a little time once more."
+  },
+  {
+   "id": "S109",
+   "scene": "reqcover",
+   "choice": "agree",
+   "variant": 1,
+   "text": "Consider it done. I'll get you that cover."
+  },
+  {
+   "id": "S110",
+   "scene": "reqcover",
+   "choice": "agree",
+   "variant": 2,
+   "text": "Leave it with me. I know just the magazine."
+  },
+  {
+   "id": "S111",
+   "scene": "reqcover",
+   "choice": "decline",
+   "variant": 1,
+   "text": "Not right now. Let your football do the talking for a while."
+  },
+  {
+   "id": "S112",
+   "scene": "reqcover",
+   "choice": "decline",
+   "variant": 2,
+   "text": "I don't think it's the moment. Let's wait for a better one."
+  },
+  {
+   "id": "S113",
+   "scene": "reqmoney",
+   "choice": "agree",
+   "variant": 1,
+   "text": "You're right. I'll get you a better wage inside half a season. That's a pledge."
+  },
+  {
+   "id": "S114",
+   "scene": "reqmoney",
+   "choice": "agree",
+   "variant": 2,
+   "text": "Fair. Ten percent more, and I'll have it done before the season is half gone."
+  },
+  {
+   "id": "S115",
+   "scene": "reqmoney",
+   "choice": "decline",
+   "variant": 1,
+   "text": "Now is not the time. Push it today and we weaken our hand."
+  },
+  {
+   "id": "S116",
+   "scene": "reqmoney",
+   "choice": "decline",
+   "variant": 2,
+   "text": "Not yet. Trust my timing on this one."
+  },
+  {
+   "id": "S117",
+   "scene": "opinion",
+   "choice": "agree",
+   "variant": 1,
+   "text": "That's how I read it too. We'll go with your feeling."
+  },
+  {
+   "id": "S118",
+   "scene": "opinion",
+   "choice": "agree",
+   "variant": 2,
+   "text": "Good. Then we handle it your way."
+  },
+  {
+   "id": "S119",
+   "scene": "opinion",
+   "choice": "persuade",
+   "variant": 1,
+   "text": "Let me give you the other side before you make up your mind."
+  },
+  {
+   "id": "S120",
+   "scene": "opinion",
+   "choice": "persuade",
+   "variant": 2,
+   "text": "Hear me out. I think you're missing something here."
+  },
+  {
+   "id": "S121",
+   "scene": "opinion",
+   "choice": "overrule",
+   "variant": 1,
+   "text": "I've heard you. But this is my call, and I'm making it."
+  },
+  {
+   "id": "S122",
+   "scene": "opinion",
+   "choice": "overrule",
+   "variant": 2,
+   "text": "I know how you feel. I'm still going to do what's right for your career."
+  },
+  {
+   "id": "S123",
+   "scene": "round2",
+   "choice": "apologise",
+   "variant": 1,
+   "text": "I got that wrong. I'm sorry."
+  },
+  {
+   "id": "S124",
+   "scene": "round2",
+   "choice": "apologise",
+   "variant": 2,
+   "tone": "formal",
+   "text": "I apologise. That was not the right thing to say."
+  },
+  {
+   "id": "S125",
+   "scene": "round2",
+   "choice": "apologise",
+   "variant": 3,
+   "tone": "friendly",
+   "text": "Sorry. That came out all wrong. Forgive me?"
+  },
+  {
+   "id": "S126",
+   "scene": "round2",
+   "choice": "stand",
+   "variant": 1,
+   "text": "I can see you're upset. I still mean what I said."
+  },
+  {
+   "id": "S127",
+   "scene": "round2",
+   "choice": "stand",
+   "variant": 2,
+   "tone": "formal",
+   "text": "I understand your reaction. My view has not changed, though."
+  },
+  {
+   "id": "S128",
+   "scene": "round2",
+   "choice": "stand",
+   "variant": 3,
+   "tone": "friendly",
+   "text": "You can be angry with me. I'm not taking it back."
+  },
+  {
+   "id": "S129",
+   "scene": "homesick",
+   "choice": "family",
+   "variant": 1,
+   "text": "I'll fly your family over for a weekend. My treat. You shouldn't be on your own out there."
+  },
+  {
+   "id": "S130",
+   "scene": "homesick",
+   "choice": "family",
+   "variant": 2,
+   "text": "Let me bring them to you. A few days with your own people will do you good."
+  },
+  {
+   "id": "S131",
+   "scene": "homesick",
+   "choice": "language",
+   "variant": 1,
+   "text": "Half of feeling lost is the language. I'll book you a proper course."
+  },
+  {
+   "id": "S132",
+   "scene": "homesick",
+   "choice": "language",
+   "variant": 2,
+   "text": "Let's get you talking. I'll sort a teacher this week."
+  },
+  {
+   "id": "S133",
+   "scene": "homesick",
+   "choice": "time",
+   "variant": 1,
+   "text": "Give it time. Nobody feels at home in the first months."
+  },
+  {
+   "id": "S134",
+   "scene": "homesick",
+   "choice": "time",
+   "variant": 2,
+   "text": "It's early days. This feeling passes, I promise."
+  },
+  {
+   "id": "S135",
+   "scene": "homesick",
+   "choice": "home",
+   "variant": 1,
+   "text": "If it doesn't get better, I'll find you a way back home. My word on it."
+  },
+  {
+   "id": "S136",
+   "scene": "homesick",
+   "choice": "home",
+   "variant": 2,
+   "text": "Let me see what's possible closer to home. Quietly."
+  },
+  {
+   "id": "S137",
+   "scene": "itchy",
+   "choice": "move",
+   "variant": 1,
+   "text": "One more season here, and next summer I'll find you a move. That's a pledge."
+  },
+  {
+   "id": "S138",
+   "scene": "itchy",
+   "choice": "move",
+   "variant": 2,
+   "text": "Hold on until the summer. Then I'll get you your fresh start."
+  },
+  {
+   "id": "S139",
+   "scene": "itchy",
+   "choice": "stay",
+   "variant": 1,
+   "text": "Look at what you've built here. You'd be giving up a lot."
+  },
+  {
+   "id": "S140",
+   "scene": "itchy",
+   "choice": "stay",
+   "variant": 2,
+   "text": "The grass isn't greener, believe me. You're valued here."
+  },
+  {
+   "id": "S141",
+   "scene": "itchy",
+   "choice": "role",
+   "variant": 1,
+   "text": "Maybe it isn't the club. Maybe it's the role. Let me push them for a bigger one."
+  },
+  {
+   "id": "S142",
+   "scene": "itchy",
+   "choice": "role",
+   "variant": 2,
+   "text": "Before we look elsewhere, let me ask them to give you more."
+  },
+  {
+   "id": "S143",
+   "scene": "contractyear",
+   "choice": "reassure",
+   "variant": 1,
+   "text": "Relax. A player like you doesn't end up without a club. I've got this."
+  },
+  {
+   "id": "S144",
+   "scene": "contractyear",
+   "choice": "reassure",
+   "variant": 2,
+   "text": "Don't worry about the contract. Worry about Saturday. I'll handle the rest."
+  },
+  {
+   "id": "S145",
+   "scene": "contractyear",
+   "choice": "market",
+   "variant": 1,
+   "text": "Then let's see what's out there. A free agent with your record has options."
+  },
+  {
+   "id": "S146",
+   "scene": "contractyear",
+   "choice": "market",
+   "variant": 2,
+   "text": "I'll sound out a few clubs. Quietly. Let's learn your price."
+  },
+  {
+   "id": "S147",
+   "scene": "contractyear",
+   "choice": "renew",
+   "variant": 1,
+   "text": "I'll go to the club this week and push for a new deal."
+  },
+  {
+   "id": "S148",
+   "scene": "contractyear",
+   "choice": "renew",
+   "variant": 2,
+   "text": "Leave it with me. I'll ask them for talks straight away."
+  },
+  {
+   "id": "S149",
+   "scene": "benched",
+   "choice": "sympathise",
+   "variant": 1,
+   "text": "That must have hurt. You deserved to be out there."
+  },
+  {
+   "id": "S150",
+   "scene": "benched",
+   "choice": "sympathise",
+   "variant": 2,
+   "text": "I know what that game meant to you. I'm sorry."
+  },
+  {
+   "id": "S151",
+   "scene": "benched",
+   "choice": "blame",
+   "variant": 1,
+   "text": "The manager got that one wrong. Anyone could see it."
+  },
+  {
+   "id": "S152",
+   "scene": "benched",
+   "choice": "blame",
+   "variant": 2,
+   "text": "That's on him, not on you. A poor decision."
+  },
+  {
+   "id": "S153",
+   "scene": "benched",
+   "choice": "earn",
+   "variant": 1,
+   "text": "Then make it impossible for him to leave you out next time."
+  },
+  {
+   "id": "S154",
+   "scene": "benched",
+   "choice": "earn",
+   "variant": 2,
+   "text": "Don't sulk. Train like it's a final and take your place back."
+  },
+  {
+   "id": "S155",
+   "scene": "bustup",
+   "choice": "calm",
+   "variant": 1,
+   "text": "Take a breath. Nothing gets decided today."
+  },
+  {
+   "id": "S156",
+   "scene": "bustup",
+   "choice": "calm",
+   "variant": 2,
+   "text": "Easy. Tell me what happened, slowly."
+  },
+  {
+   "id": "S157",
+   "scene": "bustup",
+   "choice": "back",
+   "variant": 1,
+   "text": "I'll make it known that I stand with my player. Publicly."
+  },
+  {
+   "id": "S158",
+   "scene": "bustup",
+   "choice": "back",
+   "variant": 2,
+   "text": "He's out of line and I'll say so. In the open."
+  },
+  {
+   "id": "S159",
+   "scene": "bustup",
+   "choice": "apologise",
+   "variant": 1,
+   "text": "Go and say sorry. First thing tomorrow. It costs you nothing but pride."
+  },
+  {
+   "id": "S160",
+   "scene": "bustup",
+   "choice": "apologise",
+   "variant": 2,
+   "text": "Knock on his door and put it right. That's the grown-up thing."
+  },
+  {
+   "id": "S161",
+   "scene": "spotlight",
+   "choice": "push",
+   "variant": 1,
+   "text": "Then we go big. I'll line up the best offers while everyone is looking."
+  },
+  {
+   "id": "S162",
+   "scene": "spotlight",
+   "choice": "push",
+   "variant": 2,
+   "text": "This is the moment. Let me turn the attention into something lasting."
+  },
+  {
+   "id": "S163",
+   "scene": "spotlight",
+   "choice": "lowkey",
+   "variant": 1,
+   "text": "We keep it small. A few well-chosen things, and the rest we turn down."
+  },
+  {
+   "id": "S164",
+   "scene": "spotlight",
+   "choice": "lowkey",
+   "variant": 2,
+   "text": "Let's not get carried away. Football first, the rest in small doses."
+  },
+  {
+   "id": "S165",
+   "scene": "callup",
+   "choice": "show",
+   "variant": 1,
+   "text": "Go and show the world what you're worth."
+  },
+  {
+   "id": "S166",
+   "scene": "callup",
+   "choice": "show",
+   "variant": 2,
+   "text": "Every eye will be on you. Make them remember your name."
+  },
+  {
+   "id": "S167",
+   "scene": "callup",
+   "choice": "honour",
+   "variant": 1,
+   "text": "A true honour, to wear that shirt. Enjoy every second."
+  },
+  {
+   "id": "S168",
+   "scene": "callup",
+   "choice": "honour",
+   "variant": 2,
+   "text": "Not many get to do this. Be proud of it."
+  },
+  {
+   "id": "S169",
+   "scene": "callup",
+   "choice": "chance",
+   "variant": 1,
+   "text": "It's a great opportunity. Make the most of it."
+  },
+  {
+   "id": "S170",
+   "scene": "callup",
+   "choice": "chance",
+   "variant": 2,
+   "text": "Take it step by step and learn all you can."
+  },
+  {
+   "id": "S171",
+   "scene": "snub",
+   "choice": "lobby",
+   "variant": 1,
+   "text": "I'll have a word with the federation. They should hear your case."
+  },
+  {
+   "id": "S172",
+   "scene": "snub",
+   "choice": "lobby",
+   "variant": 2,
+   "text": "Let me make a call or two. It can't hurt."
+  },
+  {
+   "id": "S173",
+   "scene": "snub",
+   "choice": "club",
+   "variant": 1,
+   "text": "Focus on your club. Play well here and they can't ignore you."
+  },
+  {
+   "id": "S174",
+   "scene": "snub",
+   "choice": "club",
+   "variant": 2,
+   "text": "The answer is on the pitch. Give them no choice next time."
+  },
+  {
+   "id": "S175",
+   "scene": "snub",
+   "choice": "loss",
+   "variant": 1,
+   "text": "Their loss. They'll realise it soon enough."
+  },
+  {
+   "id": "S176",
+   "scene": "snub",
+   "choice": "loss",
+   "variant": 2,
+   "text": "Their mistake, not yours. Don't lose sleep over it."
+  },
+  {
+   "id": "S177",
+   "scene": "rival",
+   "choice": "cut",
+   "variant": 1,
+   "text": "You matter more to me than my cut. I'll lower my commission."
+  },
+  {
+   "id": "S178",
+   "scene": "rival",
+   "choice": "cut",
+   "variant": 2,
+   "text": "Stay, and I take less. That's how much I want to keep working with you."
+  },
+  {
+   "id": "S179",
+   "scene": "rival",
+   "choice": "remind",
+   "variant": 1,
+   "text": "Before you decide, look at what we've done together."
+  },
+  {
+   "id": "S180",
+   "scene": "rival",
+   "choice": "remind",
+   "variant": 2,
+   "text": "Think back over the deals I've made for you. Then choose."
+  },
+  {
+   "id": "S181",
+   "scene": "rival",
+   "choice": "bluff",
+   "variant": 1,
+   "text": "If you want to go, go. My terms stay as they are."
+  },
+  {
+   "id": "S182",
+   "scene": "rival",
+   "choice": "bluff",
+   "variant": 2,
+   "text": "I don't think you'll leave. And I'm not changing a thing."
+  },
+  {
+   "id": "S183",
+   "scene": "spotlight",
+   "choice": "cover",
+   "variant": 1,
+   "text": "While everyone is looking: let me get you a magazine cover."
+  },
+  {
+   "id": "S184",
+   "scene": "spotlight",
+   "choice": "cover",
+   "variant": 2,
+   "text": "This is the week for a cover story. I'll make the call."
+  }
+ ],
+ "talkKinds": [
+  "homesick",
+  "itchy",
+  "contractyear",
+  "benched",
+  "bustup",
+  "spotlight",
+  "callup",
+  "snub",
+  "rival"
+ ],
+ "talkChoices": {
+  "homesick": [
+   "family",
+   "language",
+   "time",
+   "home"
+  ],
+  "itchy": [
+   "move",
+   "stay",
+   "role"
+  ],
+  "contractyear": [
+   "reassure",
+   "market",
+   "renew"
+  ],
+  "benched": [
+   "sympathise",
+   "blame",
+   "earn"
+  ],
+  "bustup": [
+   "calm",
+   "back",
+   "apologise"
+  ],
+  "spotlight": [
+   "push",
+   "lowkey"
+  ],
+  "callup": [
+   "show",
+   "honour",
+   "chance"
+  ],
+  "snub": [
+   "lobby",
+   "club",
+   "loss"
+  ],
+  "rival": [
+   "cut",
+   "remind",
+   "bluff"
+  ]
+ },
+ "talkSlots": {
+  "benched": [
+   "opponent"
+  ],
+  "callup": [
+   "nation"
+  ],
+  "snub": [
+   "nation"
+  ],
+  "rival": [
+   "rival"
+  ]
+ },
+ "talkOnly": {
+  "bustup": "hothead",
+  "rival": "mercenary"
+ },
+ "talkGroup": {
+  "callup": "callup / snub",
+  "snub": "callup / snub"
+ }
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = { DIALOGUE_DATA };

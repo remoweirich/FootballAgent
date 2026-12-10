@@ -150,7 +150,27 @@ const UI = {
         const loan = m.kind === 'loan', ag = o.agreed || {};
         const role = (terms && terms.role) || (loan ? ag.loanRole : ag.role) || o.role;
         const wage = (terms && terms.wage) || ag.wage || o.proposedWage;
-        return Agency.moveKeenness(p, to, { role, wage, loan });
+        const term = loan ? null : ((terms && terms.term) || ag.term || o.proposedTermSeasons || null);   // the length counts too, for some
+        return Agency.moveKeenness(p, to, { role, wage, loan, term, adj: o._keenAdj });
+    },
+    // The diary block (Dialogue.diary): what you know about a client, above the first message of every
+    // chat and on his page. Names and notes only: nothing here says which words suit him. A long diary
+    // folds to two lines when `toggle` (an onclick) is given, and opens on a tap.
+    //   opts.facts === false  leave out the facts line (his page lists them right below)
+    //   opts.open             show everything          opts.toggle   onclick that flips it
+    diaryBlock(p, opts) {
+        if (typeof Dialogue === 'undefined' || !Dialogue.diary || !p) return '';
+        opts = opts || {};
+        const d = Dialogue.diary(p), lines = [];
+        if (d.poles.length) lines.push(`<div class="dry__poles">${d.poles.map(x => `<span class="dry__pole">${UI.esc(x)}</span>`).join('')}</div>`);
+        if (d.hint) lines.push(`<div class="dry__line"><i class="ti ti-eye"></i>${UI.esc(I18n.t('dlg2.ui.firstImpression'))}: ${UI.esc(d.hint)}</div>`);
+        if (opts.facts !== false && d.facts.length) lines.push(`<div class="dry__line">${d.facts.map(x => UI.esc(x)).join(' · ')}</div>`);
+        d.notes.forEach(n => lines.push(`<div class="dry__note">${UI.esc(n)}</div>`));
+        if (!lines.length) lines.push(`<div class="dry__line dry__line--empty">${UI.esc(I18n.t('dlg2.ui.diaryEmpty'))}</div>`);
+        const fold = !!opts.toggle && lines.length > 2, open = !fold || !!opts.open;
+        return `<div class="dry${fold ? ' dry--fold' : ''}"${fold ? ` onclick="${opts.toggle}" role="button" aria-expanded="${open}"` : ''}>
+            <div class="dry__head"><i class="ti ti-user-search"></i>${UI.esc(I18n.t('dlg2.ui.diary'))}${fold ? `<span class="dry__more">${open ? '' : '+' + (lines.length - 2)}${open ? '<i class="ti ti-chevron-up"></i>' : '<i class="ti ti-chevron-down"></i>'}</span>` : ''}</div>
+            ${(open ? lines : lines.slice(0, 2)).join('')}</div>`;
     },
     // 2 to 5 stars in half steps
     keenChip(k) {

@@ -61,7 +61,7 @@ Object.assign(Internationals, {
         if (!S) return;
         const y = S.year, K = this.ao();
         S.ao = S.ao || {};
-        Object.keys(K.cycles).forEach(k => { if (+k.slice(3) < y) delete K.cycles[k]; });
+        Object.keys(K.cycles).forEach(k => { if (+k.slice(3) < y) { if (this._archiveCycle) this._archiveCycle('ao', k, K.cycles[k]); delete K.cycles[k]; } });
         Object.keys(K.acQual).forEach(k => { if (+k.slice(3) < y) delete K.acQual[k]; });
         const a = this.afcSeason(y), o = this.ofcSeason(y);
         if (a === 'AC_FIXED') S.ao.ac = this._acFixed(y);

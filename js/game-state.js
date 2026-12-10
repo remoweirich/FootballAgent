@@ -137,6 +137,7 @@ const GameState = {
         this.agency.agentName = (agentName && agentName.trim()) ? agentName.trim() : '';
         this.agency.agentGender = ['male', 'female', 'other'].includes(agentGender) ? agentGender : '';
         this.agency.homeCountry = this.homeCountry;
+        if (typeof SeasonReview !== 'undefined') SeasonReview.noteSeasonStart();   // the first review's "reputation before"
         PlayerGen.seedKnownProspects();
         League.setupSeason();
         // Season 1 has no finished campaign to seed European entrants from, so the UEFA competitions
@@ -508,7 +509,7 @@ const GameState = {
     // run() upgrades a save from the previous version to its own `to`; the pipeline runs every entry
     // newer than the loaded save, in order. A legacy save with no schemaVersion is inferred from the
     // old `worldV` marker (v2) or treated as v1 otherwise, so the very first saves still upgrade cleanly.
-    SCHEMA_VERSION: 11,
+    SCHEMA_VERSION: 12,
     MIGRATIONS: [
         { to: 2, run(gs, d) { gs._migrateWorldV2(d); } },     // frozen-NPC world model + anchor/reputation split
         { to: 3, run(gs) { gs._migrateScoutRegions(); } },    // reshaped Portugal/Belgium scouting regions
@@ -519,7 +520,8 @@ const GameState = {
         { to: 8, run(gs) { gs._migrateInternationals(); } }, // official country spellings; international football state
         { to: 9, run(gs) { gs._migrateAmericas(); } },       // the Americas: their competitions for the current season, caught up silently
         { to: 10, run(gs) { gs._migrateAmericas(); } },      // Africa (CAF): same mechanism - Internationals.sync catches up any region a save lacks
-        { to: 11, run(gs) { gs._migrateAmericas(); } }       // Asia and Oceania (AFC, OFC): the same
+        { to: 11, run(gs) { gs._migrateAmericas(); } },      // Asia and Oceania (AFC, OFC): the same
+        { to: 12, run(gs) { gs._migrateAgeing(); } }         // ageing by position group; retirement age by position, with a real spread
     ],
     _runMigrations(d) {
         // Structural defaults, not versioned steps: they must apply on EVERY load, because a save at
@@ -685,6 +687,26 @@ const GameState = {
     },
     _migrateCalendarV2() {
         if (this.league && this.week >= 7 && this.week <= 47) this.league.legacyCalendar = true;
+    },
+    // Ageing was regrouped (Dec 2026, players.js AGEING): strikers now peak and fade with the
+    // centre-backs and central midfielders, the attacking midfielder sits between them and the wide
+    // players, and the retirement age depends on the position, with a real spread around it.
+    // A player keeps his own roll where it still fits: a striker's peak and decline move two years
+    // later, an attacking midfielder's one. The retirement age is drawn again for his position,
+    // except for a player who has already announced his last season or has already played on past it.
+    // Runs before the background squads are rebuilt, so on a current save it only meets the players
+    // the game tracks; an old save that still carries whole squads gets them all.
+    _migrateAgeing() {
+        if (typeof PlayerGen === 'undefined' || !PlayerGen.retireAgeFor) return;
+        (this.players || []).forEach(p => {
+            if (!p || p.archived) return;
+            const shift = p.position === 'ST' ? 2 : p.position === 'CAM' ? 1 : 0;
+            if (shift && p.peakAge != null) {
+                p.peakAge += shift;
+                if (p.declineAge != null) p.declineAge = Math.min(37, p.declineAge + shift);
+            }
+            if (p.retireAge != null && !p.retiringThisSeason && !(p.retireDelays > 0)) p.retireAge = PlayerGen.retireAgeFor(p.position);
+        });
     },
     _migrateStrengthMachine() {
         const st = this.agency && this.agency.facilities;

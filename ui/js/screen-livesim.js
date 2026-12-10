@@ -451,16 +451,46 @@ const LiveView = {
             ${this.pen ? this._penHTML() : ''}${banner}${ctrl}`;
     },
     // ---------- key moments ----------
-    // a missed spot kick: the goal frame in red (the woodwork); a saved one: the keeper's gloves in green
-    MISS_ICON: '<span class="lv-kico lv-kico--miss"><svg viewBox="0 0 16 12" width="13" height="10" aria-hidden="true"><path d="M2 11.5V1.5h12v10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg></span>',
-    SAVE_ICON: '<span class="lv-kico lv-kico--save"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M4 7.2V3.6a1 1 0 0 1 2 0v3.2h.6V2.4a1 1 0 0 1 2 0v4.4h.6V3a1 1 0 0 1 2 0v4.2h.6V5a1 1 0 0 1 2 0v5.4C13.8 13 11.8 15 9.3 15H8.4c-1.8 0-3.4-1-4.2-2.6L2.4 9.1a1 1 0 0 1 1.7-1z"/></svg></span>',
+    // Spot kicks are drawn as the goal frame (the woodwork) with what happened inside it. Green when it
+    // went your client's way, red when it did not:
+    //   scored       your taker scored                     green frame, the ball
+    //   missed       your taker missed the target          red frame, a red cross
+    //   saved        your taker's kick was saved           red frame, the keeper's gloves
+    //   keeperSaved  your keeper saved one                 green frame, green gloves
+    //   conceded     your keeper was beaten from the spot  red frame, red gloves
+    //   goal         a penalty goal nobody of yours took   the frame in plain text colour, the ball
+    PK_GLOVE: 'M4 7.2V3.6a1 1 0 0 1 2 0v3.2h.6V2.4a1 1 0 0 1 2 0v4.4h.6V3a1 1 0 0 1 2 0v4.2h.6V5a1 1 0 0 1 2 0v5.4C13.8 13 11.8 15 9.3 15H8.4c-1.8 0-3.4-1-4.2-2.6L2.4 9.1a1 1 0 0 1 1.7-1z',
+    PK_KINDS: {
+        scored: { tone: 'good', emoji: '⚽' }, goal: { tone: 'plain', emoji: '⚽' },
+        missed: { tone: 'bad', glyph: 'cross' }, saved: { tone: 'bad', emoji: '🧤' },
+        keeperSaved: { tone: 'good', glyph: 'glove' }, conceded: { tone: 'bad', glyph: 'glove' },
+    },
+    pkIcon(kind) {
+        const k = this.PK_KINDS[kind] || this.PK_KINDS.goal;
+        const glyph = k.glyph === 'cross' ? '<path d="M9 7.5l6 6M15 7.5l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+            : k.glyph === 'glove' ? `<path transform="translate(6.6 5.2) scale(.68)" fill="currentColor" d="${this.PK_GLOVE}"/>` : '';
+        const label = UI.esc(I18n.t('livesim.pk.' + kind));
+        return `<span class="lv-pk lv-pk--${k.tone}" role="img" aria-label="${label}" title="${label}">`
+            + `<svg viewBox="0 0 24 18" aria-hidden="true"><path d="M2.5 17V2.5h19V17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>${glyph}</svg>`
+            + (k.emoji ? `<span class="lv-pk-in">${k.emoji}</span>` : '') + '</span>';
+    },
+    // the icon for one outcome in a feed entry, or null when it is not a spot kick
+    _pkFor(e, x) {
+        if (e.kind !== 'penalty' || !x.player) return null;
+        if (x.tag === 'GOAL') return this.pkIcon('scored');
+        if (x.tag === 'PENMISS') return this.pkIcon('missed');
+        if (x.tag === 'PENSAVE') return this.pkIcon('saved');
+        return null;
+    },
     _keyLine(k, withTeam) {
         const nm = k.name ? `<span class="lv-kname">${UI.esc(k.name)}</span> ` : '';
         let body;
-        if (k.type === 'goal') body = `${nm}⚽${k.pen ? ` <span class="lv-kpen">${I18n.t('livesim.penShort')}</span>` : ''}${k.assist ? ` <span class="lv-kast">(${UI.esc(k.assist)} <span class="lv-apill">A</span>)</span>` : ''}`;
+        if (k.type === 'goal') body = `${nm}${k.pen ? this.pkIcon(k.name ? 'scored' : 'goal') : '⚽'}${k.assist ? ` <span class="lv-kast">(${UI.esc(k.assist)} <span class="lv-apill">A</span>)</span>` : ''}`;
         else if (k.type === 'og') body = `${nm}⚽ <span class="lv-kpen">${I18n.t('livesim.ogShort')}</span>`;
-        else if (k.type === 'penmiss') body = `${nm}${this.MISS_ICON}`;
-        else if (k.type === 'pensave') body = `${nm}${this.SAVE_ICON}`;
+        else if (k.type === 'penmiss') body = `${nm}${this.pkIcon('missed')}`;
+        else if (k.type === 'pensaved') body = `${nm}${this.pkIcon('saved')}`;
+        else if (k.type === 'pensave') body = `${nm}${this.pkIcon('keeperSaved')}`;
+        else if (k.type === 'penconc') body = `${nm}${this.pkIcon('conceded')}`;
         else body = `<span class="lv-subarr ${k.subOn ? 'lv-subarr--on' : 'lv-subarr--off'}">${k.subOn ? '▲' : '▼'}</span> ${nm}`;
         const team = withTeam ? ` <span class="lv-kteam">· ${UI.esc(k.side === 'home' ? this.match.homeName : this.match.awayName)}</span>` : '';
         return `<span class="lv-kmin">${k.minute}'</span> ${body}${team}`;
@@ -504,12 +534,16 @@ const LiveView = {
     _feedHTML() {
         if (!this.feed.length) return `<p class="lv-empty">${I18n.t('livesim.kickoff')}</p>`;
         return this.feed.map(e => {
-            const client = e.client || (e.kind === 'chain' && e.chain && e.chain.pieces[0].player);
+            // a spot kick nobody of yours took, faced by your keeper: it is his moment, so he heads it
+            const pkKeeper = e.kind === 'penalty' && !e.client ? (e.keeperSave || e.beatenKeeper || null) : null;
+            const client = e.client || pkKeeper || (e.kind === 'chain' && e.chain && e.chain.pieces[0].player);
             const accent = client ? ' lv-ev--client' : '';
             const all = e.lines || [];
             const shown = e._shown != null ? e._shown : all.length;
             // the outcome symbol (goal/card) only appears once the move has fully played out
-            const tags = shown >= all.length ? (e.events || []).filter(x => x.player).map(x => `<span class="lv-tagpill">${this.tagSym(x.tag)}</span>`).join('') : '';
+            const pills = (e.events || []).filter(x => x.player).map(x => this._pkFor(e, x) || `<span class="lv-tagpill">${this.tagSym(x.tag)}</span>`);
+            if (pkKeeper) pills.push(this.pkIcon(e.keeperSave ? 'keeperSaved' : 'conceded'));
+            const tags = shown >= all.length ? pills.join('') : '';
             const lines = all.slice(0, shown).map(l => `<div class="lv-line">${UI.esc(l)}</div>`).join('');
             // a substitution: ▲ on (green), ▼ off (red) beside his name
             const subIcon = e.kind === 'sub' ? `<span class="lv-subarr ${e.subOn ? 'lv-subarr--on' : 'lv-subarr--off'}">${e.subOn ? '▲' : '▼'}</span> ` : '';
@@ -628,9 +662,11 @@ const LiveView = {
         .lv-kpen{color:var(--text-dim);font-size:10px}
         .lv-kteam{color:var(--text-dim);font-size:var(--fs-xs)}
         .lv-apill{display:inline-block;background:var(--accent-tint);color:var(--accent-text);border:1px solid var(--accent-border);border-radius:var(--radius-xs);padding:0 4px;font-size:9px;font-weight:var(--weight-semibold);line-height:1.4}
-        .lv-kico{display:inline-flex;align-items:center;justify-content:center;border-radius:4px;padding:0 3px;line-height:1.3;vertical-align:-1px}
-        .lv-kico--miss{color:var(--state-bad);background:var(--move-down-tint)}
-        .lv-kico--save{color:var(--state-good);background:var(--move-up-tint)}
+        .lv-pk{position:relative;display:inline-block;width:24px;height:18px;border-radius:4px;vertical-align:-4px;margin-left:4px;color:var(--text-secondary)}
+        .lv-pk svg{position:absolute;left:0;top:0;width:100%;height:100%}
+        .lv-pk-in{position:absolute;left:0;right:0;top:4px;bottom:0;display:flex;align-items:center;justify-content:center;font-size:10px;line-height:1}
+        .lv-pk--good{color:var(--state-good);background:var(--move-up-tint)}
+        .lv-pk--bad{color:var(--state-bad);background:var(--move-down-tint)}
         .lv-ftbanner{margin-top:8px;font-size:var(--fs-sm);color:var(--text-bright);font-weight:var(--weight-semibold)}
         .lv-pens{margin:10px auto 2px;max-width:340px;background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px}
         .lv-penttl{font-size:var(--fs-xs);color:var(--text-dim);text-transform:uppercase;letter-spacing:var(--tracking-caps);margin-bottom:6px}
