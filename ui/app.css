@@ -511,6 +511,14 @@ button { font-family: inherit; }
 .flow-return { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; border-radius: var(--radius-md); border: 1px solid var(--accent-border); background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: var(--weight-semibold); box-shadow: 0 6px 20px rgba(0,0,0,.35); cursor: pointer; }
 .flow-return--nav { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 .flow-return .ti { font-size: 18px; }
+/* a one-time hint for the screen you are on (ui/js/tips.js): above the content and the nav, below the
+   sheet (100) and the modal (110) */
+.tip-card { position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 45; max-width: 480px; margin: 0 auto; display: flex; align-items: flex-start; gap: 10px; padding: 12px 6px 12px 14px; border-radius: var(--radius-lg); border: 1px solid var(--accent-border); background: var(--surface); color: var(--text); box-shadow: 0 8px 24px rgba(0,0,0,.4); animation: tipIn .18s ease-out; }
+.tip-card--nav { bottom: calc(var(--nav-h) + 12px + env(safe-area-inset-bottom, 0px)); }
+.tip-card__ico { color: var(--accent-text); font-size: 20px; line-height: 1.3; flex: none; }
+.tip-card__text { flex: 1; min-width: 0; font-size: var(--fs-md); line-height: 1.5; }
+.tip-card__x { flex: none; width: 40px; height: 40px; margin: -8px 0; display: flex; align-items: center; justify-content: center; background: none; border: 0; color: var(--text-dim); font-size: 18px; cursor: pointer; }
+@keyframes tipIn { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 .dlg-club { text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 /* cup / European brackets: each side of a tie with its goals (both legs added up), shootout in brackets */
 .br-box { display: block; width: 100%; box-sizing: border-box; padding: 0; font: inherit; color: inherit; text-align: left; border: 1px solid rgba(128,128,128,.28); border-radius: 8px; overflow: hidden; background: rgba(128,128,128,.06); }

@@ -301,23 +301,22 @@ check('its text is translated in every language', (() => {
 })());
 
 // Orders live on the card now, so the tour must open it before it can ask for an assignment —
-// and the card hides the bottom nav, so it must come back before "tap Home" has a target.
+// and the card hides the bottom nav, so the step after it walks the player back: the arrow, then Home.
 const iOpen = stepKeys.indexOf('wt.scout.openCard');
 const iAssign = stepKeys.indexOf('wt.scout.assign');
-const iBack = stepKeys.indexOf('wt.scout.back');
-const iAdv = stepKeys.indexOf('wt.scout.advance');
+const iAdv = stepKeys.indexOf('wt.adv.first');
 check('the tour opens the scout card before asking for an assignment',
     iOpen > iYours && iAssign > iOpen);
 check('...by tapping the row, which carries the id the tour looks for',
     /a\[data-scout-row="wt_harris"\]/.test(wtSrc));
 check('the list actually renders that hook', /data-scout-row="sc_on"/.test(list));
-check('it leaves the card before telling the player to tap Home', iBack > iAssign && iAdv > iBack);
-check('...via the back control the card really has', /'wt\.scout\.back', target: '\.push-bar__back'/.test(wtSrc));
-check('both new steps are translated everywhere', (() => {
+check('the step after it walks him Home himself, where the advance button is', stepKeys[iAssign + 1] === 'wt.adv.home' && iAdv === iAssign + 2
+    && /'wt\.adv\.home', target: '\.push-bar__back, a\.nav-item\[href="#home"\]'/.test(wtSrc) && /'wt\.adv\.first', go: 'home', target: '\.cta-dock button'/.test(wtSrc));
+check('the two taps that lead to the card are translated everywhere', (() => {
     const fsx = require('fs');
     return ['en', 'de', 'fr', 'es', 'it', 'pt', 'nl'].every(l => {
         const src = fsx.readFileSync(root + 'ui/js/i18n-' + l + '.js', 'utf8');
-        return /["']wt\.scout\.openCard["']\s*:/.test(src) && /["']wt\.scout\.back["']\s*:/.test(src);
+        return /["']wt\.scout\.openCard["']\s*:/.test(src) && /["']wt\.scout\.toYours["']\s*:/.test(src);
     });
 })());
 // The tour narrates a brief ("any position, top-division, nobody over 19") and the card beside it

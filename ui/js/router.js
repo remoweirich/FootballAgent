@@ -250,6 +250,7 @@ const Router = {
             const newScreen = document.querySelector('.screen');
             if (newScreen) newScreen.scrollTop = prevScroll;
         }
+        if (typeof Tips !== 'undefined') Tips.onRoute(!!isNav);   // a one-time hint for this screen (ui/js/tips.js)
     },
 
     title(def, params) { return typeof def.title === 'function' ? def.title(params) : def.title; },

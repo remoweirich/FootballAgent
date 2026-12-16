@@ -151,14 +151,15 @@ const stats = run(`
     const mean = avgs.reduce((s,v)=>s+v,0)/avgs.length;
     return { mean, hot: avgs.filter(v=>v>=7.5).length/avgs.length, spread: Math.max(...avgs)-Math.min(...avgs), best: Math.max(...avgs) };
   };
-  return JSON.stringify({ at: trial("CM","box_to_box",0,150), g5: trial("CM","box_to_box",5),
+  return JSON.stringify({ at: trial("CM","box_to_box",0,450), g5: trial("CM","box_to_box",5),
                           g12: trial("ST","poacher",12), way: trial("ST","poacher",25) });
 `);
 const S = JSON.parse(stats);
 check(`4: a player at his club's level is unremarkable by default (mean ${S.at.mean.toFixed(2)}, ${(S.at.hot*100).toFixed(0)}% of seasons 7.5+)`, S.at.mean < 7.2 && S.at.hot <= 0.25);
 // "Possible but not the default" is the property worth pinning. Asserting a precise rate would be
-// flaky: at ~4% a 150-season sample still only estimates it to about +/-1.5 points.
-check(`4: ...but CAN still have an exceptional season at his own level (${(S.at.hot*100).toFixed(1)}% of 150 seasons, best ${S.at.best.toFixed(2)})`, S.at.best >= 7.5 && S.at.hot > 0 && S.at.hot <= 0.25);
+// flaky, and so is a small sample: the rate is 2-3%, so 150 seasons had none at all about once in
+// 60 runs. With 450 that is one run in 100,000.
+check(`4: ...but CAN still have an exceptional season at his own level (${(S.at.hot*100).toFixed(1)}% of 450 seasons, best ${S.at.best.toFixed(2)})`, S.at.best >= 7.5 && S.at.hot > 0 && S.at.hot <= 0.25);
 check(`4: seasons genuinely vary (spread ${S.at.spread.toFixed(2)} rating points across 30 seasons)`, S.at.spread >= 0.4);
 // Bands rebased when RATING_BASE moved 6.55 -> 6.35 and the per-goal weight 1.35 -> 1.00. The
 // property under test is the SHAPE — unremarkable at your level, a real edge at +5, a star at +12,

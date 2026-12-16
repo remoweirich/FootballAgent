@@ -97,6 +97,7 @@ const SettingsScreen = {
                 <div class="set-group">
                     ${row(ic('ti-info-circle'), I18n.t('common.howToPlay'), '', 'SettingsScreen.help()')}
                     ${inGame ? row(REPLAY, I18n.t('settings.walkthrough'), '', 'SettingsScreen.walkthrough()') : ''}
+                    ${inGame && typeof Tips !== 'undefined' ? row(ic('ti-help'), I18n.t('settings.tipsAgain'), '', 'SettingsScreen.tipsAgain()') : ''}
                     ${row(ic('ti-file-text'), I18n.t('settings.saveGame'), '', 'SettingsScreen.saveGame()')}
                     ${row(ic('ti-home'), I18n.t('settings.backToStart'), '', 'SettingsScreen.toStart()')}
                 </div>
@@ -276,6 +277,12 @@ const SettingsScreen = {
     },
     // Replay the first-run tutorial. It runs on its own demo save and restores the real one after.
     walkthrough() { this.close(); if (typeof Walkthrough !== 'undefined') Walkthrough.start(); },
+    // the one-time hints (ui/js/tips.js) are all new again
+    tipsAgain() {
+        if (typeof Tips === 'undefined') return;
+        Tips.reset();
+        this._overlay(I18n.t('settings.tipsAgain'), `<p class="set-note">${I18n.t('settings.tipsReset')}</p>`);
+    },
     // Rate: the Play listing (the rating widget lives there). Feedback: a pre-addressed, pre-subjected mail.
     rateApp() { UI.openExternal(APP_LINKS.playStore); },
     feedback() { UI.openExternal(APP_LINKS.feedbackMail); },

@@ -278,6 +278,11 @@ const ClientDetail = {
         // Stop once the tour has enough to make the point.
         const demo = typeof GameState !== 'undefined' && GameState.demoMode;
         const cap = (typeof Walkthrough !== 'undefined' && Walkthrough.DEMO_MAX_OFFERS) || 4;
+        // ...and let the clubs he would start for answer first, since they all promise him just that
+        if (demo) {
+            const fits = cid => ['starter', 'key'].includes(Agency.maxRoleAt(p, Clubs.getClubById(cid)));
+            targets.sort((a, b) => fits(b) - fits(a));
+        }
         const lines = [];
         let bites = 0;
         for (const cid of targets) {
@@ -307,7 +312,7 @@ const ClientDetail = {
     renderSign(id) {
         const p = GameState.getPlayer(id), s = this.ctx(id).sign;
         Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${I18n.t('cd.offerRepTitle', { name: p.name })}</div>
-            <p class="hint">${I18n.t('cd.signHint')}</p>
+            <p class="hint">${I18n.t('cd.signHint')}</p>${this.potentialPrompt(p, s)}
             <label class="field-label">${I18n.t('cd.wageCut')} <span id="signWageVal" class="editable-val">${s.wage}</span>%</label><input class="range" type="range" min="1" max="25" value="${s.wage}" oninput="ClientDetail.signSlide('${id}','wage',this.value)">
             <label class="field-label">${I18n.t('cd.sponsorCut')} <span id="signSponsorVal" class="editable-val">${s.sponsor}</span>%</label><input class="range" type="range" min="1" max="25" value="${s.sponsor}" oninput="ClientDetail.signSlide('${id}','sponsor',this.value)">
             <label class="field-label">${I18n.t('cd.repLength')} <span id="signTermVal" class="editable-val">${s.term}</span>${I18n.t('nego.seasonsSuffix')}</label><input class="range" type="range" min="1" max="10" value="${s.term}" oninput="ClientDetail.signSlide('${id}','term',this.value)">
@@ -315,6 +320,15 @@ const ClientDetail = {
             ${this.signBlocked(id) ? `<p class="hint" style="margin-top:var(--space-2);color:var(--accent-text)">${I18n.t('cd.signMustMatch')}</p>` : ''}
             <div id="actionResult"></div>`);
     },
+    // About to sign somebody whose Potential tab was never opened: say so, and take him there. The list
+    // of finds is sorted by ability, and a talent is worth what he can become.
+    potentialPrompt(p, s) {
+        if (p._potSeen || s.round > 1) return '';
+        return `<div class="fcard" id="signPotPrompt" style="border:1px solid var(--accent-border);padding:12px 14px;margin-bottom:var(--space-3)">
+            <div class="flex-row" style="align-items:flex-start;gap:10px"><i class="ti ti-zoom-scan" style="color:var(--accent-text);font-size:20px"></i><div style="flex:1;min-width:0;font-size:var(--fs-md);line-height:1.5">${I18n.t('cd.signPotential')}</div></div>
+            <button class="btn btn--accent-outline btn--sm" style="margin-top:var(--space-3)" onclick="ClientDetail.checkPotential('${p.id}')">${I18n.t('cd.signPotentialBtn')}</button></div>`;
+    },
+    checkPotential(id) { Router.closeSheet(); this.setTab(id, 'potential'); },
     // The tutorial names exact terms and will not let the player propose anything else, so the
     // step actually teaches what moving the sliders does. Never active outside the tour.
     signBlocked(id) {
@@ -348,6 +362,7 @@ const ClientDetail = {
             const btn = document.querySelector('.sheet button.btn--primary');
             if (btn) btn.disabled = true;
             setTimeout(() => {
+                if (GameState.getPlayer(id) !== p) return;   // the tutorial was skipped meanwhile: he is not in this game
                 Agency.signPlayer(p, s.wage, s.sponsor, s.term); GameState.save();
                 Router.closeSheet(); Router.go(`client/${id}`);
             }, 2000);
@@ -386,6 +401,7 @@ const ClientDetail = {
     },
     tabPotential(p) {
         const r = Scouting.ensureReport(p);
+        p._potSeen = true;   // no need to send him here before signing (potentialPrompt)
         // Enhanced Insights (owned + toggled on): reveal the exact true potential instead of only the
         // scout's fuzzy ceiling/floor range. The scouting report stays below for flavour.
         const insights = this.insightVisible(p)

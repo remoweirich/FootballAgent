@@ -526,6 +526,9 @@ const Agency = {
     // The base commission % this prospect will concede to your agency now, or null if your reputation
     // is beneath his tier (he won't sign at all). Used both for the sign gate and the sign ceiling.
     signConcession(p) {
+        // The tutorial runs on a brand-new agency, which a talent like Wayne would turn away. Its script
+        // fixes what he concedes, so the negotiation plays out as its texts say (ui/js/walkthrough.js).
+        if (GameState.demoMode && p.demoConcession != null) return p.demoConcession;
         const cfg = this.SIGN_CONCESSION[this.POTENTIAL_TIER(p.potential || p.ability)];
         const rep = GameState.agency.reputation;
         if (rep < cfg.floor) return null;
@@ -995,7 +998,9 @@ const Agency = {
         if (!GameState.demoMode && Rng.next() >= 0.42) return { ok: true, interested: false, message: I18n.t('ag.loanShop.passed', { target: target.name, name: p.name }) };
         if (GameState.inbox.find(m => m.kind === 'loan' && m.offer.playerId === p.id && m.offer.toClubId === target.id))
             return { ok: true, interested: false, message: I18n.t('ag.loanShop.existing', { target: target.name, name: p.name }) };
-        GameState.addMail({ playerId: p.id, kind: 'loan', subject: I18n.t('ag.mail.loanWantSubj', { target: target.name, name: p.name }), offer: { playerId: p.id, fromClubId: p.clubId, toClubId: target.id, role }, persistence: 0, ttl: 3 });
+        // the walkthrough's player is promised a place in the team by whoever wants him (demoLoanRole)
+        const promised = (GameState.demoMode && p.demoLoanRole) || role;
+        GameState.addMail({ playerId: p.id, kind: 'loan', subject: I18n.t('ag.mail.loanWantSubj', { target: target.name, name: p.name }), offer: { playerId: p.id, fromClubId: p.clubId, toClubId: target.id, role: promised }, persistence: 0, ttl: 3 });
         GameState.addLog(I18n.t('ag.log.loanEnquiry', { target: target.name, name: p.name }), 'offer');
         return { ok: true, interested: true, message: I18n.t('ag.loanShop.want', { target: target.name, name: p.name }) };
     },
@@ -1768,6 +1773,8 @@ const Agency = {
         if (rel >= 80 && idx < ROLE_ORDER.length - 1) idx += 1;     // a great relationship earns a little extra
         // ...but never past the club's starter limits (a great relationship doesn't make room for a second star RB)
         if (idx > ROLE_ORDER.indexOf('rotation') && this._xiBlocked(p, club)) idx = ROLE_ORDER.indexOf('rotation');
+        // the walkthrough: a club does not take back the role it promised (shopPlayerLoan)
+        if (GameState.demoMode && p.demoLoanRole) idx = Math.max(idx, ROLE_ORDER.indexOf(p.demoLoanRole));
         return ROLE_ORDER[idx];
     },
     roleAcceptable(p, club, role) {

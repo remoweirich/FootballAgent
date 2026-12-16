@@ -326,19 +326,31 @@ const PlayerGen = {
 
     lowerClubs() { const hc = (typeof GameState !== 'undefined' && GameState.homeCountry) || 'Netherlands'; const ls = Clubs.allClubs.filter(c => c.tier >= 3 && c.country === hc); return ls.length ? ls : Clubs.allClubs.filter(c => c.tier >= 3); },
 
+    // The six young players a new agency knows through contacts, waiting in the Scouting tab from week 1.
+    // Ability and potential are [lowest, highest], every value equally likely. Who is worth signing shows
+    // in the potential, not in the ability the list is sorted by: the poorest talent can start highest.
+    // A potential above 56 would not sign with a new agency (Agency.SIGN_CONCESSION, reputation 12).
+    // The last card of the walkthrough says there are six (wt.outro): change the number there as well.
+    CONTACTS: [
+        { ability: [13, 18], potential: [50, 56], age: 16, position: 'CAM', kees: true },   // the big talent
+        { ability: [16, 22], potential: [36, 45] },                                         // a solid one
+        { ability: [10, 16], potential: [25, 36] },                                         // three long shots
+        { ability: [10, 16], potential: [25, 36] },
+        { ability: [10, 16], potential: [25, 36] },
+        { ability: [10, 19], potential: [20, 24] },                                         // not worth it
+    ],
     seedKnownProspects() {
         const hc = (typeof GameState !== 'undefined' && GameState.homeCountry) || 'Netherlands';
         const lower = this.lowerClubs();
         const pick = () => lower[Math.floor(Rng.next() * lower.length)];
-        const tec = (hc === 'Netherlands' && Clubs.getClubById('tec')) || pick();
-        const kees = this.makeProspect(tec, { name: hc === 'Netherlands' ? 'Kees Peters' : undefined, age: 16, ability: 7, potential: 50, position: 'CAM' });
-        kees.knownToAgent = true; kees.discoveredVia = 'contact';
-        GameState.players.push(kees);
-        for (let i = 0; i < 5; i++) {
-            const pr = this.makeProspect(pick(), {});
-            pr.knownToAgent = true; pr.discoveredVia = 'contact';
-            GameState.players.push(pr);
-        }
+        const within = ([lo, hi]) => lo + Math.floor(Rng.next() * (hi - lo + 1));
+        this.CONTACTS.forEach(c => {
+            const dutch = c.kees && hc === 'Netherlands';      // Kees Peters of TEC, in the Netherlands only
+            const club = (dutch && Clubs.getClubById('tec')) || pick();
+            const p = this.makeProspect(club, { name: dutch ? 'Kees Peters' : undefined, age: c.age, position: c.position, ability: within(c.ability), potential: within(c.potential) });
+            p.knownToAgent = true; p.discoveredVia = 'contact';
+            GameState.players.push(p);
+        });
     }
 };
 

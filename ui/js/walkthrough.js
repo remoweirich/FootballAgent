@@ -1,8 +1,13 @@
 // ============================================================
 //  Walkthrough — the first-run interactive tutorial.
 //
+//  It teaches one loop only, the one a new player starts with himself: find a talent, sign him,
+//  make sure he plays (a loan). Everything else is explained by the one-time tips the first time
+//  it matters (ui/js/tips.js). The long version of December 2026 (63 steps) is kept in
+//  archive/onboarding-v1, with a README that says how to bring it back.
+//
 //  It runs on the REAL screens, not mock-ups: a scripted demo save is swapped into GameState for
-//  the duration, so every tab (Potential / Morale / Injuries / Contract / History) renders through
+//  the duration, so every screen renders through
 //  the normal code and the tutorial can never drift out of sync with the UI.
 //
 //  Nothing is persisted while it runs. GameState.save() has ~66 call sites, so rather than guard
@@ -38,6 +43,12 @@ const Walkthrough = {
         if (this._active) return;
         this._active = true;
         this._i = 0;
+        // the header's weekly ± and a half-finished week's pop-ups belong to the real game
+        this._savedNet = (typeof Router !== 'undefined') ? Router.lastWeekNet : null;
+        this._savedFlow = (typeof Home !== 'undefined') ? Home._flowStep : null;
+        if (typeof Router !== 'undefined') Router.lastWeekNet = null;
+        if (typeof Home !== 'undefined') Home._flowStep = null;
+        this._resetScreens();
         this._installDemo();
         this._steps = this.SCRIPT.slice();
         this._injectCSS();
@@ -52,66 +63,68 @@ const Walkthrough = {
     finish(skipped) {
         if (!this._active) return;
         this._active = false;
-        this._explore = false;
         clearInterval(this._tick); this._tick = null;
         this._restore();
+        if (typeof Router !== 'undefined') Router.lastWeekNet = this._savedNet;
+        if (typeof Home !== 'undefined') Home._flowStep = this._savedFlow;
+        this._resetScreens();
         this.markDone();
         const l = document.getElementById('wtLayer'); if (l) l.remove();
+        this._room(false);
         if (typeof Router !== 'undefined') { Router.closeSheet(); Router.closeModal(); Router.go('home'); Router.refresh(); }
         if (!skipped && typeof Router !== 'undefined') Router.result(I18n.t('wt.finished'), 'ok');
     },
     skip() { this.finish(true); },
-
-    // The tour is over but the demo world is left standing so he can wander it. Home swaps its
-    // advance button for "Leave tutorial", which is what finally restores his own save.
-    isExploring() { return !!this._explore; },
-    explore() {
-        this._explore = true;
-        clearInterval(this._tick); this._tick = null;
-        const l = document.getElementById('wtLayer'); if (l) l.remove();
-        if (typeof Router !== 'undefined') { Router.go('home'); Router.refresh(); }
-    },
+    // The Scouting screen remembers its tab. Both worlds start on the finds: an empty list in the
+    // tour, and the young players he knows already in his own game.
+    _resetScreens() { if (typeof ScoutingScreen !== 'undefined') ScoutingScreen.tab = 'finds'; },
 
     // ---- demo save -------------------------------------------------------------------------
-    // Replace only the fields the tutorial shows. league/clubHistory and the rest stay as they are,
-    // so screens that read them keep working; restoring puts the original references straight back.
-    // `startYear` travels with seasonStartYear: seasonsCompleted() is the difference between them,
-    // so swapping one without the other makes the demo (or the real save it hands back) report a
-    // nonsense season count.
+    // Replace only the fields the tutorial shows. league and the rest stay as they are, so screens
+    // that read them keep working; restoring puts the original references straight back.
+    // `startYear` is swapped so that the demo reads as an agency in its first season, also when the
+    // tour is replayed ten seasons into a game (seasonsCompleted() is the difference between the two).
     FIELDS: ['players', 'inbox', 'log', 'week', 'seasonStartYear', 'startYear', 'agency', 'homeCountry',
-        'clubHistory', 'clubEuropeBest'],
+        'clubHistory', 'clubEuropeBest', 'attendWindow'],
+
+    // The demo agency is the one a new player gets (Agency.init: no clients, the starting reputation),
+    // with enough in the bank for Gemma. By the real rules a talent like Wayne would not talk to an
+    // agency this small, so the script fixes his terms: see demoConcession in _demoProspect.
+    DEMO_BALANCE: 50000,
+    CLUB: 'Aston Villa',      // Birmingham Claret
+    CLUB_REP: 83,             // the loan step argues with this number, so it is held for the tour
 
     _installDemo() {
         const G = GameState;
         this._saved = {};
         this.FIELDS.forEach(f => { this._saved[f] = G[f]; });
         G.demoMode = true;                     // blocks every save() while the tutorial runs
+        // the demo draws from the same random stream; hand it back where it was
+        this._savedRng = (typeof Rng !== 'undefined' && Rng.getState) ? Rng.getState() : null;
 
-        // Season 30/31, late in the campaign: Johan has 32 appearances behind him. startYear is
-        // pinned five seasons back so the demo agent reads as five seasons in, whatever the
-        // shipped default start season happens to be.
-        G.seasonStartYear = 2030;
-        G.startYear = 2025;
+        G.startYear = G.seasonStartYear;
         G.week = 34;
         G.log = [];
-        // Part 2 is set in England: West Midlands scouting, Birmingham Claret, the Third Division.
+        G.attendWindow = null;
+        G.clubHistory = {}; G.clubEuropeBest = {};
+        // Set in England: West Midlands scouting, Birmingham Claret, the Third Division.
         G.homeCountry = 'England';
-        // A deep copy: Object.assign copies only the top level, so upgrades/relationships/ledger
-        // would still be the very objects the real save owns - and dressing the demo world up would
-        // hand the player an upgraded office and a garage in his brand-new game.
-        G.agency = Object.assign(JSON.parse(JSON.stringify(this._saved.agency || {})), {
-            balance: 1850000,
-            reputation: 82,
+        const mine = this._saved.agency || {};
+        Agency.init();                         // a new object: the player's own agency is not touched
+        Object.assign(G.agency, {
+            name: mine.name || G.agency.name, agentName: mine.agentName || '', agentGender: mine.agentGender || '',
             homeCountry: 'England',
-            scouts: [],
+            balance: this.DEMO_BALANCE,
             // A fixed shortlist instead of the random catalogue. Wages come from the game's own
             // salaryFor(quality) so the tutorial never shows a price the real game couldn't produce.
             scoutMarket: this.DEMO_SCOUTS.map(sc => Object.assign({ region: null, maxTalentAge: 22 }, sc)),
             // parked far ahead so the two-weekly refresh can't swap the shortlist out mid-tutorial
             scoutMarketWeek: G.absWeek() + 500,
         });
-        G.players = [this._demoPlayer()];
-        this._demoClub(G);
+        const club = this._club();
+        this._savedRep = club ? { club, reputation: club.reputation } : null;
+        if (club) club.reputation = this.CLUB_REP;
+        G.players = [];
         G.inbox = [];
         // newest first, so the welcome sits on top
         const vars = { agency: G.agency.name };
@@ -122,76 +135,14 @@ const Walkthrough = {
         const G = GameState;
         if (this._saved) this.FIELDS.forEach(f => { G[f] = this._saved[f]; });
         this._saved = null;
+        if (this._savedRep) { this._savedRep.club.reputation = this._savedRep.reputation; this._savedRep = null; }
+        if (this._savedRng != null && typeof Rng !== 'undefined') { Rng.setState(this._savedRng); this._savedRng = null; }
         G.demoMode = false;
     },
-
-    // Built through the real PlayerGen so every field the seven tabs read exists in the right
-    // shape; only the values the script names are overridden.
-    _demoPlayer() {
-        const club = Clubs.getClubById('Bayern Munich');
-        const p = PlayerGen.makePlayer(club, { ability: 92, age: 24, position: 'CAM' });
-        p.id = 'wt_johan';
-        p.name = 'Johan Maradona';
-        p.nationality = 'Switzerland';
-        p.nationalityFlag = (typeof getNationalityFlag === 'function') ? getNationalityFlag('Switzerland') : '';
-        p.clubId = 'Bayern Munich';
-        p.squadRole = 'star';
-        p.ability = 92; p.peakAbility = 92; p.potential = 96;
-        p.wage = 250000;
-        p.contractUntilSeason = 2031;          // -> "31/32"
-        p.agentId = 'me';
-        p.repUntilSeason = 2033;               // -> "33/34"
-        p.repExpired = false;
-        // commissions are whole percents in the engine (8 = 8%), not fractions
-        p.wageCommission = 8;
-        p.sponsorCommission = 9;
-        // one sponsorship already running, so the Contract tab has something real to show
-        p.sponsorDeals = [{ company: 'Halvard Sportswear', weekly: 7400, annual: 180000, untilSeason: GameState.seasonStartYear + 2 }];
-        p.sponsorIncome = 7400;
-        p.transferListed = false; p.loanListed = false;
-        p.onLoanAt = null; p.loanUntilSeason = null;
-        p.morale = { club: 47, time: 100, wage: 59, agent: 83 };
-        p.bond = 38;                            // 25-49 -> "Trusted"
-        p.personality = { primary: 'professional', secondary: 'homebody', revP: true, revS: false };
-        // Facts live in the Dialogue shape ({favClub, ambition, family}); only the boyhood club is
-        // known, so ambition and life keep showing their own "ask him sometime" copy.
-        if (typeof Dialogue !== 'undefined') {
-            const facts = Dialogue.ensureFacts(p);
-            if (facts && facts.favClub) { facts.favClub.clubId = 'Basel'; facts.favClub.discovered = true; }
-        }
-        p.injury = { type: 'Ankle sprain', weeksOut: 3, total: 3, specialistUsed: false, treatedWeek: null };
-        p.injuryHistory = [{ type: 'Hamstring tear', weeks: 22, season: '26/27' }];
-        // Build the report through the real generator so it carries the role description and label
-        // the Potential tab prints, then pin the verdict to what the script quotes.
-        p.styleRole = 'attacking_midfielder';
-        p.scoutQuality = 78;
-        this._report(p, 78, 92, 86);        // Germany: 90+ international superstar, 84+ first-division star
-        p.stats = this._demoStats();
-        p.trophies = [];
-        return p;
-    },
-
-    // Birmingham Claret's record, plus an agency that has clearly been going a while — so the club
-    // page and the Agency/Finance screens have something real on them if he wanders off-script.
-    _demoClub(G) {
-        G.clubHistory = Object.assign({}, G.clubHistory, {
-            'Aston Villa': [
-                { year: 2025, division: 'PREM', position: 6, trophies: [] },
-                { year: 2026, division: 'PREM', position: 8, trophies: [] },
-                { year: 2027, division: 'PREM', position: 4, trophies: ['UECL'] },
-                { year: 2028, division: 'PREM', position: 13, trophies: [] },
-            ],
-        });
-        // stage index: 3 = Round of 16, 4 = Quarter-final, 7 = Winner
-        G.clubEuropeBest = Object.assign({}, G.clubEuropeBest, {
-            'Aston Villa': { UCL: { stage: 3, year: 2028 }, UEL: { stage: 4, year: 2026 }, UECL: { stage: 7, year: 2027 } },
-        });
-        if (!G.agency.relationships) G.agency.relationships = {};
-        G.agency.relationships['Aston Villa'] = 50;   // Neutral
-        const up = G.agency.upgrades || (G.agency.upgrades = {});
-        up.officeIndex = 6; up.vehicleIndex = 2; up.propertyIndex = 1;
-        if (!G.agency.ledger) G.agency.ledger = {};
-        if (!G.agency.ledgerAll) G.agency.ledgerAll = {};
+    // his club; a customised England may not have it, then the country's biggest one stands in
+    _club() {
+        return Clubs.getClubById(this.CLUB)
+            || Clubs.allClubs.filter(c => c.country === 'England').sort((a, b) => b.reputation - a.reputation)[0] || Clubs.allClubs[0];
     },
 
     // A real scouting report (role label + written description), with the verdict pinned.
@@ -206,30 +157,6 @@ const Walkthrough = {
         p.report.estPotential = ceilingPot;
         p.report.floorPotential = floorPot;
         delete p.report.ceiling; delete p.report.floor;   // no stale resolved strings
-    },
-
-    // Career: Basel U21 23/24 · Basel (U21 + first team) 24/25 · Basel 25/26 · Stuttgart 26/27-27/28
-    // · München Red 28/29-30/31 (third season, current). Age 17 at the first U21 season -> 24 now.
-    _demoStats() {
-        const st = {};
-        const line = (year, clubId, loan, youth, apps, goals, assists, yellow, red, avg) => {
-            if (!st[year]) st[year] = {};
-            const key = clubId + (loan ? '|L' : '');
-            st[year][key] = {
-                clubId, loan: !!loan, youth: !!youth, order: year * 100,
-                comps: { league: { apps, goals, assists, cs: 0, yellow, red, ratingSum: +(avg * apps).toFixed(2) } }
-            };
-        };
-        line(2023, 'Basel U21', false, true, 24, 6, 5, 1, 0, 6.90);
-        line(2024, 'Basel U21', false, true, 10, 4, 3, 0, 0, 7.30);
-        line(2024, 'Basel', false, false, 19, 5, 4, 2, 0, 7.05);
-        line(2025, 'Basel', false, false, 33, 11, 9, 3, 0, 7.42);
-        line(2026, 'Stuttgart', false, false, 14, 4, 3, 1, 0, 7.31);   // hamstring tear cost him 22 weeks
-        line(2027, 'Stuttgart', false, false, 34, 13, 11, 4, 1, 7.68);
-        line(2028, 'Bayern Munich', false, false, 31, 12, 10, 3, 0, 7.84);
-        line(2029, 'Bayern Munich', false, false, 35, 16, 13, 2, 0, 8.05);
-        line(2030, 'Bayern Munich', false, false, 32, 14, 12, 2, 0, 8.38);   // current season
-        return st;
     },
 
     // Quality drives both the title (>=70 Chief, >=52 Senior) and the wage, via Scouts.salaryFor.
@@ -247,13 +174,13 @@ const Walkthrough = {
         const events = [];
         G.week += 1;
         this._settleBooks(events);
-        this._tickInjury(events);
         const beat = this.BEATS[G.week];
         if (beat) { try { this[beat](events); } catch (e) { /* a broken beat must not strand the player */ } }
-        return { events, spotlights: [], rolledSeason: false, seasonFinished: false, windowClosed: null, attend: [] };
+        // `quiet`: nothing happened, so Home shows no weekly summary to click away (Home._doAdvance)
+        return { events, quiet: !beat, spotlights: [], rolledSeason: false, seasonFinished: false, windowClosed: null, attend: [] };
     },
-    // week the beat fires on (the demo starts on 34, so the first advance lands on 35)
-    BEATS: { 36: '_beatSponsor', 37: '_beatScoutReport' },
+    // week the beat fires on (the demo starts on 34: two quiet weeks, then Gemma's report)
+    BEATS: { 37: '_beatScoutReport' },
 
     // Wages out, commission in — so the header's weekly net and the Finance tab both mean something.
     _settleBooks(events) {
@@ -261,7 +188,7 @@ const Walkthrough = {
         const scoutCost = (ag.scouts || []).reduce((n, s) => n + (s.weeklyCost || 0), 0);
         const office = (typeof Upgrades !== 'undefined' && Upgrades.office()) ? Upgrades.weeklyOfficeCost() : 0;
         // wageCommission is a PERCENTAGE — the real books divide by 100 (Agency.weeklyBreakdown).
-        // Without it the tutorial paid 100x: Johan on 250k at 8% read as €2,000,000 a week.
+        // Without it the tutorial paid 100x.
         const commission = (typeof Agency !== 'undefined' ? Agency.clients() : []).reduce(
             (n, p) => n + Math.round((p.wage || 0) * (p.wageCommission || 0) / 100), 0);
         if (commission) { ag.balance += commission; G.addFinance('Commission', commission); }
@@ -271,36 +198,7 @@ const Walkthrough = {
         events.push({ type: 'money', text: I18n.t('wt.ev.books', { net: UI.euro(Math.abs(net)), dir: I18n.t(net >= 0 ? 'wt.ev.up' : 'wt.ev.down') }) });
     },
 
-    // He is three weeks out at the start; untreated that is exactly the length of this demo, and
-    // physio/specialist simply bring the good news forward.
-    _tickInjury(events) {
-        const p = (GameState.players || []).find(x => x.id === 'wt_johan');
-        if (!p || !p.injury) return;
-        p.injury.weeksOut = Math.max(0, p.injury.weeksOut - 1);
-        if (p.injury.weeksOut > 0) return;
-        const name = p.name;
-        p.injury = null;
-        GameState.addMail({ kind: 'news', subject: I18n.t('wt.mail.fit.subj', { name }), body: I18n.t('wt.mail.fit.body', { name }), ttl: 6 });
-        events.push({ type: 'injury', text: I18n.t('wt.ev.fit', { name }) });
-    },
-
-    // Beat 2: three sponsors want a piece of Johan.
-    _beatSponsor(events) {
-        const p = (GameState.players || []).find(x => x.id === 'wt_johan');
-        if (!p) return;
-        const offer = {
-            playerId: p.id, level: 'international', legend: false, hot: true, standout: false,
-            options: [
-                { company: 'Aster Athletic', weekly: 9800, annual: 260000, termSeasons: 2 },
-                { company: 'Kestrel Energy', weekly: 6400, annual: 430000, termSeasons: 3 },
-                { company: 'Nordwelle Bank', weekly: 12500, annual: 120000, termSeasons: 1 },
-            ],
-        };
-        GameState.addMail({ playerId: p.id, kind: 'sponsor', subject: I18n.t('sim.sponsorOffersSubj', { name: p.name }), offer, persistence: 0, ttl: 6 });
-        events.push({ type: 'offer', text: I18n.t('wt.ev.sponsor', { name: p.name }) });
-    },
-
-    // Beat 3: Gemma's first report — one name.
+    // Gemma's first report — one name.
     _beatScoutReport(events) {
         const wayne = this._demoProspect();
         GameState.players.push(wayne);
@@ -322,13 +220,13 @@ const Walkthrough = {
     // Wayne Kane — 17, striker, Birmingham Claret. Built through PlayerGen for shape, then pinned
     // to the numbers the script quotes.
     _demoProspect() {
-        const club = Clubs.getClubById('Aston Villa');
+        const club = this._club();
         const p = PlayerGen.makePlayer(club, { ability: 56, age: 17, position: 'ST' });
         p.id = 'wt_wayne';
         p.name = 'Wayne Kane';
         p.nationality = 'England';
         p.nationalityFlag = (typeof getNationalityFlag === 'function') ? getNationalityFlag('England') : '';
-        p.clubId = 'Aston Villa';
+        p.clubId = club.id;
         p.ability = 56; p.peakAbility = 56; p.potential = 83;
         p.wage = 5050;
         p.contractUntilSeason = GameState.seasonStartYear + 1;   // two seasons including this one
@@ -345,6 +243,11 @@ const Walkthrough = {
         this._report(p, 75, 92, 79);        // England: 90+ international superstar, 77+ first-division regular
         p.stats = {};
         p.trophies = [];
+        // the base cut he concedes to this agency (Agency.signConcession, demo only): with it his
+        // answer to 14 / 12 over 4 seasons is the 11 / 12 of the second negotiation step
+        p.demoConcession = 10;
+        // ...and every club that wants him on loan promises him a place in the team (Agency.shopPlayerLoan)
+        p.demoLoanRole = 'starter';
         return p;
     },
 
@@ -359,94 +262,54 @@ const Walkthrough = {
     // tap    : the player must tap the target to advance (the real action happens)
     // until  : advance only once this predicate is true (free roam meanwhile)
     // go     : navigate here before showing the step
+    // before : run this first (after `go`)
+    // room   : the card sits at the bottom of a form: let the screen scroll clear of it
+    // alt    : another text key for this step, or null to keep `key`; asked again while the step is up
     SCRIPT: [
         // ---------------- Home ----------------
         { key: 'wt.home.intro', go: 'home' },
-        { key: 'wt.home.attention', target: '[data-wt="attention"]' },
-        { key: 'wt.home.inbox', target: 'a.icon-btn[href="#inbox"]', tap: true },
-
-        // ---------------- Inbox ----------------
-        { key: 'wt.inbox.intro', target: '[data-wt="inbox-list"]' },
-        {
-            key: 'wt.inbox.read', target: '[data-wt="inbox-list"]',
-            // The card sits over the screen, so it tucks itself away while a mail is open and comes
-            // back when he returns to the list — otherwise it covers the second mail he is told to read.
-            autoMin: () => /^#?mail\//.test(location.hash || ''),
-            // ...and only advance once he is back on the LIST with both read. Advancing while still
-            // inside the second mail put the next step's "go back" prompt on top of what he was reading.
-            until: () => GameState.inbox.length > 0 && GameState.inbox.every(m => m.read)
-                && !/^#?mail\//.test(location.hash || '')
-        },
-        { key: 'wt.inbox.back', target: '.push-bar__back', tap: true },
-
-        // ---------------- Home -> Clients ----------------
-        { key: 'wt.home.clients', go: 'home', target: '[data-wt="clients-field"]' },
-        { key: 'wt.home.clientsTab', target: 'a.nav-item[href="#clients"]', tap: true },
-
-        // ---------------- Clients list ----------------
-        { key: 'wt.clients.general', target: '[data-wt="cl-general"]' },
-        { key: 'wt.clients.stats', target: '.cl-stats' },
-        { key: 'wt.clients.morale', target: '[data-wt="cl-morale"]' },
-        { key: 'wt.clients.open', target: 'a.cl-card', tap: true },
-
-        // ---------------- Client detail: overview ----------------
-        { key: 'wt.client.overview' },
-        { key: 'wt.client.shop', target: 'button[onclick*="openShop"]' },
-        { key: 'wt.client.youth', target: 'button[onclick*="sendU21"]', place: 'above' },
-        { key: 'wt.client.chat', target: 'button[onclick*="checkIn"]' },
-
-        // ---------------- Morale ----------------
-        { key: 'wt.client.toMorale', target: 'button.tab[onclick*="\'morale\'"]', tap: true },
-        { key: 'wt.client.morale' },
-        { key: 'wt.client.bond', scroll: 'bottom' },
-
-        // ---------------- Injuries ----------------
-        { key: 'wt.client.toInjuries', target: 'button.tab[onclick*="\'injuries\'"]', tap: true },
-        { key: 'wt.client.injuries' },
-
-        // ---------------- Back to the list ----------------
-        { key: 'wt.client.back', target: '.push-bar__back', tap: true },
-        { key: 'wt.clients.filters', go: 'clients', target: '[data-wt="cl-filters"]' },
-        { key: 'wt.clients.sort', target: 'button[onclick*="pickSort"]' },
-        { key: 'wt.clients.history', target: 'a.gbtn[href="#clienthist"]' },
-        { key: 'wt.clients.outro' },
+        { key: 'wt.home.inbox', target: 'a.icon-btn[href="#inbox"]' },
 
         // ---------------- Scouting: hire and post a scout ----------------
-        { key: 'wt.scout.tab', target: 'a.nav-item[href="#scouting"]', tap: true },
-        { key: 'wt.scout.empty' },
+        // `go`: he may have opened the inbox while it was being explained
+        { key: 'wt.scout.tab', go: 'home', target: 'a.nav-item[href="#scouting"]', tap: true },
         { key: 'wt.scout.toHire', target: 'button.tab[onclick*="\'market\'"]', tap: true },
-        { key: 'wt.scout.list' },
-        { key: 'wt.scout.regions', target: '[data-wt="scout-regions"]', scrollTo: true },
         { key: 'wt.scout.hireGemma', target: '[data-scout="wt_harris"] button', tap: true, scrollTo: true },
         // Hiring opens the contract negotiation. Without a step here the tour fences the player
         // behind the sheet: #wtLayer sits at z-index 150, above .sheet-backdrop at 100, so the
-        // next target would be unreachable underneath it.
-        { key: 'wt.scout.contract', target: '.sheet .btn--primary', tap: true, gate: 'scoutTerm18' },
-        { key: 'wt.scout.toYours', target: 'button.tab[onclick*="\'scouts\'"]', tap: true, scroll: 'top' },
-        // Orders live on the scout card now, not inline on the list, so the tour has to open it.
+        // next target would be unreachable underneath it. Two taps (the length, then Hire), so it is
+        // an `until` step: as a tap step it fenced off the list of lengths.
+        {
+            key: 'wt.scout.contract', target: '.sheet .btn--primary', place: 'top', gate: 'scoutTerm18',
+            until: () => (GameState.agency.scouts || []).length > 0
+        },
+        // A region can only be set on the scout's own card, and the player has to find that card
+        // again in his own game: two short taps instead of taking him there.
+        {
+            key: 'wt.scout.toYours', target: 'button.tab[onclick*="\'scouts\'"]', tap: true, scroll: 'top',
+            before: () => Walkthrough._ensureGemma()
+        },
         { key: 'wt.scout.openCard', target: 'a[data-scout-row="wt_harris"]', tap: true, scrollTo: true },
         {
-            key: 'wt.scout.assign', gate: 'scoutBrief',
+            // the button that comes next: "Create assignment" on her overview, then "Set assignment"
+            key: 'wt.scout.assign', target: '.btn[onclick*="\'assignment\'"], [id^="scSet_"]',
+            place: 'bottom', room: true, gate: 'scoutBrief',
             until: () => (GameState.agency.scouts || []).some(s => s.region === 'west-midlands')
         },
-        { key: 'wt.scout.brief', before: () => Walkthrough._briefGemma() },
-        // The card is a detail screen and hides the bottom nav, so "tap Home" has nothing to
-        // point at until the player is back on the scouting list.
-        { key: 'wt.scout.back', target: '.push-bar__back', tap: true },
-        { key: 'wt.scout.advance', target: 'a.nav-item[href="#home"]', tap: true },
 
         // ---------------- three weeks pass ----------------
-        { key: 'wt.adv.first', go: 'home', target: '.cta-dock button', until: () => GameState.week >= 35 },
-        { key: 'wt.adv.second', target: '.cta-dock button', until: () => GameState.week >= 36 },
+        // He walks to Home himself, so that he finds it in his own game. Gemma's card has no bottom
+        // menu, so it is two taps: the arrow back, then Home. The selector finds the one on screen.
         {
-            key: 'wt.adv.sponsor', target: '.modal-card', place: 'top',
-            // you have to actually take one of the three deals before moving on
-            until: () => {
-                const j = (GameState.players || []).find(p => p.id === 'wt_johan');
-                return !!(j && (j.sponsorDeals || []).some(d => d.company !== 'Halvard Sportswear'));
-            }
+            key: 'wt.adv.home', target: '.push-bar__back, a.nav-item[href="#home"]',
+            alt: () => document.querySelector('.push-bar__back') ? null : 'wt.adv.homeTab',
+            until: () => /^#?home$/.test(location.hash || '')
         },
-        { key: 'wt.adv.third', target: '.cta-dock button', until: () => GameState.week >= 37 },
+        // The two quiet weeks have no summary (demoAdvance: quiet), so nothing covers the button.
+        {
+            key: 'wt.adv.first', go: 'home', target: '.cta-dock button',
+            before: () => Walkthrough._briefGemma(), until: () => GameState.week >= 37
+        },
         {
             key: 'wt.adv.found', target: '.modal-card', place: 'top',
             // no Next: the player closes the weekly summary himself, so it cannot be skipped past
@@ -455,15 +318,18 @@ const Walkthrough = {
 
         // ---------------- Wayne Kane: look him over and sign him ----------------
         {
-            key: 'wt.found.toScouting', target: 'a.nav-item[href="#scouting"]', tap: true,
+            key: 'wt.found.toScouting', go: 'home', target: 'a.nav-item[href="#scouting"]', tap: true,
             // he was last on "Your scouts"; the find is on the Finds list
             before: () => { if (typeof ScoutingScreen !== 'undefined') ScoutingScreen.tab = 'finds'; }
         },
-        { key: 'wt.found.tapWayne', target: 'a.cl-card[href*="wt_wayne"]', tap: true },
-        { key: 'wt.wayne.card', place: 'bottom' },
+        { key: 'wt.found.tapWayne', go: 'scouting', target: 'a.cl-card[href*="wt_wayne"]', tap: true },
         { key: 'wt.wayne.toPotential', target: 'button.tab[onclick*="\'potential\'"]', tap: true },
         { key: 'wt.wayne.potential', place: 'bottom' },
-        { key: 'wt.wayne.offerRep', target: 'button[onclick*="openSign"]', tap: true },
+        {
+            key: 'wt.wayne.offerRep', target: 'button[onclick*="openSign"]', tap: true, scrollTo: true,
+            // the button is on the Overview tab, and the player is still looking at Potential
+            before: () => { if (typeof ClientDetail !== 'undefined') ClientDetail.setTab('wt_wayne', 'overview'); }
+        },
         {
             key: 'wt.wayne.neg1', target: 'button[onclick*="proposeSign"]', place: 'top',
             waitFor: 'button[onclick*="proposeSign"]', gate: 'signTerms',
@@ -476,36 +342,24 @@ const Walkthrough = {
         {
             key: 'wt.wayne.neg2', target: 'button[onclick*="proposeSign"]', place: 'top',
             gate: 'signTerms',
-            until: () => {
-                const w = (GameState.players || []).find(p => p.id === 'wt_wayne');
-                return !!(w && w.agentId === 'me');
-            }
+            until: () => { const w = Walkthrough._wayne(); return !!(w && w.agentId === 'me'); }
         },
-        { key: 'wt.wayne.signed' },
 
-        // ---------------- can he expect to play? -> a loan ----------------
-        { key: 'wt.loan.checkClub', target: '.cl-sub a[href*="clubs"]', tap: true },
-        // point at the reputation line itself — the step is entirely about that number
-        { key: 'wt.loan.clubProfile', target: '[data-wt="club-rep"]', place: 'bottom' },
-        { key: 'wt.loan.back', target: '.push-bar__back', tap: true },
+        // ---------------- he won't play at his club -> a loan ----------------
+        // The player looks the club up himself: its name on Wayne's page is a link, and the
+        // reputation he compares with is the one on the club page.
+        { key: 'wt.loan.toClub', target: '#screenBody a[href^="#clubs/"]', tap: true, scrollTo: true, before: () => Walkthrough._be('client', 'wt_wayne') },
+        { key: 'wt.loan.clubRep', target: '[data-wt="club-rep"]' },
+        { key: 'wt.loan.back', target: '.push-bar__back', tap: true, before: () => Walkthrough._be('clubs', Walkthrough._club().id) },
         {
-            key: 'wt.loan.request', target: 'button[onclick*="reqLoan"]', place: 'above',
-            until: () => {
-                const w = (GameState.players || []).find(p => p.id === 'wt_wayne');
-                return !!(w && w._loanOk);
-            }
+            key: 'wt.loan.request', target: 'button[onclick*="reqLoan"]', place: 'above', scrollTo: true,
+            before: () => Walkthrough._be('client', 'wt_wayne'),
+            until: () => { const w = Walkthrough._wayne(); return !!(w && w._loanOk); }
         },
-        { key: 'wt.loan.agreed', target: 'button[onclick*="openShop"]', tap: true },
+        { key: 'wt.loan.agreed', target: 'button[onclick*="openShop"]', tap: true, scrollTo: true },
+        // He is loan-listed, so the sheet opens on Loan by itself (ClientDetail.openShop).
         {
-            key: 'wt.shop.loanMode', target: 'button.htog[onclick*="\'loan\'"]', place: 'bottom',
-            until: () => {
-                if (typeof ClientDetail === 'undefined') return false;
-                const c = ClientDetail.ctx && ClientDetail.ctx('wt_wayne');
-                return !!(c && c.shop && c.shop.mode === 'loan');
-            }
-        },
-        {
-            key: 'wt.shop.pitchAll', target: 'button.gbtn[onclick*="toggleShopDivision"][onclick*="LEAGUE1"]', place: 'top',
+            key: 'wt.shop.pitchAll', target: 'button.gbtn[onclick*="toggleShopDivision"][onclick*="LEAGUE1"]', place: 'top', scrollTo: true,
             until: () => {
                 if (typeof ClientDetail === 'undefined') return false;
                 const c = ClientDetail.ctx && ClientDetail.ctx('wt_wayne');
@@ -517,41 +371,79 @@ const Walkthrough = {
             until: () => (GameState.inbox || []).some(m => m.kind === 'loan')
         },
         {
-            key: 'wt.shop.offers', place: 'top',
+            key: 'wt.shop.offers', target: 'a.list-row[href*="mail/"]', place: 'top', scrollTo: true,
+            // the answers are on his page, underneath the sheet he pitched from
+            before: () => { if (typeof Router !== 'undefined') Router.closeSheet(); },
+            until: () => Walkthrough._loaned() || !!Walkthrough._openLoan()
+        },
+        // The rival offers are linked below the one he is reading. Over at once when there are none
+        // (he pitched to a single club), or when he takes the first offer without looking further.
+        {
+            key: 'wt.shop.others', target: '#negoOthers', scrollTo: true,
+            before: () => { Walkthrough._firstLoan = Walkthrough._openLoan(); },
             until: () => {
-                const w = (GameState.players || []).find(p => p.id === 'wt_wayne');
-                return !!(w && w.onLoanAt);
+                const open = Walkthrough._openLoan();
+                return Walkthrough._loaned() || Walkthrough._loanMails().length < 2 || !!(open && open !== Walkthrough._firstLoan);
             }
         },
-        { key: 'wt.outro' },
+        { key: 'wt.shop.accept', target: '#negoAccept', place: 'top', until: () => Walkthrough._loaned() },
+        // a brand-new game has his six contacts waiting; a replay in the middle of one does not
+        { key: 'wt.outro', alt: () => Walkthrough._freshGame() ? null : 'wt.outroReplay' },
     ],
+    // is the game waiting behind the tour the untouched one from setup?
+    _freshGame() {
+        const P = (this._saved && this._saved.players) || [];
+        return !P.some(p => p.agentId === 'me' || p.everClient)
+            && P.filter(p => p.knownToAgent && p.discoveredVia === 'contact' && !p.dismissedTalent).length === 6;
+    },
+    _wayne() { return (GameState.players || []).find(p => p.id === 'wt_wayne'); },
+    _loaned() { const w = this._wayne(); return !!(w && w.onLoanAt); },
+    _loanMails() { return (GameState.inbox || []).filter(m => m.kind === 'loan' && m.offer && m.offer.playerId === 'wt_wayne'); },
+    // the loan offer on screen: its mail id, or null
+    _openLoan() {
+        const r = (typeof Router !== 'undefined') ? Router.parse() : { name: '', params: [] };
+        const m = r.name === 'mail' && this._loanMails().find(x => x.id === r.params[0]);
+        return m ? m.id : null;
+    },
+    // a step that is about one particular page: go there if the player has wandered off in between
+    _be(name, id) {
+        const r = Router.parse();
+        if (r.name !== name || r.params[0] !== id) Router.go(Router.link(name, id).slice(1));
+        else if (name === 'client' && typeof ClientDetail !== 'undefined' && ClientDetail.ctx(id).tab !== 'overview') ClientDetail.setTab(id, 'overview');
+    },
 
-    // Narrow her brief to what the script describes, so the find that follows is the one the
-    // tutorial promises: any position, a top-division prospect, nobody older than 19.
+    // A brand-new agency has room for one scout. If he hired somebody else, Gemma takes the place:
+    // every step after this one needs her.
+    _ensureGemma() {
+        const ag = GameState.agency;
+        if ((ag.scouts || []).some(s => s.id === 'wt_harris')) return;
+        ag.scouts = [];
+        Scouts.hire(Object.assign({}, this.DEMO_SCOUTS.find(s => s.id === 'wt_harris')), 78);
+        if (typeof Router !== 'undefined') Router.refresh();
+    },
+
+    // Narrow her brief to the find that follows: a top-division prospect, nobody older than 19.
+    // Applied without a word while he is on his way to Home.
     _briefGemma() {
         const sc = (GameState.agency.scouts || []).find(s => s.region === 'west-midlands');
         if (!sc) return;
         sc.maxTalentAge = 19;
-        // targetPos / targetTier are what the engine reads (Scouts.rolledTalentFiltered); this
-        // used to set `position` and `tier`, so only the age ever applied and the card contradicted
-        // the narration beside it
+        // targetPos / targetTier are what the engine reads (Scouts.rolledTalentFiltered)
         sc.targetPos = null;
         sc.targetTier = 'top';
         sc.weeksUntilFind = 3;   // the card must agree with the narration: three weeks, not a roll
-        if (typeof Router !== 'undefined') Router.refresh();
     },
 
     // The tour cannot end unless Wayne actually goes somewhere, so while the loan offers are on
     // the table the last one is protected and "reject all" is refused outright. Outside the tour
-    // (and once it is over and he is just exploring) this never fires.
-    LOAN_STEP: 'wt.shop.offers',
+    // this never fires.
+    LOAN_STEPS: ['wt.shop.offers', 'wt.shop.others', 'wt.shop.accept'],
     blocksLoanReject(playerId, rejectingAll) {
-        if (!this._active || this._explore) return false;
+        if (!this._active) return false;
         const step = this.step();
-        if (!step || step.key !== this.LOAN_STEP) return false;
+        if (!step || !this.LOAN_STEPS.includes(step.key)) return false;
         if (playerId && playerId !== 'wt_wayne') return false;
-        const left = (GameState.inbox || []).filter(m =>
-            m.kind === 'loan' && m.offer && m.offer.playerId === 'wt_wayne').length;
+        const left = this._loanMails().length;
         return rejectingAll ? left > 0 : left <= 1;
     },
     // shared refusal, so all three reject paths say the same thing
@@ -564,14 +456,36 @@ const Walkthrough = {
     vars() {
         const ag = (typeof GameState !== 'undefined' && GameState.agency) || {};
         const t = k => (typeof I18n !== 'undefined' && I18n.t) ? I18n.t(k) : k;
+        const club = this._club(), w = this._wayne();
         return {
             agency: ag.name || 'your agency',
             // Real control labels, so an instruction can never name a button that does not exist.
-            // These drifted in German: the tour said "Anheuern" where the tab reads "Anwerben" and
-            // the button reads "Anstellen". Interpolating them makes that impossible to repeat.
+            // They used to be typed into the texts and drifted: the German tour said "Anheuern"
+            // where the tab reads "Anwerben", and "Braucht Aufmerksamkeit" for a heading that reads
+            // "Erfordert Aufmerksamkeit".
+            attention: t('home.needsAttention'),
+            tabHome: t('nav.home'),
+            tabScouting: t('nav.scouting'),
             tabHire: t('scouting.tab.market'),
+            tabScouts: t('scouting.tab.scouts'),
+            tabPotential: t('cd.tab.potential'),
             btnHire: t('agency.hire'),
+            term: t('scouting.term.18m'),
+            btnCreate: t('sc.createAssignment'),
             btnSetAssignment: t('sc.setAssignment'),
+            btnContinue: t('common.continue'),
+            btnOfferRep: t('cd.offerRep'),
+            btnPropose: t('cd.proposeTerms'),
+            btnReqLoan: t('cd.requestLoan'),
+            btnShop: t('cd.shopToClubs'),
+            modeLoan: t('cd.loan'),
+            btnPitchAll: t('cd.pitchToAll'),
+            btnAcceptLoan: t('nego.acceptLoan'),
+            // and the facts of the demo world, so a sentence can never quote an old number
+            club: club ? club.name : '',
+            clubRep: club ? club.reputation : this.CLUB_REP,
+            ability: w ? w.ability : 56,
+            division: (typeof compName === 'function') ? compName('LEAGUE1') : '',
         };
     },
 
@@ -602,7 +516,7 @@ const Walkthrough = {
     // the tour advances to the second step only after the first proposal has been rejected.
     SIGN_TERMS: {
         1: { wage: 14, sponsor: 12, term: 4 },
-        2: { wage: 11, sponsor: 12, term: 4 },   // his own counter to round 1 (rep 82, potential 83): taking it signs him
+        2: { wage: 11, sponsor: 12, term: 4 },   // his own counter to round 1 (demoConcession 10): taking it signs him
     },
     signTerms(round) {
         if (!this.gating('signTerms')) return null;
@@ -612,7 +526,8 @@ const Walkthrough = {
     next() {
         if (!this._active) return;
         this._i++;
-        if (this._i >= this._steps.length) { this.explore(); return; }
+        // the last card sends him to his own Scouting tab, so his own game is what he gets
+        if (this._i >= this._steps.length) { this.finish(false); return; }
         this._show();
     },
 
@@ -696,7 +611,8 @@ const Walkthrough = {
         const l = this._layer(), s = this.step(); if (!s) return;
         this._min = false;                       // every new step arrives open, ready to be read
         this._autoMinWas = null;
-        l.querySelector('.wt-text').innerHTML = I18n.t(s.key, this.vars());
+        this._said = null;
+        this._say(s);
         l.querySelector('.wt-skip').textContent = I18n.t('wt.skip');
         l.querySelector('.wt-hide').textContent = I18n.t('wt.hide');
         const nextBtn = l.querySelector('.wt-next');
@@ -708,8 +624,19 @@ const Walkthrough = {
         nextBtn.textContent = I18n.t(this._i >= this._steps.length - 1 ? 'wt.done' : 'wt.next');
         l.querySelector('.wt-progress').textContent = I18n.t('wt.step', { n: this._i + 1, total: this._steps.length });
         l.classList.toggle('wt-gated', gated);
+        this._room(!!s.room);
         this._position();
     },
+
+    // the step's text, written again only when `alt` has changed its mind
+    _say(s) {
+        const key = (s.alt && s.alt()) || s.key;
+        if (key === this._said) return;
+        this._said = key;
+        this._layer().querySelector('.wt-text').innerHTML = I18n.t(key, this.vars());
+    },
+
+    _room(on) { const r = document.documentElement; if (r && r.classList) r.classList.toggle('wt-room', on); },
 
     // Tucking the card away to a handle on the right is what makes the tour usable: you can read
     // the step, put it aside, look at (or work with) whatever it just described, then bring it back.
@@ -732,7 +659,9 @@ const Walkthrough = {
         if (!this._active) return;
         const l = document.getElementById('wtLayer'); const s = this.step();
         if (!l || !s) return;
-        if (s.until) this._pollUntil();
+        // done: the next step has painted itself, don't lay the screen out for this one again
+        if (s.until) { this._pollUntil(); if (this.step() !== s) return; }
+        if (s.alt) this._say(s);
         const el = s.target ? document.querySelector(s.target) : null;
         // a step may position its card against one element while highlighting another (or none)
         const anchorEl = s.anchor ? document.querySelector(s.anchor) : el;
@@ -828,6 +757,7 @@ const Walkthrough = {
            and keeps the card legible. Only tucking it away clears the screen. */
         #wtLayer.wt-free .wt-pane{background:rgba(4,7,11,.5)}
         #wtLayer.wt-min .wt-card,#wtLayer.wt-min .wt-tap{display:none}
+        .wt-room .screen{padding-bottom:280px}
         .wt-fab{position:fixed;right:10px;top:50%;transform:translateY(-50%);width:44px;height:44px;
             border-radius:50%;border:1px solid var(--accent);background:var(--surface);color:var(--accent);
             display:none;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;

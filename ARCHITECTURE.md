@@ -34,6 +34,7 @@ android/            Capacitor Android project (generated once, then customised)
 resources/          source art: app logo (FAS-Logo.png), upgrade artwork, plaques
 docs/               design specs per feature (europe, internationals, negotiation, dialogue, ...)
 legacy-desktop/     the old desktop UI. Not shipped, not maintained. Ignore it.
+archive/            retired versions kept for later (the long walkthrough). Not built, loaded or tested.
 *.xlsx              game-data workbooks (clubs by region, dialogue lines, injuries, live-sim
                     events, national teams, UEFA access list, real-life records of the leagues,
                     the competitions and the national teams). Scripts turn them into js/ files.
@@ -75,7 +76,7 @@ Load order matters: files are classic scripts sharing globals. The order is `ENG
 | Area | Main files | What it does |
 |---|---|---|
 | State and saving | `game-state.js`, `storage.js` | `GameState` holds the whole game. `save()` -> `Storage` (IndexedDB, debounced; `Storage.flush()` forces a write). `_snapshot()` / `_applySaved()` serialise. Saves have a `schemaVersion` with ordered migrations (`_runMigrations`). |
-| World | `clubs.js`, `players.js`, `names-data.js`, `world-ext.js` | ~850 clubs in 9 countries from `LEAGUES_DATA`, player generation, created (custom) countries. |
+| World | `clubs.js`, `players.js`, `names-data.js`, `world-ext.js` | ~850 clubs in 9 countries from `LEAGUES_DATA`, player generation, created (custom) countries. The six young players a new agency already knows are `PlayerGen.CONTACTS` (ability and potential ranges; the walkthrough's last card names the number). |
 | Ageing | `players.js` (`AGEING`, `PlayerDev`), `simulation.js` | Growth to a peak age, a plateau, then decline, in four position groups (keepers; CB, CDM, CM, ST; CAM; full-backs and wingers). `PlayerDev.declineFactors` scales the weekly decline by age, playing time, morale, form and personality; an injured week counts as the costliest kind, and `PlayerDev.injurySetback` (called from `Agency.recoverInjury`) takes points off for a long structural injury. The retirement age is drawn per position (`PlayerGen.retireAgeFor`); announcing and playing on are in `Sim._rollNewSeason` / `_endOfSeason`. Only tracked players age (clients, ex-clients, known prospects); only clients and ex-clients retire. Tests: `tests/test_ageing.js`. |
 | Season and matches | `league.js`, `simulation.js`, `live-sim*.js`, `attend.js` | Fixtures, tables, cups, play-offs, promotion/relegation, the weekly tick `Sim.advanceWeek()`, the watchable live match. |
 | No spoilers | `attend.js` | The finals you are invited to watch are already played when the invitation opens. Until you watch one, or advance past it, nothing may give it away: chats are stamped `afterFinal` (`Attend.holdSpoilers`, `sceneHeld`), mails wait in the final's `held` list (`holdMail`, or `matchNews: true` on the mail). A new chat about a match needs its type in `Attend.MATCH_SCENES`; a new mail about one needs `matchNews` or `holdMail`. |
@@ -106,6 +107,12 @@ turns into the weekly summary, scenes and pop-ups.
   competition page comes from `LeaguesScreen.compHistLink` and stands first on the page.
 - `shim.js`: the `UI` helper object (money formatting, flags, crests, position tags, external links
   `APP_LINKS`).
+- `walkthrough.js`: the first-run tour (30 steps: find a talent, sign him, loan him out). It runs on the
+  real screens with a demo save swapped into `GameState` (`demoMode` blocks every save) and puts the real
+  game back at the end. Texts are `wt.*`; button names and numbers are filled in by `Walkthrough.vars()`,
+  never typed into a text. The long first version is kept in `archive/onboarding-v1` (inert, with a README).
+- `tips.js`: everything else a new player should know, as small cards shown once per device the first time
+  he reaches the screen (`Tips.LIST`, texts `tip.*`, called from `Router.route`). Settings > Show tips again.
 - `prefs.js`: device-level settings in localStorage (language, theme, purchases, review and trial
   records). Device-level means shared across saves.
 - `i18n-<lang>.js` (UI): UI strings in the informal register (du/tu/tú/je). Every key must exist in
@@ -214,6 +221,7 @@ iOS expertise: a new Capacitor plugin, Info.plist or entitlement changes, or sig
 ```
 node tests/run.js          # all suites (about 2.5 minutes); must be green before any build
 node tests/test_xyz.js     # a single suite
+# tests/mini-dom.js: the real screens on a tiny DOM, for tests that tap through a flow
 ```
 
 Tests load the real engine files into a Node `vm` sandbox (the file list comes from

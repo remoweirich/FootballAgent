@@ -106,8 +106,8 @@ Router.register('home', {
         dock.className = 'cta-dock';
         const nextWk = GameState.week + 1 > 52 ? 1 : GameState.week + 1;
         dock.innerHTML = `<button class="btn btn--primary"><span class="btn__stack">${I18n.t('home.advanceTo', { n: nextWk })}${attention.length ? `<small>${attention.length === 1 ? I18n.t('home.taskPending1', { n: attention.length }) : I18n.t('home.taskPendingN', { n: attention.length })}</small>` : ''}</span><i class="ti ti-player-play" style="font-size:20px"></i></button>`;
-        // Once the scripted tour is done the demo world stays open to poke around in, but the
-        // advance button would only spin the frozen world - so it becomes the way back out.
+        // Only for the archived tour (archive/onboarding-v1), which leaves its demo world open at the
+        // end: there the advance button becomes the way back out. The current tour ends in the real game.
         if (typeof Walkthrough !== 'undefined' && Walkthrough.isExploring && Walkthrough.isExploring()) {
             dock.innerHTML = `<button class="btn btn--primary"><span class="btn__stack">${I18n.t('wt.leave')}<small>${I18n.t('wt.leaveSub')}</small></span><i class="ti ti-door-exit" style="font-size:20px"></i></button>`;
             dock.querySelector('button').onclick = () => Walkthrough.finish(false);
@@ -151,6 +151,7 @@ Home._doAdvance = function () {
     const trophiesBefore = trophies();
     const res = Sim.advanceWeek();
     Router.lastWeekNet = GameState.agency.balance - before;
+    if (res.quiet) { Router.refresh(); return; }        // a week of the tutorial in which nothing happens: no summary
     Home._spotlights = res.spotlights || [];
     Home._pendingAttend = (res.attend || []).slice();   // finals the agent may watch this week
     Home._adPending = res.windowClosed === 'winter';    // one a season, after the WINTER window only; Ads owns the rest of the policy
