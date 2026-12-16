@@ -35,10 +35,11 @@ const near = (a, b, tol) => Math.abs(a - b) <= (tol == null ? 1e-6 : tol);
 const { run, J, errors } = boot();
 run(`Rng.seed(71); Clubs.init(); GameState.startNewGame('Netherlands', 'Testers', 'Alex Mercer'); GameState.save = function () {};
     GameState.week = 20;
-    globalThis.HOME = Clubs.allClubs.find(function (c) { return c.country === 'Netherlands' && c.tier === 1 && c.reputation >= 60 && c.reputation <= 70; });
-    globalThis.FAR = Clubs.allClubs.find(function (c) { return c.division === HOME.division && c.region !== HOME.region && Dialogue._divisionGiants(HOME.division).indexOf(c.id) < 0; });
-    globalThis.NEAR = Clubs.allClubs.find(function (c) { return c.division === HOME.division && c.region === HOME.region && c.id !== HOME.id; });
-    globalThis.GIANT = Clubs.getClubById(Dialogue._divisionGiants(HOME.division).find(function (id) { return id !== HOME.id; }));
+    globalThis.HOME = Clubs.allClubs.find(function (c) { return c.country === 'Netherlands' && c.tier === 1 && c.reputation >= 60 && c.reputation <= 70
+        && Clubs.allClubs.some(function (x) { return x.division === c.division && Rivalries.between(c, x) === 'derby'; }); });   // a club with a derby to play
+    globalThis.FAR = Clubs.allClubs.find(function (c) { return c.division === HOME.division && c.id !== HOME.id && !Rivalries.between(HOME, c) && Dialogue._divisionGiants(HOME.division).indexOf(c.id) < 0; });
+    globalThis.NEAR = Clubs.allClubs.find(function (c) { return c.division === HOME.division && Rivalries.between(HOME, c) === 'derby'; });
+    globalThis.GIANT = Clubs.getClubById(Dialogue._divisionGiants(HOME.division).find(function (id) { return id !== HOME.id && !Rivalries.between(HOME, Clubs.getClubById(id)); }));
     globalThis.CUP = Object.keys(COMPETITIONS).find(function (k) { return COMPETITIONS[k].type === 'cup'; });
     globalThis.mk = function (prim, sec, role, club) {
         var p = PlayerGen.makePlayer(club || HOME, { ability: 70, age: 25, position: 'ST' });

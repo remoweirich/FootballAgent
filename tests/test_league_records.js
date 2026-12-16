@@ -122,16 +122,16 @@ const c1 = JSON.parse(run(`var a = GameState.agency, lim = Agency.repLimit(); a.
     var r3 = LeagueRecords.collect('PREM', 'apps');               // not broken
     a.reputation = lim;
     var r4 = LeagueRecords.collect('PREM', 'goals'), rep4 = a.reputation, p4 = a.prestige;
-    a.prestige = 4.5;
+    a.prestige = 5;
     var r5 = LeagueRecords.collect('PREM', 'titles'), p5 = a.prestige, waiting = LeagueRecords.claimable('PREM').indexOf('PREM:titles') >= 0;
-    a.reputation = lim - 0.5;
-    var full6 = LeagueRecords.prestigeFull();                      // half a point of room: 0.5 rep + 0.5 Prestige fits
+    a.reputation = lim - 3; var full6 = LeagueRecords.prestigeFull();       // room in the reputation: it goes there
+    a.reputation = lim; a.prestige = 4.3; full6 = full6 || LeagueRecords.prestigeFull();   // room in the Prestige: it fills up to 5
     a.reputation = lim; a.prestige = 4;
     var r7 = LeagueRecords.collect('PREM', 'titles'), p7 = a.prestige;
     return JSON.stringify({ lim: lim, r1: r1.ok, rep1: rep1, p1: p1, r2: r2.ok, rep2: rep2, r3: r3.ok, r4: r4.ok, rep4: rep4, p4: p4, r5: r5, p5: p5, waiting: waiting, full6: full6, r7: r7.ok, p7: p7 });`));
 check('collecting pays +1 reputation, once (no Prestige while under the limit)', c1.r1 && c1.rep1 === c1.lim - 4 && c1.p1 === 0 && !c1.r2 && c1.rep2 === c1.rep1 && !c1.r3, JSON.stringify(c1));
 check('at the reputation limit the point becomes Prestige instead', c1.r4 && c1.rep4 === c1.lim && c1.p4 === 1, JSON.stringify(c1));
-check('at the limit with Prestige full the reward waits instead of being lost', c1.r5.ok === false && c1.r5.full && c1.p5 === 4.5 && c1.waiting && c1.full6 === false, JSON.stringify(c1));
+check('at the limit with Prestige full the reward waits instead of being lost', c1.r5.ok === false && c1.r5.full && c1.p5 === 5 && c1.waiting && c1.full6 === false, JSON.stringify(c1));
 check('with Prestige room again it can be collected (4 -> 5)', c1.r7 && c1.p7 === 5, JSON.stringify(c1));
 check("a broken league record is a Prestige source like trophies", JSON.parse(run(`return JSON.stringify(Agency.PRESTIGE_SOURCES.indexOf('record') >= 0);`)));
 
@@ -200,6 +200,17 @@ const u2 = JSON.parse(run(`GameState.agency.prestige = 0; GameState.agency.reput
     LeaguesScreen.collectRecord('BUNDES', 'goalsSeason');
     return JSON.stringify({ r: GameState.agency.reputation, html: document.getElementById('lgSection').innerHTML });`));
 check('collecting from the tab adds the reputation and turns the row to Collected', u2.r === 11 && /lr-row--done/.test(u2.html) && !/collectRecord\('BUNDES','goalsSeason'\)/.test(u2.html), JSON.stringify(u2.r));
+{
+    // a broken record keeps the real holder beside the old number; the client's new number is never struck through
+    const u3 = JSON.parse(run(`LeagueRecords.setRecordHolder('BUNDES:goalsSeason', 'Hans Muller'); LeaguesScreen.renderSection();
+        var with1 = document.getElementById('lgSection').innerHTML;
+        GameState.recordHolders = null; LeaguesScreen.renderSection();
+        return JSON.stringify({ with1: with1, without: document.getElementById('lgSection').innerHTML });`));
+    check('a broken record names the real holder after the old number: "Real-life record: 41 (Hans Muller)"',
+        /Real-life record: 41 \(Hans Muller\)/.test(u3.with1) && /Real-life record: 41<\/span>/.test(u3.without), u3.with1.slice(0, 200));
+    const css = fs.readFileSync(root + 'ui/app.css', 'utf8');
+    check('a collected record\'s number is not struck through', !/\.lr-row--done \.lr-target[^}]*line-through/.test(css));
+}
 
 // ---------------- real holder names from a names pack ----------------
 const h1 = JSON.parse(run(`GameState.recordHolders = null;

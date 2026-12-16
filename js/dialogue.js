@@ -254,6 +254,7 @@ const Dialogue = {
     },
     tierOf(bond) { for (const [min, name] of this.TIERS) if (bond >= min) return name; return 'Business'; },
     tierName(p) { return this.tierOf(this.bondOf(p)); },
+    // `why` is a key: 'dlg.why.<why>' holds the reason his mail gives, in every language
     addBond(p, delta, why) {
         if (!p || p.agentId !== 'me') return;
         const before = this.bondOf(p);
@@ -599,7 +600,7 @@ const Dialogue = {
         if (!kept && GameState.absWeek() < g.dueAbs) return;
         delete p.pledge;
         this.notePromise(p, kept);
-        this.addBond(p, kept ? P.keptBond : P.brokenBond, kept ? 'you kept your word' : undefined);
+        this.addBond(p, kept ? P.keptBond : P.brokenBond, kept ? 'keptWord' : undefined);
         if (p.morale) p.morale.agent = Math.max(0, Math.min(100, p.morale.agent + (kept ? P.keptAgent : P.brokenAgent)));
         const k = kept ? 'dlg2.pledge.kept' : 'dlg2.pledge.broken';
         const what = this._t('dlg2.pledge.what.' + g.type, null, g.type);
@@ -772,17 +773,27 @@ const Dialogue = {
         }
         return best;
     },
+    // The lines for one beat of a final. An international final is played for a country, so the lines that
+    // speak of his club ("winning this with THIS club") or name a club opponent stay out of it.
+    _finalRows(beat, m) {
+        const rows = DIALOGUE_DATA.final.filter(r => r.beat === beat);
+        return m && m.kind === 'intl-final' ? rows.filter(r => !/\{opponent\}|\bclub\b/i.test(r.text)) : rows;
+    },
     _opponentName(m, p) {
+        if (m.kind === 'intl-final') {   // homeId and awayId are nations here, so go by his side
+            const c = (m.clients || []).find(x => x.playerId === p.id);
+            return (c && c.side === 'home' ? m.awayName : m.homeName) || I18n.t('dlg2.opponent');
+        }
         const myClub = effectiveClubId(p);
         const oppId = m.homeId === myClub ? m.awayId : m.homeId;
         const c = (typeof Clubs !== 'undefined') && Clubs.getClubById(oppId);
-        return c ? c.name : (typeof findVirtualClub === 'function' && (findVirtualClub(oppId) || {}).name) || 'the opposition';
+        return c ? c.name : (typeof findVirtualClub === 'function' && (findVirtualClub(oppId) || {}).name) || this._t('dlg2.opponent', null, 'them');
     },
     // Dressing-room word before kickoff. The result is already banked and CANNOT change here;
     // everything this scene does lands after the final whistle (see buildPostmatchScene).
     buildPrematchScene(p, m) {
         const extra = { opponent: this._opponentName(m, p) };
-        const open = this._pick(DIALOGUE_DATA.final.filter(r => r.beat === 'pre-open'), p, extra);
+        const open = this._pick(this._finalRows('pre-open', m), p, extra);
         const choices = ['calm', 'fireup', 'bonus'].map(k => ({ key: k, ...this.choiceLabel('prematch', k, p) }));
         return { kind: 'prematch', playerId: p.id, matchId: m.id, extra, open, choices };
     },
@@ -809,6 +820,11 @@ const Dialogue = {
         opts = opts || {};
         const extra = { opponent: this._opponentName(m, p) };
         const notes = [];
+        // the game that has just been played, first: his lines never name it
+        if (m.homeName && m.awayName && m.hg != null) {
+            const comp = typeof Attend !== 'undefined' && Attend._compTitle ? Attend._compTitle(m) : '';
+            notes.push(this._t('dlg2.note.fullTime', { home: m.homeName, away: m.awayName, hg: m.hg, ag: m.ag, comp }, 'Full time: {home} {hg}:{ag} {away} ({comp})'));
+        }
         const talk = p._finalTalk && p._finalTalk.matchId === m.id ? p._finalTalk : null;
         if (talk) {
             // the dressing-room word lands now. A promised bonus is its own effect (paid below, if they
@@ -826,9 +842,9 @@ const Dialogue = {
                     p.morale.agent = Math.min(100, p.morale.agent + Math.round(Agency.giftBoost(talk.bonusTier) * 1.5));
                     this.addBond(p, 3, 'winBonus');
                     GameState.addLog(I18n.t('dlg.gift.paidBonus', { name: p.name, amt: UI.money(cost) }), 'info');
-                    notes.push(`You kept your promise: the ${talk.bonusTier} gift is his (−€${UI.money(cost)}).`);
+                    notes.push(this._t('dlg2.note.bonusPaid', { tier: I18n.t('dlg.giftSize.' + talk.bonusTier), amt: UI.money(cost) }, 'You kept your promise: the {tier} gift is his (−€{amt}).'));
                 } else {
-                    notes.push('The win bonus stays in your pocket. Not the way you wanted to save money.');
+                    notes.push(this._t('dlg2.note.bonusKept', null, 'The win bonus stays in your pocket. Not the way you wanted to save money.'));
                 }
             }
             delete p._finalTalk;
@@ -840,7 +856,7 @@ const Dialogue = {
             notes.push(I18n.t('dlg.titleMissedNote'));
             if (DIALOGUE_DATA.final.some(r => r.beat === 'titlemiss-open')) beat = 'titlemiss-open';
         }
-        const open = this._pick(DIALOGUE_DATA.final.filter(r => r.beat === beat), p, extra);
+        const open = this._pick(this._finalRows(beat, m), p, extra);
         const sceneKey = won ? 'postwin' : 'postloss';
         let keys = won ? ['toast', 'quiet', 'tab'] : ['sit', 'space', 'speech'];
         keys = keys.concat(this.extraChoices(p, sceneKey, keys.length));   // something you know about him may fit the night
@@ -872,7 +888,7 @@ const Dialogue = {
             this._usedProposal(p, 'hobby');
             note = this._t('dlg2.note.paid', { amt: UI.money(cost) }, 'On your account (−€{amt}).');
         } else {
-            this._applyReaction(p, rx.reaction, { why: rx.score > 0 ? (won ? 'you celebrated it right' : 'you handled the defeat right') : undefined });
+            this._applyReaction(p, rx.reaction, { why: rx.score > 0 ? (won ? 'celebrated' : 'consoled') : undefined });
         }
         const all = DIALOGUE_DATA.final.filter(r => r.beat === beat && r.choice === choiceKey);
         const revealed = this._afterTalk(p, rx, sceneKey, choiceKey);
@@ -888,11 +904,14 @@ const Dialogue = {
         const seasons = (typeof seasonsActiveLeague === 'function') ? seasonsActiveLeague(p) : 0;
         const clubs = (typeof careerByClub === 'function') ? careerByClub(p).filter(c => !c.youth && c.agg.apps > 0).length : 0;
         const cups = (p.trophies || []).length;
+        // French counts 0 as singular ("0 but"), the others as plural
+        const fr = typeof I18n !== 'undefined' && I18n.locale === 'fr';
+        const bit = (key, n, en) => this._t('dlg2.career.' + key + (n === 1 || (n === 0 && fr) ? 'Sg' : 'Pl'), { n }, en);
         const bits = [];
-        if (seasons) bits.push(`${seasons} season${seasons === 1 ? '' : 's'}`);
-        if (clubs) bits.push(`${clubs} club${clubs === 1 ? '' : 's'}`);
-        bits.push(`${t.apps} appearances`, `${t.goals} goals`);
-        if (cups) bits.push(`${cups} troph${cups === 1 ? 'y' : 'ies'}`);
+        if (seasons) bits.push(bit('seasons', seasons, '{n} seasons'));
+        if (clubs) bits.push(bit('clubs', clubs, '{n} clubs'));
+        bits.push(bit('apps', t.apps, '{n} appearances'), bit('goals', t.goals, '{n} goals'));
+        if (cups) bits.push(bit('trophies', cups, '{n} trophies'));
         return bits.join(' · ');
     },
     buildFarewellScene(p) {
@@ -1677,7 +1696,7 @@ const Dialogue = {
         const scene = this.momentScene(entry.type);
         if (scene === 'moment' || scene === 'spotlight') keys = keys.concat(this.extraChoices(p, scene, keys.length));   // a big day may be worth a cover
         const choices = keys.map(k => ({ key: k, ...this.choiceLabel(scene, k, p, this._choiceExtra(p, scene, k)) }));
-        if (this.isTalk(entry.type)) { const ctx = this._talkContext(entry, p, extra); if (ctx) notes.unshift(ctx); }
+        if (this.isTalk(entry.type) || entry.type === 'hattrick') { const ctx = this._talkContext(entry, p, extra); if (ctx) notes.unshift(ctx); }
         return { kind: 'moment', momentType: entry.type, playerId: p.id, extra, notes, open, choices };
     },
     // A grey line above his first message that says what the talk is about. Many openers are written
@@ -1693,13 +1712,18 @@ const Dialogue = {
         switch (entry.type) {
             case 'benched': {
                 if (!extra.opponent) return null;
-                const k = this.BENCH_CTX.includes(entry.bench) ? entry.bench : 'any';
+                const k = entry.bench === 'derby' && entry.classic ? 'rival' : this.BENCH_CTX.includes(entry.bench) ? entry.bench : 'any';
                 return this._t('dlg2.ctx.benched.' + k, v, '{name} was left out of the game against {opponent}.');
             }
+            case 'hattrick':
+                return extra.opponent && entry.g >= 3 ? this._t('dlg2.ctx.spotlight.goals', Object.assign({ n: entry.g }, v), '{name} scored {n} goals against {opponent}.') : null;
             case 'spotlight': {
+                // the line names what he really did: a goal only if he scored one (a keeper with a great
+                // night in a final was announced as its scorer, Dec 2026)
                 if (entry.why === 'sponsor') return this._t('dlg2.ctx.spotlight.sponsor', v, 'A big sponsorship offer has come in for {name}.');
-                if (extra.opponent && entry.why === 'final') return this._t('dlg2.ctx.spotlight.final', v, '{name} scored in the final against {opponent}.');
                 if (extra.opponent && (entry.g || 0) >= T.spotlightGoals) return this._t('dlg2.ctx.spotlight.goals', Object.assign({ n: entry.g }, v), '{name} scored {n} goals against {opponent}.');
+                if (extra.opponent && entry.why === 'final' && entry.g > 0) return this._t('dlg2.ctx.spotlight.final', v, '{name} scored in the final against {opponent}.');
+                if (extra.opponent && entry.why === 'final' && entry.rating != null) return this._t('dlg2.ctx.spotlight.finalRating', Object.assign({ rating: Number(entry.rating).toFixed(1) }, v), '{name} was rated {rating} in the final against {opponent}.');
                 if (extra.opponent && entry.rating != null) return this._t('dlg2.ctx.spotlight.rating', Object.assign({ rating: Number(entry.rating).toFixed(1) }, v), '{name} was rated {rating} for his game against {opponent}.');
                 return this._t('dlg2.ctx.spotlight.any', v, '{name} has been in the headlines all week.');
             }
@@ -1744,7 +1768,7 @@ const Dialogue = {
     // which Choices-sheet scene a moment's buttons (and their fit) belong to
     momentScene(type) {
         return type === 'injury' || type === 'injuryagain' ? 'injury'
-            : type === 'thanks' ? 'thanks' : type === 'invite' ? 'invite' : type === 'comeback' ? 'comeback'
+            : type === 'thanks' ? 'thanks' : type === 'invite' ? 'invite' : (type === 'comeback' || type === 'playson') ? type
             : (type === 'parting' || type === 'partingother') ? 'parting'
             : (type === 'freeagent' || type === 'freeagentglad') ? 'freeagent'
             : (this.REQUESTS[type] || this.isTalk(type)) ? type : 'moment';
@@ -1952,8 +1976,8 @@ const Dialogue = {
         bustupPerSeason: 0.2, bustupSecondary: 0.6, bustupBenchedMult: 2, bustupBenchWeeks: 3, bustupGapWeeks: 46, bustupClub: -8, bustupTime: -4,
         snubStreak: 3,                   // call-ups in a row that make him a regular
         sponsorLevels: ['national', 'international', 'worldwide'],   // a sponsor approach big enough to turn heads
-        spotlightGoals: 2, spotlightRating: 8.0,                     // the performance everyone talks about
-        giants: 2,                                                   // the biggest clubs of a division: their visit is a big game too (a talk at most; 0 = off)
+        spotlightGoals: 3, spotlightRating: 9.0,                     // the performance everyone talks about (2 goals / 8.0 until Dec 2026: too often)
+        giants: 2,                                                   // the biggest clubs of a division: their visit to your ground is a big game too (a talk at most; 0 = off)
         seasonWeeks: 46,
         rival: { perSeason: 0.05, bondBelow: 50, gapSeasons: 3, base: 0.25, perPoint: 0.10, maxCut: 5, cap: 0.90, floor: 0.02,
             payAt: 0.2, payPoints: 10, extraMax: 5, perTransfer: 2, perSponsor: 1, recordMax: 15, stayBond: 3, fairCap: 1.5 },
@@ -1999,10 +2023,12 @@ const Dialogue = {
         }
         const props = (a.talkProposals || []).map((e, i) => [e, i]).sort((x, y) => (y[0].pri - x[0].pri) || (x[1] - y[1])).map(x => x[0]);
         a.talkProposals = [];
+        // a hat-trick that did not get the bigger talk still earns the short call about the match ball
+        const instead = e => { if (e.hat) this.queueMoment({ type: 'hattrick', playerId: e.playerId, oppId: e.oppId, g: e.g }); };
         for (const e of props) {
-            if (a.talkTokens < 1) break;
             const p = GameState.getPlayer(e.playerId);
-            if (!p || p.agentId !== 'me' || p.moraleCase) continue;   // (a complaint may have opened later in the same week)
+            if (!p || p.agentId !== 'me') continue;
+            if (a.talkTokens < 1 || p.moraleCase) { instead(e); continue; }   // (a complaint may have opened later in the same week)
             if (e.type === 'rival' && a._rivalSeason === year) continue;   // one rival approach a season across the agency
             a.talkTokens -= 1;
             p._lastTalkAbs = aw; p._lastTalkKind = e.type;
@@ -2079,15 +2105,17 @@ const Dialogue = {
     },
     // league.js calls this after every match with modelled players in it.
     //   - A performance that turns heads (TALKS.spotlightGoals goals or a rating of TALKS.spotlightRating),
-    //     or a goal in a final, puts a client in the spotlight.
+    //     or a goal in a final, puts a client in the spotlight. A hat-trick gets ONE chat: either this
+    //     talk or, when the dice or the talk budget say no, the short "hattrick" moment. Never both.
     //   - A match that mattered. Left out of it, fit and available, a client who expected to play takes
     //     it to heart (_bigBench: his club morale drops) and may want a word (the "benched" talk).
     //         final    a cup final or a European final
     //         playoff  a promotion or relegation play-off
     //         decider  the last league round, for a club that can still win the division
     //                  (League._lastDayTitleDeciders: the same test that sends out the invitations)
-    //         derby    a league game against a club from his own region
-    //         giant    the visit of one of the division's biggest clubs: a talk at most, no morale
+    //         derby    a league game between two real rivals (js/rivalries-data.js: neighbours, and the
+    //                  old rivals who are not, e.g. the two biggest clubs of a country)
+    //         giant    one of the division's biggest clubs comes to his ground: a talk at most, no morale
     //   big: a final or a play-off (the best XI is fielded). deciders: the clubs still in the title
     //   race when this is their last league game, else null.
     onMatchPlayed(compId, homeId, awayId, homeAppear, awayAppear, big, deciders) {
@@ -2100,15 +2128,25 @@ const Dialogue = {
         [[homeAppear, awayId], [awayAppear, homeId]].forEach(([list, oppId]) => (list || []).forEach(x => {
             if (!x || !x.p) return;
             played.set(x.p, x);
-            if (x.p.agentId === 'me' && ((x.g || 0) >= T.spotlightGoals || (x.rating || 0) >= T.spotlightRating || (final && (x.g || 0) > 0)))
-                this.proposeTalk(x.p, 'spotlight', { why: final ? 'final' : 'match', oppId, g: x.g || 0, rating: x.rating != null ? x.rating : null });
+            if (x.p.agentId !== 'me') return;
+            const g = x.g || 0, hat = g >= 3;
+            const data = { why: final ? 'final' : 'match', oppId, g, rating: x.rating != null ? x.rating : null };
+            if (hat) {
+                data.hat = true;
+                // an earlier game of the same week already put him forward: the hat-trick is the better story
+                const prior = (GameState.agency.talkProposals || []).find(e => e.playerId === x.p.id && e.type === 'spotlight' && e.why !== 'sponsor');
+                if (prior) { Object.assign(prior, data); return; }
+            }
+            const turnsHeads = g >= T.spotlightGoals || (x.rating || 0) >= T.spotlightRating || (final && g > 0);
+            const proposed = turnsHeads && this.proposeTalk(x.p, 'spotlight', data);
+            if (hat && !proposed) this.queueMoment({ type: 'hattrick', playerId: x.p.id, oppId, g });
         }));
         const hc = Clubs.getClubById(homeId), ac = Clubs.getClubById(awayId);
         const league = comp.type === 'league' && !!hc && !!ac && this._senior(hc) && this._senior(ac);
-        const derby = league && hc.region != null && hc.region === ac.region;
-        // the visit of (or to) one of the division's biggest clubs is a big game for the other side
+        const derby = league && typeof Rivalries !== 'undefined' ? Rivalries.between(hc, ac) : null;   // 'derby' | 'classic' | null
+        // one of the division's biggest clubs comes to town: a big game for the home side
         const giants = league ? this._divisionGiants(hc.division) : [];
-        const vsGiant = id => league && giants.includes(id === homeId ? awayId : homeId) && !giants.includes(id);
+        const vsGiant = id => league && id === homeId && giants.includes(awayId) && !giants.includes(id);
         // what the match is to a club: the biggest occasion that applies
         const kindFor = id => final ? 'final' : big ? 'playoff' : (deciders && deciders.has(id)) ? 'decider' : derby ? 'derby' : vsGiant(id) ? 'giant' : null;
         if (!kindFor(homeId) && !kindFor(awayId)) return;
@@ -2123,7 +2161,9 @@ const Dialogue = {
             if (!T.benchRoles.includes(role)) return;                                              // a fringe or youth player did not expect to play
             const oppId = cid === homeId ? awayId : homeId;
             this._bigBench(p, kind, oppId);
-            this.proposeTalk(p, 'benched', { oppId, bench: kind }, T.benchTop.includes(kind) ? { pri: T.priorityFinal } : null);
+            const data = { oppId, bench: kind };
+            if (kind === 'derby' && derby === 'classic') data.classic = true;   // old rivals, not neighbours: worded differently
+            this.proposeTalk(p, 'benched', data, T.benchTop.includes(kind) ? { pri: T.priorityFinal } : null);
         });
     },
     // Left out of a match that mattered: a one-off drop in CLUB morale. MORALE.BIG_BENCH_CLUB sets it
@@ -2153,7 +2193,8 @@ const Dialogue = {
             w.noted = true;
             const club = Clubs.getClubById(p.clubId), opp = Clubs.getClubById(oppId);
             const v = { name: p.name, club: club ? club.name : '', opponent: opp ? opp.name : '' };
-            GameState.addMail({ playerId: p.id, kind: 'news', cat: 'morale', ttl: 4,
+            // matchNews: if you are invited to watch this very game, the mail waits until you have (Attend.holdSpoilers)
+            GameState.addMail({ playerId: p.id, kind: 'news', cat: 'morale', ttl: 4, matchNews: true,
                 subject: this._t('dlg2.bench.subj', v, '{name}: left out of the big game'),
                 body: this._t('dlg2.bench.' + kind, v, '{club} left {name} out against {opponent}, fit as he was. He has taken it to heart.') });
         }
@@ -2230,13 +2271,34 @@ const Dialogue = {
             case 'bustup:calm': if (good) bump('club', 5); break;
             case 'bustup:back': { const club = Clubs.getClubById(effectiveClubId(p)); if (club) Agency.changeRelationship(club.id, -3); bump('agent', 3); break; }
             case 'bustup:apologise': if (good) bump('club', 8); break;        // he makes it up with the manager
-            // the spotlight: pushing the deal lifts his next sponsor offer
-            case 'spotlight:push': if (good) p._coverBoost = true; break;
+            // the spotlight: pushing the deal brings one (see _pushSponsors)
+            case 'spotlight:push': if (good) note = this._pushSponsors(p); break;
             case 'snub:club': if (good) bump('club', 3); break;
         }
         const rows = DIALOGUE_DATA.moments.filter(r => r.beat === 'reply' && r.kind === kind && r.choice === key);
         const revealed = this._afterTalk(p, rx, kind, key);
         return { ok: true, reply: this._pick(this._rowsFor(rows, rx.reaction), p, scene.extra), note, reaction: rx.reaction, revealed };
+    },
+
+    // "Push the deal" while everyone is looking. Whatever is said in the chat happens in the game:
+    //   - an offer is on your desk already: every option in it goes up by SPONSOR_COVER_BOOST;
+    //   - he is free for a sponsor: one really gets in touch next week (Sim._sponsorOffers, p._sponsorLead),
+    //     even if he has had this season's approach;
+    //   - he cannot take one on now (two deals, out on loan, injured): his next offer is worth more.
+    _pushSponsors(p) {
+        const boost = typeof SPONSOR_COVER_BOOST !== 'undefined' ? SPONSOR_COVER_BOOST : 1.1, pct = Math.round((boost - 1) * 100);
+        const mail = (GameState.inbox || []).find(m => m.kind === 'sponsor' && m.offer && m.offer.playerId === p.id);
+        if (mail && !mail.offer.pushed) {
+            mail.offer.pushed = true;
+            (mail.offer.options || []).forEach(o => { o.weekly = Math.round(o.weekly * boost / 10) * 10; o.annual = Math.round(o.annual * boost / 100) * 100; });
+            return this._t('dlg2.note.pushOffer', { pct }, 'You pushed them: the sponsor offers in your inbox have gone up by {pct}%.');
+        }
+        if (!mail && !p.injury && !p.onLoanAt && !p.retiringThisSeason && Agency.activeSponsorCount(p) < Agency.MAX_SPONSORS) {
+            p._sponsorLead = true;
+            return this._t('dlg2.note.pushLead', null, 'You made some calls. A sponsor will send you an offer for him next week.');
+        }
+        p._coverBoost = true;
+        return this._t('dlg2.note.pushLater', { pct }, 'He cannot take on another sponsor right now. His next offer will be worth {pct}% more.');
     },
 
     // ---- the rival agent ----

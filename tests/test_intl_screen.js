@@ -15,7 +15,8 @@ for (const l of ['en', 'de']) vm.runInContext(fs.readFileSync(root + `ui/js/i18n
 vm.runInContext(`
     var UI = { esc: s => (s == null ? '' : String(s)), euro: String, money: String, ordinal: n => n + '.', ratingText: v => (v || 0).toFixed(2), flag: n => '<span class="fi" data-n="' + n + '"></span>' };
     var Router = { register() {}, link: (n, id) => '#' + n + '/' + id, refresh() {}, go() {}, sheet(h) { __sheet = h; } };
-    var LeaguesScreen = { renderSection() {} };
+    var LeaguesScreen = { renderSection() {}, compHistLink: c => '<a href="#comphist/' + c + '"></a>' };
+    var compLink = (c, h) => '<a href="#leagues/' + c + '">' + h + '</a>';   // screen-leagues.js is not loaded here
     var MatchView = { _reg: [], _reg1(m) { this._reg.push(m); return this._reg.length - 1; }, intlEntry() { return null; } };`, sb);
 vm.runInContext(fs.readFileSync(root + 'ui/js/screen-intl.js', 'utf8'), sb, { filename: 'screen-intl.js' });
 vm.runInContext(fs.readFileSync(root + 'ui/js/screen-intl-americas.js', 'utf8'), sb, { filename: 'screen-intl-americas.js' });

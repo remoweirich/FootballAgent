@@ -298,7 +298,7 @@ for (const v of ['single', 'partner', 'kids', 'hobby', 'nothing'])
         problems.push(`no 'any' q-life reply for variant=${v}`);
 
 // ---- Moments (Phase 3: career-moment scenes)
-const MOMENT_KINDS = ['debut', 'firstgoal', 'hattrick', 'milestone', 'procontract', 'transfer', 'dreammove', 'ambition', 'injury', 'injuryagain', 'comeback', 'intlcallup', 'intldebut', 'intlfirstgoal', 'firsttrophy', 'firsttrophygrp', 'intltrophy', 'intltrophygrp', 'thanks', 'invite', 'parting', 'partingother', 'freeagent', 'freeagentglad',
+const MOMENT_KINDS = ['debut', 'firstgoal', 'hattrick', 'milestone', 'procontract', 'transfer', 'dreammove', 'ambition', 'injury', 'injuryagain', 'comeback', 'playson', 'intlcallup', 'intldebut', 'intlfirstgoal', 'firsttrophy', 'firsttrophygrp', 'intltrophy', 'intltrophygrp', 'thanks', 'invite', 'parting', 'partingother', 'freeagent', 'freeagentglad',
     'reqcover', 'reqmoney',   // he asks YOU for something (Dialogue.REQUESTS)
     'homesick', 'itchy', 'contractyear', 'benched', 'bustup', 'spotlight', 'callup', 'snub', 'rival',   // the talks of phase 4 (TALKS below)
     'any'];
@@ -362,8 +362,9 @@ for (const choice of ['attend', 'gift', 'decline'])
     if (!moments.some(r => r.kind === 'invite' && r.beat === 'reply' && r.choice === choice && r.personality === 'any'))
         problems.push(`no 'any' invite reply for ${choice}`);
 for (const choice of ['praise', 'modest'])
-    if (!moments.some(r => r.kind === 'comeback' && r.beat === 'reply' && r.choice === choice && r.personality === 'any'))
-        problems.push(`no 'any' comeback reply for ${choice}`);
+    for (const kind of ['comeback', 'playson'])
+        if (!moments.some(r => r.kind === kind && r.beat === 'reply' && r.choice === choice && r.personality === 'any'))
+            problems.push(`no 'any' ${kind} reply for ${choice}`);
 // a client walking out (both kinds share the 'parting' replies) and a client whose club contract ran out
 for (const [kind, choices] of [['parting', ['wishwell', 'reconsider']], ['freeagent', ['reassure', 'honest']], ['freeagentglad', ['reassure', 'honest']]])
     for (const choice of choices)
@@ -406,7 +407,7 @@ for (const [scene, choice] of [
     ['checkin', 'q-life'], ['checkin', 'q-club'], ['checkin', 'q-ambition'], ['checkin', 'q-room'], ['checkin', 'q-none'],
     ['moment', 'praise'], ['moment', 'modest'], ['injury', 'there'], ['injury', 'flowers'],
     ['thanks', 'cherish'], ['thanks', 'banter'], ['invite', 'attend'], ['invite', 'gift'], ['invite', 'decline'],
-    ['comeback', 'praise'], ['comeback', 'modest'],
+    ['comeback', 'praise'], ['comeback', 'modest'], ['playson', 'praise'], ['playson', 'modest'],
     ['parting', 'wishwell'], ['parting', 'reconsider'], ['freeagent', 'reassure'], ['freeagent', 'honest'],
     ['complaint', 'favclub'], ['checkin', 'favclub'], ['complaint', 'family'], ['complaint', 'hobby'], ['postloss', 'hobby'],
     ['complaint', 'cover'], ['moment', 'cover'], ['complaint', 'numbers'], ['complaint', 'straight'], ['complaint', 'trust'],

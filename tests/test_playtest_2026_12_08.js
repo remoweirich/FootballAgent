@@ -213,7 +213,7 @@ const ctx = J(`
     return JSON.stringify(out);`);
 const en = ctx.by.en;
 check('benched: the line says which game, against whom', en.final === `${ctx.name} was left out of the final against ${ctx.opp}.` && en.derby === `${ctx.name} was left out of the derby against ${ctx.opp}.`
-    && en.decider.includes('title decider') && en.playoff.includes('play-off') && en.giant.includes('big game') && en.oldBench === `${ctx.name} was left out of the game against ${ctx.opp}.`, en);
+    && en.decider.includes('with the title still open') && en.playoff.includes('play-off') && en.giant.includes('one of the biggest clubs in the league') && en.oldBench === `${ctx.name} was left out of the game against ${ctx.opp}.`, en);
 check('spotlight: the final, the goals, the rating, the sponsor, and a plain line when nothing more is known',
     en.spFinal === `${ctx.name} scored in the final against ${ctx.opp}.` && en.spGoals === `${ctx.name} scored 3 goals against ${ctx.opp}.`
     && en.spRating === `${ctx.name} was rated 8.4 for his game against ${ctx.opp}.` && en.spSponsor === `A big sponsorship offer has come in for ${ctx.name}.`
@@ -242,11 +242,11 @@ const live = J(`
     var b = (GameState.agency.talkProposals || []).find(function (e) { return e.playerId === p.id; });
     GameState.agency.talkProposals = []; p._lastTalkAbs = null;
     var sv = Dialogue.TALKS.chance.spotlight; Dialogue.TALKS.chance.spotlight = { other: 1 };
-    try { Dialogue.onMatchPlayed(club.division, other.id, cid, [], [{ p: p, g: 2, a: 0, rating: 8.1 }], false); } finally { Dialogue.TALKS.chance.spotlight = sv; }
+    try { Dialogue.onMatchPlayed(club.division, other.id, cid, [], [{ p: p, g: 3, a: 0, rating: 8.1 }], false); } finally { Dialogue.TALKS.chance.spotlight = sv; }
     var s = (GameState.agency.talkProposals || []).find(function (e) { return e.playerId === p.id; });
     return JSON.stringify({ b: b, s: s, other: other.id });`);
 check('the match engine hands over the occasion and the opponent when a client is left out of a final', live.b && live.b.bench === 'final' && live.b.oppId === live.other, live.b);
-check('...and the opponent, goals and rating when he is in the spotlight', live.s && live.s.oppId === live.other && live.s.g === 2 && live.s.rating === 8.1, live.s);
+check('...and the opponent, goals and rating when he is in the spotlight', live.s && live.s.oppId === live.other && live.s.g === 3 && live.s.rating === 8.1, live.s);
 
 check('no errors were logged', errors.length === 0, errors.slice(0, 3));
 if (failed) { console.log('\nSome playtest 2026-12-08 checks FAILED.'); process.exit(1); }

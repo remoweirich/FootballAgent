@@ -265,13 +265,22 @@ Home._startFarewells = function () {
 
 // ---- career-moment scenes ----
 // Debuts, milestones, hat-tricks, transfer calls, dream moves, fulfilled ambitions, injury visits.
-// Queued by the sim during the week (persisted on the agency), played here one after another.
+// Queued by the sim during the week (persisted on the agency), played here one after another. A chat about
+// a final you are invited to waits until you have watched it or moved on (Attend.sceneHeld).
+Home._nextMoment = function (q) {
+    return q.findIndex(e => !(e.talk && e.shown) && !(typeof Attend !== 'undefined' && Attend.sceneHeld(e)));
+};
+// after a final you attended: the chats it was holding back
+Home.momentsAfterFinal = function () {
+    if (Home._flowStep) return;   // the week's pop-ups are still running: they reach these chats themselves
+    if (Home._nextMoment((GameState.agency && GameState.agency.pendingScenes) || []) >= 0) Home._startMoments();
+};
 Home._startMoments = function () {
     const q = (GameState.agency && GameState.agency.pendingScenes) || [];
     // A talk from the talk budget (Dialogue.settleTalks) pops up once. Closed without an answer, it
     // stays in the queue and waits on his page ("wants a word") until it lapses; everything else is
     // played once and gone, as before.
-    const i = q.findIndex(e => !(e.talk && e.shown));
+    const i = Home._nextMoment(q);
     if (i < 0 || typeof Dialogue === 'undefined' || typeof DialogueView === 'undefined') { Home._finishAdvance(); return; }
     const entry = q[i];
     if (entry.talk) entry.shown = true; else q.splice(i, 1);

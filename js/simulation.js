@@ -207,7 +207,7 @@ const Sim = {
             Attend.finalizeWindow();   // last week's invited finals are now in the past — reveal them all
             Attend.resetCaptures();    // fresh capture list for this week's finals
         }
-        GameState.players.forEach(p => { p._weekApps = 0; if (p._finalTalk) delete p._finalTalk; });   // any unsettled dressing-room promise lapses with the week
+        GameState.players.forEach(p => { if (p._finalTalk) delete p._finalTalk; });   // any unsettled dressing-room promise lapses with the week
 
         // ---- detect season-end / rollover ----
         let rolledSeason = false, seasonFinished = false, windowClosed = null;
@@ -228,6 +228,16 @@ const Sim = {
         // World model: only sim-relevant players (clients, ex-clients, scouted prospects) age —
         // the invisible background squads are frozen, so the world never grows old or decays.
         GameState.players.forEach(p => { if (isSimRelevant(p) && (p.birthWeek || 0) === week) p.age += 1; });
+
+        // ---- last week's injuries ----
+        // You always stand at a Monday morning: what you hear about today happened last week. So the
+        // injuries of the week just gone are rolled now, from the games he played in it, BEFORE this
+        // week's matches, and an injured man misses them. (Rolled after the matches until Dec 2026, the
+        // mail came first and the final he "missed" could then be watched with him in it.)
+        // They heal every week, the off-season included (rehab goes on through the summer); new ones
+        // only come out of the match weeks (1-47), so the last can reach you in week 48.
+        this._injuries(events, prevWeek);
+        GameState.players.forEach(p => { p._weekApps = 0; });   // a fresh count for this week's games
 
         // ---- transfer window just opened: complete moves agreed while it was shut ----
         if (!GameState.isTransferWindowOpen(prevWeek) && GameState.isTransferWindowOpen(week)) Agency.completePendingTransfers(events);
@@ -300,9 +310,6 @@ const Sim = {
             notes.slice(0, 5).forEach(n => { GameState.addLog(n, 'dev'); events.push({ type: 'dev', text: n }); });
             if (notes.length) GameState.addMail({ kind: 'news', cat: 'dev', subject: I18n.t('sim.devUpdateSubj'), body: notes.join('<br>'), ttl: 3 });
         }
-        // injuries heal every week, the off-season included (rehab goes on through the summer); new ones
-        // only happen in the match weeks (1-47)
-        this._injuries(events, week);
         // morale runs every week, including the off-season (weeks 48-52, 1) — agent-neglect
         // decay and promise/case deadlines are real calendar time and must keep ticking even
         // when there are no matches; only the playing-time streak penalty is exempted then
@@ -369,6 +376,7 @@ const Sim = {
 
         // career moments: milestone crossings and fulfilled ambitions become queued scenes
         if (typeof Dialogue !== 'undefined') Dialogue.weeklyMoments();
+        Agency.clients().forEach(p => Agency.holdMorale(p));   // the week's talks and results are in: a held bar stays held
 
         // finals a client is in become a persisted viewing window: their results are hidden in the
         // Competitions tab until the agent watches (or advances past) them.
@@ -377,8 +385,12 @@ const Sim = {
         if (typeof Achievements !== 'undefined') {
             const newAch = Achievements.refresh();
             if (newAch.length) {
-                events.push({ type: 'info', text: I18n.t('ach.event', { n: newAch.length }) });
-                GameState.addMail({ kind: 'news', cat: 'general', subject: I18n.t('ach.mailSubj', { n: newAch.length }), body: I18n.t('ach.mailBody', { n: newAch.length }), ttl: 6 });
+                const mail = { kind: 'news', cat: 'general', subject: I18n.t('ach.mailSubj', { n: newAch.length }), body: I18n.t('ach.mailBody', { n: newAch.length }), ttl: 6 };
+                // it may be about a final you have not watched yet: then it waits until you have
+                if (!(typeof Attend !== 'undefined' && Attend.holdMail(mail))) {
+                    events.push({ type: 'info', text: I18n.t('ach.event', { n: newAch.length }) });
+                    GameState.addMail(mail);
+                }
             }
         }
         // real-life league records (js/league-records.js): a client who goes past one earns +1 Prestige
@@ -426,10 +438,10 @@ const Sim = {
         }
         return { type: INJURY_TYPES[Math.floor(Rng.next() * INJURY_TYPES.length)], weeks: 1 + Math.floor(Rng.next() * 11) };
     },
-    // The weekly chance for a fit player: training risk for everyone, plus match risk per appearance this
-    // week; keepers about half; then the agency's facilities, his proneness, and the re-injury window.
+    // The weekly chance for a fit player: training risk for everyone, plus match risk per appearance in the
+    // week just gone; keepers about half; then the agency's facilities, his proneness, and the re-injury window.
     _injuryChance(p) {
-        let c = INJ.TRAIN_RATE + INJ.MATCH_RATE * (p._weekApps || 0);   // _weekApps: THIS week (reset in advanceWeek)
+        let c = INJ.TRAIN_RATE + INJ.MATCH_RATE * (p._weekApps || 0);   // _weekApps: the week just gone (advanceWeek resets it right after)
         if (p.position === 'GK') c *= INJ.GK_MULT;
         c *= ((typeof Upgrades !== 'undefined') ? Upgrades.injuryRiskMult() : 1) * injuryProneMult(p);
         if (this._inReinjuryWindow(p)) c *= INJ.REINJ_MULT;
@@ -440,6 +452,7 @@ const Sim = {
         const li = p.lastInjury;
         return !!(li && li.region && GameState.absWeek() - li.fitAbsWeek <= INJ.REINJ_WEEKS);
     },
+    // week: the week just gone, whose games and training he may have been hurt in
     _injuries(events, week) {
         // body-part protection and Pool healing depend only on what the agency owns: once per week
         const hasUpg = typeof Upgrades !== 'undefined', protCache = {};
@@ -594,6 +607,7 @@ const Sim = {
                 && !(pending && (mc.dim === 'club' || mc.dim === 'wage'))
                 && !(p._spillPauseUntilAbs != null && aw < p._spillPauseUntilAbs))
                 p.morale.agent = Math.max(0, p.morale.agent - (MORALE.SPILL_STAGE[mc.stage] || 0) * MORALE.SPILL_WEIGHT[sDim]);
+            Agency.holdMorale(p);   // "Smooth talking" (Prestige shop): a held bar never falls below 70
 
             // ---- history ring for the UI's trend arrows (vs 4 weeks ago) ----
             p._moraleHist.push({ club: p.morale.club, time: p.morale.time, wage: p.morale.wage, agent: p.morale.agent });
@@ -1067,17 +1081,19 @@ const Sim = {
         const wkBase = { local: 50, regional: 200, national: 1000, international: 10000, worldwide: 50000 };
         Agency.clients().forEach(p => {
             if (p.injury || p.onLoanAt) return;
-            if (p._sponsorSeason === GameState.seasonStartYear) return;                 // one approach per season
+            // a deal you pushed for while he was in the headlines comes for certain (Dialogue._pushSponsors)
+            const lead = !!p._sponsorLead;
+            if (!lead && p._sponsorSeason === GameState.seasonStartYear) return;        // one approach per season
             if (Agency.activeSponsorCount(p) >= Agency.MAX_SPONSORS) return;            // a player holds at most two deals at once
             if (GameState.inbox.find(m => m.kind === 'sponsor' && m.offer.playerId === p.id)) return;
             // an open formal transfer request (stage 2+ club case) is public knowledge — sponsors
             // won't commit to a player who may be gone by the time the ink dries
             if (p.moraleCase && p.moraleCase.dim === 'club' && p.moraleCase.stage >= 2) return;
-            const level = this._sponsorLevelFor(p);
+            const level = this._sponsorLevelFor(p) || (lead ? 'local' : null);
             if (!level) return;
             const moraleBonus = (p.morale && moraleBand(moraleAvg(p)) === 'GOOD') ? MORALE.SPONSOR_APPROACH_GOOD_BONUS : 0;
             const mediaBonus = p._mediaTrained ? 0.02 : 0;                              // a polished interviewee gets approached more
-            if (Rng.next() > 0.06 + moraleBonus + mediaBonus) return;                // spread the approach across the season
+            if (!lead && Rng.next() > 0.06 + moraleBonus + mediaBonus) return;       // spread the approach across the season
             p._sponsorSeason = GameState.seasonStartYear;
 
             const tot = seasonTotals(p, GameState.seasonStartYear);
@@ -1135,7 +1151,8 @@ const Sim = {
                 standout = true;
             }
             const offer = { playerId: p.id, level, options: opts, legend: loyal, hot, standout };
-            if (typeof Dialogue !== 'undefined' && Dialogue.onSponsorApproach) Dialogue.onSponsorApproach(p, offer);   // a big one puts him in the spotlight
+            if (lead) delete p._sponsorLead;   // the talk about it has been had
+            else if (typeof Dialogue !== 'undefined' && Dialogue.onSponsorApproach) Dialogue.onSponsorApproach(p, offer);   // a big one puts him in the spotlight
             GameState.addMail({ playerId: p.id, kind: 'sponsor', subject: I18n.t('sim.sponsorOffersSubj', { name: p.name }), offer, persistence: 0, ttl: 6 });
             events.push({ type: 'offer', text: I18n.t('sim.ev.sponsor', { tier: SPONSOR_LABEL[level], name: p.name, tag: loyal ? I18n.t('sim.ev.loyalTag') : hot ? I18n.t('sim.ev.hotTag') : '', offers: opts.length === 1 ? I18n.t('sim.ev.oneOffer') : I18n.t('sim.ev.nOffers', { n: opts.length }) }) });
         });

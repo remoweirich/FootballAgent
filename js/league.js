@@ -2839,27 +2839,29 @@ const League = {
         else { home.D++; away.D++; home.Pts++; away.Pts++; }
     },
 
-    // Which clubs going into the FINAL round can still finish 1st (win the title / division). Exact
-    // and bulletproof: a club T can win iff, assuming it wins its own game (its best case, and it can
-    // win any goal-difference tiebreak by a big enough margin), the other last-round games can be
-    // arranged so NO club finishes on more points than T. Each game is independent (one shared pair),
-    // so we sum, per game, the minimum number of its two teams that must exceed T's total. If that
-    // total is zero for T and holds for two or more clubs, the title is genuinely undecided.
+    // Which clubs going into the FINAL round can still finish 1st (win the title / division): a club T
+    // can win iff, assuming it wins its own game (its best case), the other last-round games can be
+    // arranged so NO club finishes above it. Each game is independent (one shared pair), so we sum, per
+    // game, the minimum number of its two teams that must finish above T. If that total is zero for T and
+    // holds for two or more clubs, the title is genuinely undecided.
+    // Level on points counts as above T when that club's goal difference is better by more than
+    // LAST_DAY_GD goals: nobody calls it a title race when only an 11-0 would do (until Dec 2026 any
+    // gap was allowed, and a third club was sent into a "title decider" it could not really win).
+    LAST_DAY_GD: 8,
     _lastDayTitleDeciders(div) {
         const L = GameState.league, s = L.schedule[div];
         if (!s || L.mdIndex[div] !== s.length - 1) return new Set();   // only at the final round
         const rows = this.sortedTable(div);
-        const pts = {}; rows.forEach(r => pts[r.clubId] = r.Pts);
+        const pts = {}, gd = {}; rows.forEach(r => { pts[r.clubId] = r.Pts; gd[r.clubId] = (r.GF || 0) - (r.GA || 0); });
         const fixtures = s[L.mdIndex[div]];
         const canWin = id => {
             const tf = pts[id] + 3;                        // T wins its game
             let above = 0;
+            // does club c, finishing with p points, end up above T?
+            const o = (c, p) => p > tf || (p === tf && gd[c] - gd[id] > this.LAST_DAY_GD) ? 1 : 0;
             for (const [h, a] of fixtures) {
-                if (h === id || a === id) { const opp = pts[h === id ? a : h]; if (opp > tf) above++; }
-                else {
-                    const o = p => p > tf ? 1 : 0;
-                    above += Math.min(o(pts[h] + 3) + o(pts[a]), o(pts[h] + 1) + o(pts[a] + 1), o(pts[h]) + o(pts[a] + 3));
-                }
+                if (h === id || a === id) { const opp = h === id ? a : h; above += o(opp, pts[opp]); }
+                else above += Math.min(o(h, pts[h] + 3) + o(a, pts[a]), o(h, pts[h] + 1) + o(a, pts[a] + 1), o(h, pts[h]) + o(a, pts[a] + 3));
             }
             return above === 0;
         };
@@ -3122,8 +3124,7 @@ const League = {
             if (p.settling) rating -= 0.3;             // abroad and not yet at home: a small, temporary form drag
             rating = Math.max(4.0, Math.min(10, rating));
             c.ratingSum += rating; a.rating = rating;
-            // a hat-trick is a match-ball moment: queue his call for after the week's summary
-            if (a.g >= 3 && p.agentId === 'me' && typeof Dialogue !== 'undefined') Dialogue.queueMoment({ type: 'hattrick', playerId: p.id });
+            // (a hat-trick earns a call from him: Dialogue.onMatchPlayed decides which one)
             // rolling recent form (see effRole): the last dozen appearances, oldest dropping off
             p._recent = p._recent || [];
             p._recent.push({ g: a.g, a: a.a, r: Math.round(rating * 10) / 10 });

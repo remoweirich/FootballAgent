@@ -196,7 +196,7 @@ const Agency = {
         return 0;
     },
     PRESTIGE_SOURCES: ['transfer', 'retirement', 'trophy', 'record'],   // 'record': a broken league record (js/league-records.js)
-    PRESTIGE_ITEM_MAX: 2,   // stored items (insider tips, network bonuses, instant reports): at most 2 of each
+    PRESTIGE_ITEM_MAX: 2,   // stored items (everything with item: true below): at most 2 of each
     PRESTIGE_SHOP: {
         mediaDay: { cost: 2 },          // used at once: 3 clients, 0.5-2 weeks of office rent each (max 4)
         kitSale: { cost: 1 },           // used at once: 1 client, 0.5-3 weeks of office rent; fewer bids for a year
@@ -204,6 +204,8 @@ const Agency = {
         insider: { cost: 5, item: true },   // stored: reveals one player's potential and injury proneness
         network: { cost: 5, item: true },   // stored: a guaranteed offer from a club at 100 relationship
         instant: { cost: 1, item: true },   // stored: one scout delivers his next report now
+        postpone: { cost: 4, item: true },  // stored: a client who has announced his retirement plays one more season
+        smooth: { cost: 5, item: true },    // stored: one morale bar of one client held at 70 for 26 weeks
     },
     prestige() { return (GameState.agency && GameState.agency.prestige) || 0; },
     _addPrestige(x) {
@@ -212,7 +214,8 @@ const Agency = {
         a.prestige = Math.round(Math.min(this.PRESTIGE_CAP, before + x) * 100) / 100;
         return a.prestige - before;
     },
-    prestigeItems() { const a = GameState.agency; if (!a.prestigeItems) a.prestigeItems = { insider: 0, network: 0, instant: 0 }; return a.prestigeItems; },
+    // (a save from before an item existed has no count for it: read it as 0)
+    prestigeItems() { const a = GameState.agency; if (!a.prestigeItems) a.prestigeItems = {}; return a.prestigeItems; },
     prestigeItem(k) { return (GameState.agency && GameState.agency.prestigeItems && GameState.agency.prestigeItems[k]) || 0; },
     _spendPrestige(cost) {
         const a = GameState.agency;
@@ -233,7 +236,7 @@ const Agency = {
         const e = this.PRESTIGE_SHOP[key];
         if (!e || !e.item || this.prestigeBlock(key)) return { ok: false };
         this._spendPrestige(e.cost);
-        this.prestigeItems()[key] += 1;
+        const it = this.prestigeItems(); it[key] = (it[key] || 0) + 1;
         return { ok: true };
     },
     _takeItem(key) { const it = this.prestigeItems(); if (!(it[key] > 0)) return false; it[key] -= 1; return true; },
@@ -309,6 +312,58 @@ const Agency = {
         if (!p || p.insightAd === true || !this._takeItem('insider')) return { ok: false };
         p.insightAd = true;   // "revealed": shared with the rewarded-ad reveal
         return { ok: true };
+    },
+    // ---- Postpone retirement: for a client who has announced that this is his last season. He plays
+    // one more; next summer he may well announce it again. At most POSTPONE_MAX times per player, and
+    // on top of the change of heart he can have by himself after a season full of games
+    // (Sim._endOfSeason), so it is a bit of a gamble: he might have carried on without it.
+    POSTPONE_MAX: 3,
+    // why it can't be used on him now (null = it can)
+    postponeBlock(p) {
+        if (!p || !this.isClient(p) || p.archived || !p.retiringThisSeason) return 'notRetiring';
+        if ((p.retirePostponed || 0) >= this.POSTPONE_MAX) return 'used';
+        return this.prestigeItem('postpone') > 0 ? null : 'stock';
+    },
+    postponeRetirement(p) {
+        if (this.postponeBlock(p) || !this._takeItem('postpone')) return { ok: false };
+        p.retirePostponed = (p.retirePostponed || 0) + 1;
+        p.retiringThisSeason = false;
+        p.retireAge = p.age + 1;
+        GameState.addLog(I18n.t('sim.playsOnLog', { name: p.name }), 'contract');
+        return { ok: true, moment: { type: 'playson', playerId: p.id } };   // the chat he has with you about it
+    },
+    // ---- Smooth talking: one morale bar goes to 70 and cannot fall below it for half a year (it may
+    // rise above). p.moraleHold = { dim: the absolute week it ends }.
+    SMOOTH_VALUE: 70,
+    SMOOTH_WEEKS: 26,
+    smoothLeft(p, dim) { return Math.max(0, ((p.moraleHold && p.moraleHold[dim]) || 0) - GameState.absWeek()); },
+    smoothBlock(p, dim) {
+        if (!p || !this.isClient(p) || !p.morale || p.moraleLock || p.morale[dim] == null) return 'no';
+        if (this.smoothLeft(p, dim) > 0) return 'active';
+        if (p.morale[dim] >= this.SMOOTH_VALUE) return 'high';
+        return this.prestigeItem('smooth') > 0 ? null : 'stock';
+    },
+    useSmoothTalk(p, dim) {
+        if (this.smoothBlock(p, dim) || !this._takeItem('smooth')) return { ok: false };
+        (p.moraleHold = p.moraleHold || {})[dim] = GameState.absWeek() + this.SMOOTH_WEEKS;
+        this.holdMorale(p);
+        if (p._badStreak) p._badStreak[dim] = 0;
+        // what he was complaining about is dealt with (the same test as the weekly pass, Sim._moraleCases)
+        const c = p.moraleCase;
+        if (c && c.dim === dim && !(c.from === 'wage' && p.morale.wage < MORALE.BAND_BAD)) {
+            p.moraleCase = null;
+            GameState.addLog(I18n.t('sim.resolvedEvent', { name: p.name }), 'contract');
+        }
+        return { ok: true };
+    },
+    // lift every held bar back to 70 and forget the holds that have run out (weekly: Sim._morale)
+    holdMorale(p) {
+        if (!p.moraleHold || !p.morale) return;
+        Object.keys(p.moraleHold).forEach(dim => {
+            if (this.smoothLeft(p, dim) > 0) p.morale[dim] = Math.max(p.morale[dim], this.SMOOTH_VALUE);
+            else delete p.moraleHold[dim];
+        });
+        if (!Object.keys(p.moraleHold).length) delete p.moraleHold;
     },
     // ---- Network bonus: a club where your relationship is 100 makes an offer, guaranteed. The role is
     // still what he'd honestly get there (a 40-rated player at a giant only ever gets a squad place).
@@ -1824,7 +1879,7 @@ const Agency = {
     // closes an open moraleCase if its promise matches one of the just-fulfilled types
     _checkPromiseKeptBondHook(p) {
         // a promise kept is the quiet backbone of a long relationship (see js/dialogue.js)
-        if (typeof Dialogue !== 'undefined') { Dialogue.addBond(p, 4, 'you kept your word'); if (Dialogue.notePromise) Dialogue.notePromise(p, true); }
+        if (typeof Dialogue !== 'undefined') { Dialogue.addBond(p, 4, 'keptWord'); if (Dialogue.notePromise) Dialogue.notePromise(p, true); }
     },
     _checkPromiseKept(p, fulfillTypes) {
         const c = p.moraleCase;

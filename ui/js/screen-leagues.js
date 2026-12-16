@@ -58,10 +58,47 @@ const LeaguesScreen = {
     setCupView(v, key) { (this.state.cupViews = this.state.cupViews || {})[key || this.state.tab] = v; this.renderSection(); },
     setEuComp(k) { this.state.euComp = k; Router.refresh(); },   // phases are synchronised across comps, so keep the current tab
     setEuMd(n) { this.state.euMd = n; this.renderSection(); },
-    // deep-link into this screen for a domestic division (used from the club page's competition link)
-    openFor(div) {
+    // deep-link into this screen for a domestic division (the club page's competition link): its table,
+    // or another of its views
+    openFor(div, view) {
         const country = (typeof divCountry === 'function') ? divCountry(div) : null;
-        if (country && COUNTRY_DIVS[country]) { this.state.country = country; this.state.division = div; this.state.tab = 'tables'; this.state.euAutoTab = true; }
+        if (country && COUNTRY_DIVS[country]) {
+            Object.assign(this.state, { country, division: div, tab: 'tables', euAutoTab: true, leagueView: view || 'table', leagueMd: null });
+        }
+        Router.closeSheet(); Router.go('leagues');
+    },
+    // where a cup lives: { country, key } (key: COUNTRY_CUPS / GameState.league)
+    cupOf(compId) {
+        for (const country of Object.keys(COUNTRY_CUPS)) {
+            const e = (COUNTRY_CUPS[country] || []).find(([k]) => this.CUP_KEY_COMP[k] === compId);
+            if (e) return { country, key: e[0] };
+        }
+        return null;
+    },
+    // Does this competition have a main page (its current season)? A play-off's is the division of the
+    // club that plays in it. Friendlies, youth games and the super cup have none.
+    hasPage(compId, clubId) {
+        const c = COMPETITIONS[compId]; if (!c) return false;
+        if (c.type === 'league') return !!(COUNTRY_DIVS[divCountry(compId)] || []).includes(compId);
+        if (c.type === 'cup') return !!this.cupOf(compId);
+        if (c.type === 'playoff') { const club = Clubs.getClubById(clubId); return !!club && this.hasPage(club.division); }
+        if (c.type === 'intl') return typeof IntlScreen !== 'undefined' && !!IntlScreen.entryConf(compId);
+        return c.type === 'cont';
+    },
+    // open any competition at its current season
+    openComp(compId, clubId) {
+        if (!this.hasPage(compId, clubId)) return;
+        const type = COMPETITIONS[compId].type;
+        if (type === 'league') return this.openFor(compId);
+        if (type === 'playoff') return this.openFor(Clubs.getClubById(clubId).division, 'po');
+        Router.closeSheet();
+        if (type === 'intl') return IntlScreen.openComp(compId);
+        if (type === 'cont') Object.assign(this.state, { country: 'Europe', euComp: compId, euAutoTab: true, euMd: null, tab: null });
+        else {
+            const w = this.cupOf(compId);
+            Object.assign(this.state, { country: w.country, tab: w.key, division: null, euAutoTab: true });
+            if (this.state.cupViews) delete this.state.cupViews[w.key];   // follow the live phase
+        }
         Router.go('leagues');
     },
     // lowercase per-country cup key (COUNTRY_CUPS / GameState.league) -> uppercase COMPETITIONS id
@@ -71,11 +108,11 @@ const LeaguesScreen = {
         coppaitalia: 'COPPA', coppacompagno: 'COPPACOMP', tacaportugal: 'TACAPT', segundataca: 'SEGTACA',
         belgiancup: 'BELCUP', notrecoupe: 'NOTRECOUPE', coupefrance: 'COUPEFR', coupenational: 'COUPENAT'
     },
-    // "<competition> history" button linking to the standalone winners/players history page
-    // atTop: above the content (a cup's rounds list is long, so its history link goes first)
-    compHistLink(compId, atTop) {
+    // "<competition> history" button linking to the standalone winners/players history page: the first
+    // thing under the tab row for every league, cup, European and international competition
+    compHistLink(compId) {
         if (!compId) return '';
-        return `<a class="gbtn" style="${atTop ? 'margin-bottom:var(--space-3)' : 'margin-top:var(--space-4)'}" href="${Router.link('comphist', compId)}"><i class="ti ti-history"></i>${I18n.t('leagues.compHistLink', { comp: compName(compId) })}</a>`;
+        return `<a class="gbtn" style="margin-bottom:var(--space-3)" href="${Router.link('comphist', compId)}"><i class="ti ti-history"></i>${I18n.t('leagues.compHistLink', { comp: compName(compId) })}</a>`;
     },
 
     renderSection() {
@@ -97,10 +134,10 @@ const LeaguesScreen = {
             if ((view === 'po' && !hasPo) || (view === 'ach' && !hasRec)) view = 'table';
             const vt = (k, label) => `<button class="tab ${view === k ? 'is-active' : ''}" onclick="LeaguesScreen.setLeagueView('${k}')">${label}</button>`;
             const toggle = `<div class="tab-bar" style="margin-bottom:var(--space-3);overflow-x:auto;white-space:nowrap">${vt('table', I18n.t('leagues.tableTab'))}${vt('fixtures', I18n.t('leagues.fixturesTab'))}${hasPo ? vt('po', I18n.t('leagues.playoffs')) : ''}${vt('stats', I18n.t('leagues.statsTab'))}${hasRec ? vt('ach', I18n.t('leagues.achTab') + this.countPill(LeagueRecords.counts(div).claimable)) : ''}</div>`;
-            body.innerHTML = `<select class="select-input" style="margin-bottom:var(--space-4)" onchange="LeaguesScreen.setDivision(this.value)">
+            body.innerHTML = `${this.compHistLink(div)}<select class="select-input" style="margin-bottom:var(--space-4)" onchange="LeaguesScreen.setDivision(this.value)">
                 ${divs.map(d => `<option value="${d}" ${div === d ? 'selected' : ''}>${COMPETITIONS[d].name}</option>`).join('')}</select>
                 ${toggle}
-                <div id="lgStandings">${view === 'fixtures' ? this.leagueFixtures(div) : view === 'stats' ? this.leagueStats(div) : view === 'po' ? this.divPlayoffs(div) : view === 'ach' ? this.leagueRecords(div) : this.standingsTable(div)}</div>${this.compHistLink(div)}`;
+                <div id="lgStandings">${view === 'fixtures' ? this.leagueFixtures(div) : view === 'stats' ? this.leagueStats(div) : view === 'po' ? this.divPlayoffs(div) : view === 'ach' ? this.leagueRecords(div) : this.standingsTable(div)}</div>`;
         } else {
             const key = tab, label = compName(this.CUP_KEY_COMP[tab]) || tab;
             const comp = GameState.league && GameState.league[key];
@@ -122,7 +159,7 @@ const LeaguesScreen = {
             const bodyHtml = view === 'bracket' ? this.cupBracket(C)
                 : view === 'groups' ? this.groupStage(key, label)
                 : hasGroups ? this.groupCupRounds(key, label) : this.knockoutCup(key, label);
-            body.innerHTML = this.compHistLink(this.CUP_KEY_COMP[key], true) + toggle + bodyHtml;
+            body.innerHTML = this.compHistLink(this.CUP_KEY_COMP[key]) + toggle + bodyHtml;
         }
     },
 
@@ -419,7 +456,7 @@ const LeaguesScreen = {
             <div class="lr-prog"><div class="lr-bar"><span style="width:${pct}%"></span></div>
             <span class="lr-progtxt">${I18n.t('lr.progress', { n: c.broken, total: c.total })}</span></div>
             <p class="lr-intro">${I18n.t(nat ? 'lr.introNat' : LR.isLeague(div) ? 'lr.intro' : 'lr.introComp')}</p>
-            ${claimIds.length > 1 && !full ? `<button class="btn btn--primary" style="width:100%;margin-top:var(--space-2)" onclick="LeaguesScreen.collectAllRecords('${div}')"><i class="ti ti-sparkles"></i>${I18n.t('lr.collectAll', { n: claimIds.length })}</button>` : ''}
+            ${claimIds.length > 1 ? `<button class="btn btn--primary" style="width:100%;margin-top:var(--space-2)" onclick="LeaguesScreen.collectAllRecords('${div}')"><i class="ti ti-sparkles"></i>${I18n.t('lr.collectAll', { n: claimIds.length })}</button>` : ''}
             ${claimIds.length && full ? `<p class="lr-full"><i class="ti ti-info-circle"></i> ${I18n.t('lr.fullHint', { cap: Agency.PRESTIGE_CAP })}</p>` : ''}
         </div>`;
         const row = (k, labelKey) => {
@@ -427,9 +464,11 @@ const LeaguesScreen = {
             const b = best[k], chaser = b && !(br && b.p.id === br.pid) ? b : null;
             const lines = [];
             if (br) {
-                // the record is now a client's: his number, and what the real one was
+                // the record is now a client's: his number, and what the real one was and who set it
+                // (when a names pack is imported): "Real-life record: 71 (A. Player)"
+                const realBy = rec.real > 0 ? LR.holderName(div, k) : null;
                 lines.push(`<span class="lr-who lr-who--held"><i class="ti ti-award"></i>${I18n.t('lr.heldBy', { name: UI.esc(br.name), season: GameState.seasonLabelFor(br.year) })}</span>`);
-                lines.push(`<span class="lr-real">${I18n.t('lr.realWas', { v: rec.real })}</span>`);
+                lines.push(`<span class="lr-real">${I18n.t('lr.realWas', { v: rec.real })}${realBy ? ` (${UI.esc(this.lrHolders(realBy))})` : ''}</span>`);
             } else if (rec.real === 0) {
                 // nobody has done it yet: whoever does it first sets the record
                 lines.push(`<span class="lr-real">${I18n.t('lr.zeroRecord')}</span>`);
@@ -445,7 +484,7 @@ const LeaguesScreen = {
             }
             const right = !br ? `<span class="lr-reward">+${LR.REWARD} <i class="ti ti-star"></i></span>`
                 : got ? `<span class="lr-done"><i class="ti ti-circle-check"></i>${I18n.t('lr.collected')}</span>`
-                : `<button class="lr-collect" ${full ? 'disabled' : ''} onclick="LeaguesScreen.collectRecord('${div}','${k}')">${I18n.t('lr.collect', { n: LR.REWARD })}</button>`;
+                : `<button class="lr-collect" onclick="LeaguesScreen.collectRecord('${div}','${k}')">${I18n.t('lr.collect', { n: LR.REWARD })}</button>`;
             const state = br ? (got ? ' lr-row--done' : ' lr-row--claim') : '';
             return `<div class="lr-row${state}">
                 <i class="ti ${this.LR_ICONS[k]} lr-ico"></i>
@@ -467,16 +506,26 @@ const LeaguesScreen = {
     // only #lgSection is redrawn, so the screen keeps its scroll position; the row turning to
     // "Collected" (and the Prestige count on the Reputation screen) is the feedback. A national team's
     // records sit on the Nation screen instead: Router.refresh redraws it where it was scrolled to.
-    collectRecord(div, key) {
-        const r = LeagueRecords.collect(div, key);
-        if (r.ok) { GameState.save(); if (typeof Sound !== 'undefined') Sound.play('cash'); }
-        this._redrawRecords(div);
-    },
-    collectAllRecords(div) {
+    // With reputation at its limit and Prestige at 5.0 a claim pays nothing: it asks first (_wasteSheet).
+    collectRecord(div, key, waste) { this._collect(div, [key], waste); },
+    // "Collect all" pays out what there is room for, then asks about the rest
+    collectAllRecords(div, waste) { this._collect(div, LeagueRecords.claimable(div).map(id => id.split(':')[1]), waste); },
+    _collect(div, keys, waste) {
+        const rest = [];
         let n = 0;
-        LeagueRecords.claimable(div).forEach(id => { if (LeagueRecords.collect(div, id.split(':')[1]).ok) n++; });
+        keys.forEach(k => { const r = LeagueRecords.collect(div, k, waste); if (r.ok) n++; else if (r.full) rest.push(k); });
         if (n) { GameState.save(); if (typeof Sound !== 'undefined') Sound.play('cash'); }
-        this._redrawRecords(div);
+        if (waste) Router.closeSheet();
+        if (n) this._redrawRecords(div);
+        if (rest.length) this._wasteSheet(div, rest);
+    },
+    _wasteSheet(div, keys) {
+        const n = keys.length * LeagueRecords.REWARD;
+        const go = keys.length > 1 ? `LeaguesScreen.collectAllRecords('${div}',true)` : `LeaguesScreen.collectRecord('${div}','${keys[0]}',true)`;
+        Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${I18n.t(keys.length > 1 ? 'lr.wasteN' : 'lr.waste', { n })}</div>
+            <p class="hint">${I18n.t('lr.wasteWhy', { cap: Agency.PRESTIGE_CAP })}</p>
+            <div class="flex-row" style="margin-top:var(--space-4)"><button class="btn btn--ghost" onclick="${go}">${I18n.t('lr.claim')}</button>
+            <button class="btn btn--primary" onclick="Router.closeSheet()">${I18n.t('common.cancel')}</button></div>`);
     },
     _redrawRecords(div) {
         if (LeagueRecords.isNation(div) || !document.getElementById('lgSection')) Router.refresh();
@@ -713,7 +762,7 @@ const LeaguesScreen = {
         const winner = (c.ko && c.ko.winner && !euHidden) ? `<div class="result ok" style="text-align:center;margin-bottom:var(--space-3)">${icon} ${I18n.t('leagues.euWinnerLine', { comp: (COMPETITIONS[comp] || {}).name, club: UI.clubName(c.ko.winner) })}</div>` : '';
         const tabs = this.euTabs(c);
         let stage = this.state.tab; if (!tabs.some(t => t[0] === stage)) stage = this.euDefaultTab(c);
-        return seasonNote + dd + winner + this.euStage(c, comp, stage) + this.compHistLink(comp);
+        return this.compHistLink(comp) + seasonNote + dd + winner + this.euStage(c, comp, stage);
     },
     euTabs(c) {
         const t = [];
@@ -1091,7 +1140,7 @@ const MatchView = {
         }
         const comps = comp ? [comp] : [...(this._idx[h + '|' + a] || [])];
         let cands = [];
-        comps.forEach(c => { cands = cands.concat(League.matchLogAll(c, h, a)); });
+        comps.forEach(c => { cands = cands.concat(League.matchLogAll(c, h, a).map(e => Object.assign(e, { comp: c }))); });
         if (hg != null) cands = cands.filter(e => e.hg === hg && e.ag === ag);
         if (!cands.length) return null;
         if (week != null) { const w = cands.filter(e => e.week === week); if (w.length) return w[0]; }
@@ -1154,7 +1203,7 @@ const MatchView = {
         const { m, side } = this._cur, e = m.entry;
         const nH = e.clients.filter(c => c.side === 'home').length, nA = e.clients.filter(c => c.side === 'away').length;
         const score = m.scoreText || `${m.hg}–${m.ag}`;
-        const meta = [m.label || (m.comp ? compName(m.comp) : ''), m.week ? I18n.t('leagues.wkShort') + ' ' + m.week : ''].filter(Boolean).join(' · ');
+        const meta = [this.compLabel(m.comp || e.comp, m.label, m.h), m.week ? I18n.t('leagues.wkShort') + ' ' + m.week : ''].filter(Boolean).join(' · ');
         return `<div class="sheet__title" style="text-align:center">${MatchView.esc(this.name(m, 'home'))} ${score} ${MatchView.esc(this.name(m, 'away'))}</div>
             ${meta ? `<p class="hint" style="margin:0 0 var(--space-3);text-align:center">${meta}</p>` : ''}
             <div class="section-label" style="margin-top:0">${I18n.t('nat.yourClientsGame')}</div>
@@ -1162,6 +1211,12 @@ const MatchView = {
                 <button onclick="MatchView.setSide('home')"><span class="mv-team">${MatchView.esc(this.name(m, 'home'))}</span><b class="mv-n">${nH}</b></button>
                 <button onclick="MatchView.setSide('away')"><span class="mv-team">${MatchView.esc(this.name(m, 'away'))}</span><b class="mv-n">${nA}</b></button></div>
             <div id="mvList">${this.listHTML()}</div>`;
+    },
+    // "Cup · Round 3" with the competition's name as a link to its main page (the rest stays text)
+    compLabel(compId, label, clubId) {
+        const name = compId ? compName(compId) : '', text = label || name;
+        const at = name && text.indexOf(name) === 0 ? name.length : text.length;
+        return compLink(compId, MatchView.esc(text.slice(0, at)), clubId) + MatchView.esc(text.slice(at));
     },
     setSide(side) {
         if (!this._cur) return;
@@ -1190,3 +1245,13 @@ const MatchView = {
     },
 };
 if (typeof window !== 'undefined') window.MatchView = MatchView;
+
+// A competition's name as a link to the competition itself, this season (LeaguesScreen.openComp). Plain
+// text when it has no page of its own. Its trophies link to its history instead (trophyLink, screen-intl.js).
+// clubId: whose play-offs, for a play-off match.
+function compLink(compId, html, clubId) {
+    if (!compId || !LeaguesScreen.hasPage(compId, clubId)) return html;
+    const club = clubId && COMPETITIONS[compId].type === 'playoff' ? `,'${UI.jsArg(clubId)}'` : '';
+    return `<a class="comp-link" href="#leagues" onclick="event.stopPropagation();LeaguesScreen.openComp('${UI.jsArg(compId)}'${club});return false">${html}</a>`;
+}
+if (typeof window !== 'undefined') window.compLink = compLink;

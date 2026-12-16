@@ -278,19 +278,21 @@ const LeagueRecords = {
         const ids = div ? this.keysOf(div).map(k => this.id(div, k)) : this.divisions().flatMap(d => this.keysOf(d).map(k => this.id(d, k)));
         return { total: ids.length, broken: ids.filter(id => s.broken[id]).length, claimable: ids.filter(id => s.broken[id] && !s.collected[id]).length };
     },
-    // nowhere for the reward to go (reputation at its limit, Prestige full): keep it waiting rather than lose it
+    // Nowhere at all for the reward to go: reputation at its limit AND Prestige at 5.0 (as shown, to two
+    // decimals). With any room left in either, a claim simply fills it up.
     prestigeFull() {
         if (typeof Agency === 'undefined' || !GameState.agency) return false;
-        const room = Math.max(0, Agency.repLimit() - (GameState.agency.reputation || 0));
-        return room + 1e-9 < this.REWARD && Agency.prestige() + (this.REWARD - room) > Agency.PRESTIGE_CAP + 1e-9;
+        return (GameState.agency.reputation || 0) > Agency.repLimit() - 0.005 && Agency.prestige() > Agency.PRESTIGE_CAP - 0.005;
     },
-    collect(div, key) {
+    // waste: claim it although the reward is lost (the player was warned, LeaguesScreen.collectRecord)
+    collect(div, key, waste) {
         const s = this.state(), id = this.id(div, key);
         if (!s.broken[id] || s.collected[id]) return { ok: false };
-        if (this.prestigeFull()) return { ok: false, full: true };
-        Agency.bumpRep(this.REWARD, 'record');
+        const full = this.prestigeFull();
+        if (full && !waste) return { ok: false, full: true };
+        if (!full) Agency.bumpRep(this.REWARD, 'record');
         s.collected[id] = true;
-        return { ok: true, reward: this.REWARD };
+        return { ok: true, reward: full ? 0 : this.REWARD };
     },
 
     // the weekly heads-up: one news line and one mail per record that changed hands
@@ -300,9 +302,12 @@ const LeagueRecords = {
             // a national team gets its own lines: the league ones put an article in front of the name
             // ("the record of the {league}"), which no country name takes in every language
             const nat = this.isNation(n.div), sfx = nat ? 'Nat' : '';
-            if (events) events.push({ type: 'info', text: I18n.t((n.first ? 'lr.event' : 'lr.eventNew') + sfx, vars) });
             const first = nat ? 'lr.mailBodyNat' : this.isLeague(n.div) ? 'lr.mailBody' : 'lr.mailBodyComp';
-            GameState.addMail({ kind: 'news', cat: 'general', subject: I18n.t('lr.mailSubj', vars), body: I18n.t(n.first ? first : 'lr.mailBodyNew' + sfx, vars), ttl: 8 });
+            const mail = { kind: 'news', cat: 'general', subject: I18n.t('lr.mailSubj', vars), body: I18n.t(n.first ? first : 'lr.mailBodyNew' + sfx, vars), ttl: 8 };
+            // he may have broken it in a final you have not watched yet: then it waits until you have
+            if (typeof Attend !== 'undefined' && Attend.holdMail(mail, n.p.id)) return;
+            if (events) events.push({ type: 'info', text: I18n.t((n.first ? 'lr.event' : 'lr.eventNew') + sfx, vars) });
+            GameState.addMail(mail);
         });
     },
 

@@ -53,7 +53,7 @@ const ClubScreen = {
             const full = compName(h.division), short = (COMPETITIONS[h.division] || {}).short || full;
             const pillChars = trs.reduce((n, t) => n + String((COMPETITIONS[t] || {}).short || t).length + 4, 0);
             const league = (trs.length && full.length + pillChars > this.ROW_CHARS) ? short : full;
-            return `<div class="frow${cls}"><span class="frow__k">${GameState.seasonLabelFor(h.year)} · <span class="ch-league" title="${UI.esc(full)}">${UI.esc(league)}</span></span><span class="frow__v">${troph}<span class="ch-pos${mv ? ' ch-' + mv : ''}">${h.position === 1 ? '🥇 ' : ''}${UI.ordinal(h.position)}</span></span></div>`;
+            return `<div class="frow${cls}"><span class="frow__k">${GameState.seasonLabelFor(h.year)} · <span class="ch-league" title="${UI.esc(full)}">${compLink(h.division, UI.esc(league))}</span></span><span class="frow__v">${troph}<span class="ch-pos${mv ? ' ch-' + mv : ''}">${h.position === 1 ? '🥇 ' : ''}${UI.ordinal(h.position)}</span></span></div>`;
         }).join('')
             : `<p class="muted">${I18n.t('club.noSeasons')}</p>`;
         const euBestHTML = this.europeBestHTML(clubId);
@@ -215,7 +215,7 @@ const ClubScreen = {
         if (!list.length) return `<p class="muted">${I18n.t('club.noFixtures')}</p>`;
         const lk = id => id === clubId ? `<b style="color:var(--text)">${UI.esc(UI.clubName(id))}</b>` : `<a href="${Router.link('clubs', id)}" style="color:inherit">${UI.esc(UI.clubName(id))}</a>`;
         const rows = list.map(f => {
-            const meta = `<div class="cf-meta">${f.week ? I18n.t('leagues.wkShort') + ' ' + f.week + ' · ' : ''}${UI.esc(f.label || '')}</div>`;
+            const meta = `<div class="cf-meta">${f.week ? I18n.t('leagues.wkShort') + ' ' + f.week + ' · ' : ''}${MatchView.compLabel(f.comp || 'PO', f.label || '', clubId)}</div>`;
             if (f.group) return `<div class="cf-item">${meta}<div class="frow"><span class="frow__k">${I18n.t('leagues.groupN', { n: f.group.n })}</span><span class="frow__v">${UI.ordinal(f.group.pos)} · ${f.group.played}p · ${f.group.pts}pts</span></div></div>`;
             const played = f.hg != null;
             const res = played ? (f.h === clubId ? f.hg - f.ag : f.ag - f.hg) : null;
@@ -270,7 +270,8 @@ const ClubScreen = {
             const ic = (typeof europeTrophyIcon === 'function' && europeTrophyIcon(k)) || '';
             const stage = (typeof Europe !== 'undefined' && Europe.stageLabel(b.stage)) || labels[b.stage] || I18n.t('club.reached');
             const won = b.stage >= 7;
-            return `<div class="frow"><span class="frow__k">${ic}${compName(k)}</span><span class="frow__v"${won ? ' style="color:var(--gold)"' : ''}>${stage}${b.year != null ? ` <span class="muted">· ${GameState.seasonLabelFor(b.year)}</span>` : ''}</span></div>`;
+            // the name opens the competition, its trophy (and a title won) its history
+            return `<div class="frow"><span class="frow__k"><span style="margin-right:6px">${trophyLink(k, ic)}</span>${compLink(k, compName(k))}</span><span class="frow__v"${won ? ' style="color:var(--gold)"' : ''}>${won ? trophyLink(k, stage) : stage}${b.year != null ? ` <span class="muted">· ${GameState.seasonLabelFor(b.year)}</span>` : ''}</span></div>`;
         }).join('');
         if (!rows) return '';
         return `<div class="section-label">${I18n.t('club.bestEurope')}</div><div class="fcard" style="margin-top:var(--space-2)">${rows}</div>`;

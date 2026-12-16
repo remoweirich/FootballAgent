@@ -84,9 +84,9 @@ const t = JSON.parse(run(`var p = GameState.players.find(function (x) { return x
     LeaguesScreen.state = LeaguesScreen.state || {}; IntlScreen.openComp('INTL_COPA');
     var mail = { id: 'm1', kind: 'news', cat: 'callup', read: false, subject: 'International call-ups: 2 of your clients', body: '' }; GameState.inbox.unshift(mail);
     var att = Home.needsAttention(); GameState.inbox.shift();
-    return JSON.stringify({ club: hon.indexOf('href="#comphist/PREM"') >= 0, intl: ih.indexOf("IntlScreen.openComp('INTL_EURO')") >= 0, nat: nat.indexOf("IntlScreen.openComp('INTL_WC')") >= 0,
+    return JSON.stringify({ club: hon.indexOf('href="#comphist/PREM"') >= 0, intl: ih.indexOf('href="#comphist/INTL_EURO"') >= 0, nat: nat.indexOf("LeaguesScreen.openComp('INTL_WC')") >= 0 && nat.indexOf('href="#comphist/INTL_WC"') >= 0,
         open: [LeaguesScreen.state.country, IntlScreen.state.conf].join(), attn: att.some(function (a) { return a.title === 'International call-ups'; }) });`));
-check('trophies link to their competition (club: history page; international: Competitions > International)', t.club && t.intl && t.nat && t.open === 'International,CONMEBOL', JSON.stringify(t));
+check('trophies link to their competition\'s history, competition names to the competition itself', t.club && t.intl && t.nat && t.open === 'International,CONMEBOL', JSON.stringify(t));
 check('an unread call-up mail is under Needs attention', t.attn);
 check('no undefined / NaN anywhere', !r.raw);
 if (r.rec !== 'n/a') check('agency records: most caps / international goals', r.rec.length >= 1, JSON.stringify(r.rec));

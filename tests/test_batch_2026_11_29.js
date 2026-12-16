@@ -158,7 +158,8 @@ check('club season list: each trophy is a labelled pill; with several, the leagu
   sb.Router = { register() {}, link: (a, b) => '#' + a + '/' + b };
   vm.runInContext(fs.readFileSync(root + 'ui/js/shim.js', 'utf8'), sb, { filename: 'shim.js' });
   vm.runInContext(fs.readFileSync(root + 'ui/js/screen-clients.js', 'utf8'), sb, { filename: 'screen-clients.js' });   // PlayerTable
-  vm.runInContext(fs.readFileSync(root + 'ui/js/screen-club.js', 'utf8'), sb, { filename: 'screen-club.js' });
+  for (const f of ['screen-leagues.js', 'screen-intl.js', 'screen-club.js'])   // compLink, trophyLink
+    vm.runInContext(fs.readFileSync(root + 'ui/js/' + f, 'utf8'), sb, { filename: f });
   return run(`
     var c = Clubs.allClubs.find(function (x) { return x.division === 'BUNDES'; }), y = GameState.seasonStartYear - 1;
     GameState.clubHistory[c.id] = [{ year: y - 1, division: 'BUNDES', position: 3, trophies: ['DFB'] }, { year: y, division: 'BUNDES', position: 1, trophies: ['BUNDES', 'DFB', 'UCL'] }];
@@ -167,7 +168,7 @@ check('club season list: each trophy is a labelled pill; with several, the leagu
     var treble = rows.find(function (r) { return r.indexOf('ch-tr--ucl') >= 0; }) || '', single = rows.find(function (r) { return r.indexOf('ch-tr--cup') >= 0 && r.indexOf('ch-tr--ucl') < 0; }) || '';
     var pills = (treble.match(/class="ch-tr /g) || []).length;
     return pills === 3 && treble.indexOf('>' + COMPETITIONS.UCL.short + '<') >= 0 && treble.indexOf('>' + COMPETITIONS.DFB.short + '<') >= 0
-      && treble.indexOf('ch-league" title="' + compName('BUNDES') + '">' + COMPETITIONS.BUNDES.short + '<') >= 0
+      && new RegExp('ch-league" title="' + compName('BUNDES') + '"><a class="comp-link"[^>]*>' + COMPETITIONS.BUNDES.short + '<').test(treble)
       && single.indexOf('>' + compName('BUNDES') + '<') >= 0;`);
 })() === true);
 

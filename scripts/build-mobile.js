@@ -15,7 +15,7 @@ const ENGINE_FILES = [
     'i18n.js', 'i18n-en.js', 'i18n-de.js', 'i18n-es.js', 'i18n-fr.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-nl.js',
     'names-data.js', 'clubs.js', 'players.js', 'storage.js', 'game-state.js',
     'upgrades.js', 'scouting.js', 'league.js', 'europe-data.js', 'europe.js', 'nations.js', 'intl-config.js', 'internationals.js', 'intl-americas.js', 'intl-caf.js', 'intl-afc.js', 'intl-history.js', 'intl-callups.js', 'intl-schedule.js', 'intl-editions.js', 'scouts.js', 'world-ext.js', 'agency.js', 'achievements.js', 'league-records-data.js', 'intl-records-data.js', 'nt-records-data.js', 'league-records.js', 'badges.js', 'injuries-data.js', 'season-review.js', 'simulation.js', 'save-file.js',
-    'live-sim-data.js', 'live-sim-data-de.js', 'live-sim-data-es.js', 'live-sim-data-fr.js', 'live-sim-data-pt.js', 'live-sim-data-it.js', 'live-sim-data-nl.js', 'live-sim.js', 'attend.js', 'personality-data.js', 'dialogue-data.js', 'dialogue-data-de.js', 'dialogue-data-es.js', 'dialogue-data-fr.js', 'dialogue-data-pt.js', 'dialogue-data-it.js', 'dialogue-data-nl.js', 'dialogue.js'
+    'live-sim-data.js', 'live-sim-data-de.js', 'live-sim-data-es.js', 'live-sim-data-fr.js', 'live-sim-data-pt.js', 'live-sim-data-it.js', 'live-sim-data-nl.js', 'live-sim.js', 'attend.js', 'personality-data.js', 'dialogue-data.js', 'dialogue-data-de.js', 'dialogue-data-es.js', 'dialogue-data-fr.js', 'dialogue-data-pt.js', 'dialogue-data-it.js', 'dialogue-data-nl.js', 'rivalries-data.js', 'dialogue.js'
 ];
 const UI_JS_FILES = [
     'prefs.js',

@@ -773,6 +773,7 @@ const AttendOverview = {
             LiveView.show(m, function () {
                 Attend.watch(i); GameState.save();
                 Router.go('attendfinals');   // rebuild the shell and land back on the overview
+                if (typeof Home !== 'undefined' && Home.momentsAfterFinal) Home.momentsAfterFinal();   // now he can talk about it
             });
         };
         // a word with your man in the dressing room first (calm him, fire him up, or promise a

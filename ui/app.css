@@ -95,6 +95,8 @@ button { font-family: inherit; }
 .pr-item > .ti { font-size: 18px; color: var(--gold); width: 22px; text-align: center; }
 .pr-shop { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: .5px solid var(--line-faint); }
 .pr-shop:last-child { border-bottom: none; }
+/* Morale tab: each bar opens its sheet (Smooth talking) */
+.morale-row { margin-bottom: 15px; cursor: pointer; }
 /* League Achievements tab: real-life records for clients to break (LeaguesScreen.leagueRecords) */
 .lr-head { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px 14px; }
 .lr-prog { display: flex; align-items: center; gap: 10px; }
@@ -120,7 +122,7 @@ button { font-family: inherit; }
 .lr-mini span { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
 .lr-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .lr-target { font-size: var(--fs-lg); font-weight: var(--weight-bold); color: var(--text); font-variant-numeric: tabular-nums; line-height: 1; }
-.lr-row--done .lr-target { color: var(--text-dim); text-decoration: line-through; }
+.lr-row--done .lr-target { color: var(--text-dim); }   /* the client's number IS the record now: never struck through */
 .lr-reward { font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; }
 .lr-done { font-size: var(--fs-xs); color: var(--state-good); white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; }
 .lr-collect { background: var(--gold); border: none; color: #1a1406; border-radius: 999px; padding: 5px 11px; font: inherit; font-size: var(--fs-xs); font-weight: var(--weight-semibold); cursor: pointer; white-space: nowrap; }
@@ -315,6 +317,8 @@ button { font-family: inherit; }
 .stint-comps .comp-row { padding-left: var(--space-5); }
 .hist-sym { font-size: 10px; }
 .hist-link { color: var(--text-bright); text-decoration: none; }
+/* a competition's name that opens the competition (compLink, screen-leagues.js) */
+.comp-link { color: var(--info-text); text-decoration: underline; text-underline-offset: 2px; }
 /* Career table (player card > History): fixed columns, the header once, every row two lines tall */
 .hist-table { padding: var(--space-2) var(--space-3); }
 .ht-row { display: grid; grid-template-columns: 38px minmax(0, 1fr) 26px 22px 22px 15px 15px 32px; column-gap: 4px; align-items: center; font-size: var(--fs-sm); color: var(--text-secondary); }

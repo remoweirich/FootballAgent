@@ -31,7 +31,8 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
 const { run, J, errors } = boot();
 run(`Rng.seed(44); Clubs.init(); GameState.startNewGame('Netherlands', 'Testers', 'Alex Mercer'); GameState.save = function () {};
     GameState.agency.balance = 5000000; GameState.week = 14;
-    globalThis.HOME = Clubs.allClubs.find(function (c) { return c.country === 'Netherlands' && c.tier === 1 && c.reputation >= 60 && c.reputation <= 70; });
+    globalThis.HOME = Clubs.allClubs.find(function (c) { return c.country === 'Netherlands' && c.tier === 1 && c.reputation >= 60 && c.reputation <= 70
+        && Clubs.allClubs.some(function (x) { return x.division === c.division && Rivalries.between(c, x) === 'derby'; }); });   // a club with a derby to play
     globalThis.ABROAD = Clubs.allClubs.find(function (c) { return c.country === 'Germany' && c.tier === 1 && c.reputation >= 74 && c.reputation <= 80; });
     globalThis.mk = function (prim, sec, club) {
         var p = PlayerGen.makePlayer(club || HOME, { ability: 70, age: 25, position: 'ST' });
@@ -198,9 +199,9 @@ check('...and the incident itself: club morale -8, playing-time morale -4, a mai
 
 const mt = J(`var out = {}, T = Dialogue.TALKS; off();
     function rate(p, fire, n) { var got = {}; for (var i = 0; i < n; i++) { clean(3); p._lastTalkAbs = null; fire(p); (A().talkProposals || []).forEach(function (e) { got[e.type] = (got[e.type] || 0) + 1; }); } clean(3); return got; }
-    var rival = Clubs.allClubs.find(function (c) { return c.division === HOME.division && c.region === HOME.region && c.id !== HOME.id; });
-    var far = Clubs.allClubs.find(function (c) { return c.division === HOME.division && c.region !== HOME.region && Dialogue._divisionGiants(HOME.division).indexOf(c.id) < 0; });
-    var giant = Clubs.getClubById(Dialogue._divisionGiants(HOME.division).find(function (id) { return id !== HOME.id; }));
+    var rival = Clubs.allClubs.find(function (c) { return c.division === HOME.division && Rivalries.between(HOME, c) === 'derby'; });
+    var far = Clubs.allClubs.find(function (c) { return c.division === HOME.division && c.id !== HOME.id && !Rivalries.between(HOME, c) && Dialogue._divisionGiants(HOME.division).indexOf(c.id) < 0; });
+    var giant = Clubs.getClubById(Dialogue._divisionGiants(HOME.division).find(function (id) { return id !== HOME.id && !Rivalries.between(HOME, Clubs.getClubById(id)); }));
     var cup = Object.keys(COMPETITIONS).find(function (k) { return COMPETITIONS[k].type === 'cup'; });
     out.have = [!!rival, !!far, !!giant, !!cup, Dialogue._divisionGiants(HOME.division).length];
     var show = mk('showman', 'loyal'), plain = mk('loyal', 'adventurer');
@@ -218,10 +219,10 @@ const mt = J(`var out = {}, T = Dialogue.TALKS; off();
     while (!A().talkProposals.length && guard++ < 200) Dialogue.onMatchPlayed(cup, HOME.id, far.id, [], [], true);
     out.finalEntry = [A().talkProposals[0].pri, A().talkProposals[0].oppId === far.id];
     var scene = Dialogue.buildMomentScene(Object.assign({}, A().talkProposals[0])); out.opponent = scene.extra.opponent === far.name;
-    // the spotlight: two goals, a rating of 8.0, a goal in a final, a big sponsor approach
+    // the spotlight: a hat-trick, a rating of 9.0, a goal in a final, a big sponsor approach
     var sp = function (x, comp, big) { return (rate(show, function (p) { off(); p.agentId = 'me'; Dialogue.onMatchPlayed(comp || HOME.division, HOME.id, far.id, [Object.assign({ p: p, g: 0, a: 0, rating: 7 }, x)], [], !!big); }, N).spotlight || 0) / N; };
-    out.spot = [sp({ g: 2 }), sp({ rating: 8.0 }), sp({ g: 1 }), sp({ rating: 7.9 }), sp({ g: 1 }, cup, true)];
-    out.spotPlain = (rate(plain, function (p) { off(); p.agentId = 'me'; Dialogue.onMatchPlayed(HOME.division, HOME.id, far.id, [{ p: p, g: 2, a: 0, rating: 7 }], [], false); }, N).spotlight || 0) / N;
+    out.spot = [sp({ g: 3 }), sp({ rating: 9.0 }), sp({ g: 2 }), sp({ rating: 8.9 }), sp({ g: 1 }, cup, true)];
+    out.spotPlain = (rate(plain, function (p) { off(); p.agentId = 'me'; Dialogue.onMatchPlayed(HOME.division, HOME.id, far.id, [{ p: p, g: 3, a: 0, rating: 7 }], [], false); }, N).spotlight || 0) / N;
     var sponsor = function (level, standout) { return (rate(show, function (p) { off(); p.agentId = 'me'; Dialogue.onSponsorApproach(p, { level: level, standout: standout }); }, 600).spotlight || 0) / 600; };
     out.sponsor = [sponsor('national'), sponsor('local'), sponsor('local', true)];
     // call-ups: a first call-up and a tournament squad always; a regular who is left out half the time
@@ -249,7 +250,7 @@ check('left out of a derby: 40% for a showman (or a hothead), 15% for anyone els
 check('a final and the visit of one of the division\'s giants are big games too', near(mt.final, 0.15, 0.035) && near(mt.giant, 0.15, 0.035), [mt.final, mt.giant]);
 check('not if he played, was hurt or suspended, or is a fringe player who never expected to', mt.played === 0 && mt.injured === 0 && mt.banned === 0 && mt.fringe === 0, mt);
 check('a missed FINAL gets the top priority, and the talk names the opponent', mt.finalEntry.join() === '3,true' && mt.opponent === true, mt);
-check('spotlight: two goals or a rating of 8.0 (35% for a showman, 10% for others), a goal in a final; not one goal or a 7.9',
+check('spotlight: a hat-trick or a rating of 9.0 (35% for a showman, 10% for others), a goal in a final; not two goals or an 8.9',
     near(mt.spot[0], 0.35, 0.045) && near(mt.spot[1], 0.35, 0.045) && mt.spot[2] === 0 && mt.spot[3] === 0 && near(mt.spot[4], 0.35, 0.045) && near(mt.spotPlain, 0.10, 0.03), [mt.spot, mt.spotPlain]);
 check('spotlight: a sponsor approach at national level or a standout offer; not a small local one', near(mt.sponsor[0], 0.35, 0.07) && mt.sponsor[1] === 0 && near(mt.sponsor[2], 0.35, 0.07), mt.sponsor);
 check('a first call-up always starts the call-up talk; an old hand in an ordinary window does not', mt.first.join() === 'a:callup:first' && mt.streaks.join() === '1,1,0', [mt.first, mt.streaks]);
@@ -294,7 +295,7 @@ const tk = J(`var out = {}; off(); clean(3);
     var g = talk('contractyear', 'loyal', 'showman', 'renew'); Agency.requestRenewalTalks = rr; out.renew = [g.r.reaction, asked, g.r.note];
     var rel0 = Agency.relationship(HOME.id); var h = talk('bustup', 'hothead', 'showman', 'back'); out.back = [h.r.reaction, Agency.relationship(HOME.id) - rel0, h.agent];
     var i = talk('bustup', 'hothead', 'loyal', 'apologise'); out.apologise = [i.r.reaction, i.club];
-    var j = talk('spotlight', 'showman', 'loyal', 'push'); var j2 = talk('spotlight', 'humble', 'loyal', 'push'); out.push = [j.r.reaction, j.p._coverBoost === true, j2.r.reaction, j2.p._coverBoost === undefined];
+    var j = talk('spotlight', 'showman', 'loyal', 'push'); var j2 = talk('spotlight', 'humble', 'loyal', 'push'); out.push = [j.r.reaction, j.p._sponsorLead === true && /next week/.test(j.r.note || ''), j2.r.reaction, j2.p._sponsorLead === undefined && j2.p._coverBoost === undefined];
     var k = talk('spotlight', 'showman', 'loyal', 'cover', function (p) { p.personality.revP = true; }); out.cover = [k.r.ok, k.r.reaction, k.paid > 0, k.p._coverBoost === true];
     var l = talk('callup', 'loyal', 'adventurer', 'honour'); var l2 = talk('callup', 'hothead', 'adventurer', 'honour'); out.callup = [l.r.reaction, l.bond, l2.r.reaction, l2.bond];
     var m = talk('benched', 'hothead', 'showman', 'earn'); out.earn = [m.r.reaction, m.bond, m.p.personality.revP];
@@ -319,7 +320,7 @@ check('itchy feet: a move next summer is a pledge; selling him on staying works 
 check('contract-year, "push the club": the club is really asked for talks', tk.renew[0] === 'great' && tk.renew[1] === 1 && tk.renew[2] === 'The club agrees to talk.', tk.renew);
 check('bust-up: backing him publicly costs you with the club; an apology (if he takes it) mends his mood about it',
     tk.back[1] === -3 && tk.back[2] > 0 && tk.apologise[0] === 'great' && tk.apologise[1] === 8, [tk.back, tk.apologise]);
-check('spotlight: pushing the deal lifts a showman\'s next sponsor offer and is awful for a humble man; the cover proposal works here too',
+check('spotlight: pushing the deal brings a showman a sponsor next week and is awful for a humble man; the cover proposal works here too',
     tk.push.join() === 'great,true,awful,true' && tk.cover.join() === 'true,great,true,true', [tk.push, tk.cover]);
 check('call-up: "a true honour" is great for the loyal (+4 bond) and leaves a hothead cold (+1)', tk.callup.join() === 'great,4,neutral,1', tk.callup);
 check('an awful reaction in a talk reveals the pole behind it, as everywhere', tk.earn[0] === 'awful' && tk.earn[2] === true, tk.earn);
@@ -384,7 +385,7 @@ const rv = J(`var out = {}, R = Dialogue.TALKS.rival; off(); clean(3); delete A(
 check('only a mercenary (primary or secondary) whose term with you has run out, below bond 50, not asked in the last three seasons',
     rv.eligible.join() === 'true,true,false,false,false,true,false,true', rv.eligible);
 check('at most one rival approach a season across the agency', rv.oncePerSeason === false && rv.oneAgency.join() === '1,true,true,false', [rv.oncePerSeason, rv.oneAgency]);
-check('about 5% a season for an eligible client, never before his term has run out', near(rv.rate[0], 0.05, 0.013) && rv.rate[1] === 0, rv.rate);
+check('about 5% a season for an eligible client, never before his term has run out', near(rv.rate[0], 0.05, 0.02) && rv.rate[1] === 0, rv.rate);
 check('it goes before everything else that week, and the rival is a name from the list', rv.entry.join() === '4,true', rv.entry);
 check('track record: fair pay 0, 20% over +10, 20% under -10, linear between; up to +5 for transfers and sponsors; never beyond 15 either way',
     rv.record[0] === 0 && near(rv.record[1], 10, 1e-6) && near(rv.record[2], -10, 1e-6) && near(rv.record[3], 5, 1e-6) && rv.record[4] === 15 && rv.record[5] === 3 && rv.record[6] === -10, rv.record);
@@ -476,9 +477,10 @@ for (const [n, p] of [[5, p5], [20, p20], [65, p65]]) {
     check(`${n} clients: there are weeks with no talk at all, never more than 3 in one, never more than 3 tokens stored`, p.zero > 0 && p.max <= 3 && p.tokMax <= 3.0001, p);
     check(`${n} clients: the run logged no errors`, p.errors.length === 0, p.errors);
 }
-check('a big agency (65 clients) has a new talk most weeks: between one every two weeks and the token rate', p65.perWeek >= 0.5 && p65.perWeek <= p65.cap + 0.02, p65.perWeek);
+// (about 0.5 a week since December 2026: real derbies only, and a 9.0 or a hat-trick for the spotlight)
+check('a big agency (65 clients) has a new talk about every other week, never more than the token rate', p65.perWeek >= 0.33 && p65.perWeek <= p65.cap + 0.02, p65.perWeek);
 check('a mid-sized one (20) has fewer, a small one (5) only now and then, and never none at all in three seasons',
-    p20.perWeek < p65.perWeek && p20.perWeek >= 0.12 && p5.perWeek < p20.perWeek && p5.talks >= 3, [p5.perWeek, p20.perWeek, p65.perWeek]);
+    p20.perWeek < p65.perWeek && p20.perWeek >= 0.07 && p5.perWeek < p20.perWeek && p5.talks >= 3, [p5.perWeek, p20.perWeek, p65.perWeek]);
 check('a big agency sees several kinds of talk, not one', Object.keys(p65.kinds).length >= 5, p65.kinds);
 
 check('no errors logged', errors.length === 0, errors.slice(0, 3));

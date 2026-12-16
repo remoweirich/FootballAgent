@@ -66,7 +66,7 @@ const NationScreen = {
     },
     overviewHTML(nid) {
         let html = '';
-        // titles (each one links to its competition)
+        // titles (each one links to its competition's history)
         const T = this.titles(nid);
         html += `<div class="section-label">${I18n.t('nat.titles')}</div>` + (T.length
             ? `<div class="chip-row" style="margin:var(--space-2) 0 var(--space-3)">${T.map(t => trophyLink(t.comp, `<span class="pill pill--gold"><i class="ti ti-trophy" style="font-size:13px"></i>${compName(t.comp)}${t.n > 1 ? ' ×' + t.n : ''}</span>`)).join('')}</div>`
@@ -74,11 +74,11 @@ const NationScreen = {
         // best ever
         const best = this.bestEver(nid);
         if (best.length) html += `<div class="section-label">${I18n.t('nat.bestEver')}</div><div class="fcard" style="margin-top:var(--space-2)">${best.map(b =>
-            `<div class="frow"><span class="frow__k">${trophyLink(b.comp, compName(b.comp))}</span><span class="frow__v"${b.stage === 'W' ? ' style="color:var(--gold)"' : ''}>${this.stageName(b.stage)}${b.years.length > 1 ? ' ×' + b.years.length : ''} <span class="muted">· ${b.years.slice(0, 3).join(', ')}${b.years.length > 3 ? ' …' : ''}</span></span></div>`).join('')}</div>`;
+            `<div class="frow"><span class="frow__k">${compLink(b.comp, compName(b.comp))}</span><span class="frow__v"${b.stage === 'W' ? ' style="color:var(--gold)"' : ''}>${b.stage === 'W' ? trophyLink(b.comp, this.stageName(b.stage)) : this.stageName(b.stage)}${b.years.length > 1 ? ' ×' + b.years.length : ''} <span class="muted">· ${b.years.slice(0, 3).join(', ')}${b.years.length > 3 ? ' …' : ''}</span></span></div>`).join('')}</div>`;
         // past performances: every tournament, and every Nations League edition with its league and position
         const past = this.pastPerformances(nid);
         html += `<div class="section-label" style="margin-top:var(--space-4)">${I18n.t('nat.past')}</div>` + (past.length
-            ? `<div class="fcard" style="margin-top:var(--space-2);max-height:300px;overflow-y:auto">${past.map(r => `<div class="frow"><span class="frow__k">${trophyLink(r.comp, compName(r.comp))} ${r.label}</span><span class="frow__v"${r.won ? ' style="color:var(--gold)"' : ''}>${r.won ? '🏆 ' : ''}${r.text}</span></div>`).join('')}</div>`
+            ? `<div class="fcard" style="margin-top:var(--space-2);max-height:300px;overflow-y:auto">${past.map(r => `<div class="frow"><span class="frow__k">${compLink(r.comp, compName(r.comp))} ${r.label}</span><span class="frow__v"${r.won ? ' style="color:var(--gold)"' : ''}>${r.won ? trophyLink(r.comp, '🏆') + ' ' : ''}${r.text}</span></div>`).join('')}</div>`
             : `<p class="muted">${I18n.t('nat.noPast')}</p>`);
         return html;
     },
@@ -150,7 +150,7 @@ const NationScreen = {
         const up = Internationals.nationSchedule ? Internationals.nationSchedule(nid) : [];
         const list = Internationals.nationResults(nid);
         if (!list.length && !up.length) return `<p class="muted">${I18n.t('nat.noMatches')}</p>`;
-        const meta = r => `<span class="muted" style="font-size:var(--fs-xs)">${GameState.seasonLabelFor(r.season)} · ${I18n.t('leagues.wkShort')} ${r.week} · <a href="#leagues" onclick="event.stopPropagation();IntlScreen.openComp('${r.comp}');return false" style="color:var(--info-text);text-decoration:underline;text-underline-offset:2px">${(COMPETITIONS[r.comp] || {}).short || compName(r.comp)}</a> · ${I18n.t('nat.venue.' + r.venue)}</span>`;
+        const meta = r => `<span class="muted" style="font-size:var(--fs-xs)">${GameState.seasonLabelFor(r.season)} · ${I18n.t('leagues.wkShort')} ${r.week} · ${compLink(r.comp, (COMPETITIONS[r.comp] || {}).short || compName(r.comp))} · ${I18n.t('nat.venue.' + r.venue)}</span>`;
         let html = '';
         if (up.length) html += `<div class="section-label">${I18n.t('nat.upcoming')}</div><div class="fcard">${up.map(r => `<div class="frow" style="gap:8px"><span class="frow__k" style="min-width:0">${meta(r)}<br>${IntlScreen.nation(r.opp)}</span><span class="frow__v muted" style="white-space:nowrap">${I18n.t('leagues.toCome')}</span></div>`).join('')}</div>`;
         let lastSeason = null;
@@ -177,7 +177,7 @@ const NationScreen = {
         const season = Math.floor((L - 3) / 52); let wk = L - season * 52; if (wk > 52) wk -= 52;
         const entry = MatchView.intlEntry(e[1], e[2], wk, season); if (!entry) return;
         const tg = e[8], tag = typeof tg === 'string' && tg !== 'e' ? ` (${I18n.t('leagues.pens')} ${tg.replace('-', '–')})` : tg === 'e' ? ` (${I18n.t('leagues.etTag')})` : '';
-        const i = MatchView._reg1({ intl: true, h: e[1], a: e[2], hg: e[3], ag: e[4], week: wk, season, label: compName(Internationals._compOf(e[5])) + ' · ' + GameState.seasonLabelFor(season), scoreText: `${e[3]}–${e[4]}${tag}`, entry });
+        const i = MatchView._reg1({ intl: true, h: e[1], a: e[2], hg: e[3], ag: e[4], week: wk, season, comp: Internationals._compOf(e[5]), label: compName(Internationals._compOf(e[5])) + ' · ' + GameState.seasonLabelFor(season), scoreText: `${e[3]}–${e[4]}${tag}`, entry });
         MatchView.open(i, e[1] === nid ? 'home' : 'away');
     },
     setTab(nid, t) { this.state.tab = t; Router.refresh(); },

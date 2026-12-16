@@ -110,7 +110,7 @@ const ClientDetail = {
                 : gate.code === 'age' ? ''
                     : `<div class="result info">${gate.reason}</div>`;
         }
-        return `${statusRow}
+        return `${statusRow}${mine ? this.retireCard(p) : ''}
             <div class="info-grid">
                 <div class="info"><span>${I18n.t('cd.wage')}</span><b>${this.wageText(p)}</b></div>
                 <div class="info"><span>${I18n.t('cd.role')}</span><b>${roleName(p)}</b></div>
@@ -127,6 +127,34 @@ const ClientDetail = {
                 <div class="stat"><span class="stat__value">${UI.ratingText(tot.avg)}</span><span class="stat__label">${I18n.t('cd.stat.avg')}</span></div>
             </div>
             ${offerHtml}${actions}`;
+    },
+    // He has announced his retirement: what that means, and "Postpone retirement" (Prestige shop)
+    retireCard(p) {
+        if (!p.retiringThisSeason || p.archived) return '';
+        const why = Agency.postponeBlock(p), n = Agency.prestigeItem('postpone');
+        const act = !why ? `<button class="btn btn--primary btn--sm" style="margin-top:var(--space-3)" onclick="ClientDetail.openPostpone('${UI.jsArg(p.id)}')"><i class="ti ti-run"></i>${I18n.t('cd.postpone.btn', { n })}</button>`
+            : why === 'stock' ? `<a class="hint" style="display:block;margin-top:var(--space-2);color:var(--info-text)" href="#reputation">${I18n.t('cd.postpone.shop')}</a>`
+            : `<div class="hint" style="margin-top:var(--space-2)">${I18n.t('cd.postpone.used', { n: Agency.POSTPONE_MAX })}</div>`;
+        return `<div class="fcard" style="padding:12px 14px;margin-bottom:var(--space-4)">
+            <div class="row-title"><i class="ti ti-run" style="color:var(--gold);margin-right:6px"></i>${I18n.t('cd.postpone.title')}</div>
+            <div class="hint" style="margin-top:4px">${UI.esc(I18n.t('cd.postpone.text', { name: p.name }))}</div>${act}</div>`;
+    },
+    openPostpone(id) {
+        const p = GameState.getPlayer(id); if (!p || Agency.postponeBlock(p)) return;
+        Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${I18n.t('pr.shop.postpone')}</div>
+            <p class="hint">${UI.esc(I18n.t('cd.postpone.ask', { name: p.name }))}</p>
+            <p class="hint">${I18n.t('cd.postpone.count', { n: p.retirePostponed || 0, max: Agency.POSTPONE_MAX })}</p>
+            <div class="flex-row" style="margin-top:var(--space-4)"><button class="btn btn--ghost" onclick="Router.closeSheet()">${I18n.t('common.cancel')}</button>
+            <button class="btn btn--primary" onclick="ClientDetail.doPostpone('${UI.jsArg(id)}')">${I18n.t('pr.use')}</button></div>`);
+    },
+    doPostpone(id) {
+        const p = GameState.getPlayer(id), r = p ? Agency.postponeRetirement(p) : { ok: false };
+        Router.closeSheet();
+        if (!r.ok) { Router.refresh(); return; }
+        GameState.save(); Router.refresh();
+        const scene = typeof Dialogue !== 'undefined' ? Dialogue.buildMomentScene(r.moment) : null;
+        const done = () => { GameState.save(); Router.refresh(); Router.result(I18n.t('cd.postpone.done', { name: p.name }), 'ok'); };
+        if (scene) DialogueView.show(scene, done); else done();   // he tells you why himself
     },
     // a club-less player draws no wage at all — never show a stale figure as if he's still earning it
     wageText(p) { return Agency.isFreeAgent(p) ? `<span class="muted">${I18n.t('cd.noClub')}</span>` : `${UI.euro(p.wage)}/wk`; },
@@ -379,6 +407,7 @@ const ClientDetail = {
     // ---------------- Morale ----------------
     dimLabel(dim) { return I18n.t('cd.dim.' + dim); },
     tabMorale(p) {
+        Agency.holdMorale(p);   // a chat since Monday may have cost him a point or two
         const m = p.morale || {};
         const hist = p._moraleHist || [];
         const rows = [['club', I18n.t('cd.dim.club'), I18n.t('cd.dimHint.club')],
@@ -393,14 +422,37 @@ const ClientDetail = {
             return `<i class="ti ${up ? 'ti-trending-up' : 'ti-trending-down'}" style="color:var(${up ? '--state-good' : '--state-bad'});font-size:13px" title="${up ? '+' : ''}${Math.round(d)} ${I18n.t('cd.vs4Weeks')}"></i>`;
         };
         const bars = rows.map(([k, label, hint]) => {
-            const v = Math.round(m[k] || 0);
-            return `<div style="margin-bottom:15px">
-                <div class="flex-row" style="justify-content:space-between;margin-bottom:6px"><span style="font-size:var(--fs-lg);font-weight:var(--weight-semibold)">${label}</span><span class="flex-row" style="gap:5px"><span style="font-size:var(--fs-md);font-weight:var(--weight-semibold);color:var(${UI.moraleVar(v)})">${v}</span>${trend(k, v)}</span></div>
+            const v = Math.round(m[k] || 0), held = Agency.smoothLeft(p, k);
+            return `<div class="morale-row" role="button" tabindex="0" onclick="ClientDetail.openMoraleBar('${UI.jsArg(p.id)}','${k}')">
+                <div class="flex-row" style="justify-content:space-between;margin-bottom:6px"><span style="font-size:var(--fs-lg);font-weight:var(--weight-semibold)">${label}${held ? ` <span class="pill pill--gold" style="padding:1px 7px;font-size:10px">${I18n.t('cd.smooth.held', { v: Agency.SMOOTH_VALUE, w: held })}</span>` : ''}</span><span class="flex-row" style="gap:5px"><span style="font-size:var(--fs-md);font-weight:var(--weight-semibold);color:var(${UI.moraleVar(v)})">${v}</span>${trend(k, v)}<i class="ti ti-chevron-right" style="font-size:13px;color:var(--text-chevron)"></i></span></div>
                 <div class="bar"><div class="bar__fill" style="width:${v}%;background:var(${UI.moraleVar(v)})"></div></div>
                 <div class="hint" style="margin-top:6px">${hint}</div>
             </div>`;
         }).join('');
         return bars + this.talkCard(p) + this.moraleCaseCard(p) + `<div class="fcard" style="padding:11px 12px;font-size:var(--fs-sm);color:var(--text-muted);line-height:1.5;margin-bottom:var(--space-5)">${I18n.t('cd.moraleNote')}</div>` + this.bondBlock(p) + this.moraleAgentBlock(p) + this.supportBlock(p);
+    },
+    // tapping a morale bar: what it is, and "Smooth talking" (Prestige shop) to hold it at 70
+    openMoraleBar(id, dim) {
+        const p = GameState.getPlayer(id); if (!p || !p.morale || !Agency.isClient(p)) return;
+        const v = Math.round(p.morale[dim] || 0), why = Agency.smoothBlock(p, dim), n = Agency.prestigeItem('smooth');
+        const V = Agency.SMOOTH_VALUE, W = Agency.SMOOTH_WEEKS;
+        const note = why === 'active' ? I18n.t('cd.smooth.active', { v: V, w: Agency.smoothLeft(p, dim) })
+            : why === 'high' ? I18n.t('cd.smooth.high', { v: V })
+            : why === 'stock' ? I18n.t('cd.smooth.stock') : '';
+        Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${this.dimLabel(dim)}: <span style="color:var(${UI.moraleVar(v)})">${v}</span></div>
+            <p class="hint">${I18n.t('cd.dimHint.' + dim)}</p>
+            <div class="fcard" style="padding:12px 14px;margin-top:var(--space-3)">
+                <div class="row-title"><i class="ti ti-mood-smile" style="color:var(--gold);margin-right:6px"></i>${I18n.t('pr.shop.smooth')} <span class="muted">${I18n.t('cd.insiderLeft', { n })}</span></div>
+                <div class="hint" style="margin-top:4px">${I18n.t('cd.smooth.text', { v: V, w: W })}</div>
+                ${note ? `<div class="hint" style="margin-top:var(--space-2);color:var(--text-secondary)">${note}</div>` : ''}</div>
+            <div class="flex-row" style="margin-top:var(--space-4)"><button class="btn btn--ghost" onclick="Router.closeSheet()">${I18n.t('common.close')}</button>
+            ${why === 'stock' ? `<a class="btn btn--primary" href="#reputation" onclick="Router.closeSheet()">${I18n.t('pr.shopTitle')}</a>`
+            : `<button class="btn btn--primary" ${why ? 'disabled' : ''} onclick="ClientDetail.doSmooth('${UI.jsArg(id)}','${dim}')">${I18n.t('pr.use')}</button>`}</div>`);
+    },
+    doSmooth(id, dim) {
+        const p = GameState.getPlayer(id), r = p ? Agency.useSmoothTalk(p, dim) : { ok: false };
+        GameState.save(); Router.closeSheet(); Router.refresh();
+        if (r.ok) Router.result(I18n.t('cd.smooth.done', { name: p.name, dim: this.dimLabel(dim), v: Agency.SMOOTH_VALUE, w: Agency.SMOOTH_WEEKS }), 'ok');
     },
     // He reached out (the talk budget, js/dialogue.js) and has not had his answer: the talk waits
     // here until it lapses.

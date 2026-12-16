@@ -56,11 +56,12 @@ check('a competition without a trophy (qualifying) says so instead of showing wi
 const links = JSON.parse(run(`
     var tl = trophyLink('INTL_EURO', 'x'), el = { innerHTML: '' };
     var res = Internationals.nationResults('eng'); NationScreen.state.tab = 'matches'; NationScreen.render(el, 'eng'); NationScreen.state.tab = 'overview';
-    var hl = IntlScreen.historyLink('INTL_NL'), hq = IntlScreen.historyLink('nations');
-    return JSON.stringify({ trophy: tl.indexOf("IntlScreen.openComp('INTL_EURO')") >= 0, schedule: res.length === 0 || el.innerHTML.indexOf("IntlScreen.openComp('INTL_") >= 0, hist: hl.indexOf('#comphist/INTL_NL') >= 0 && hq === '' });`));
-check('international trophies open the competition itself (Competitions > International)', links.trophy, JSON.stringify(links));
+    var kc = IntlScreen.state.conf, kp = IntlScreen.state.pick.UEFA; IntlScreen.state.conf = 'UEFA'; IntlScreen.state.pick.UEFA = 'INTL_NL'; var hl = IntlScreen.section();
+    IntlScreen.state.pick.UEFA = 'nations'; var hq = IntlScreen.section(); IntlScreen.state.conf = kc; IntlScreen.state.pick.UEFA = kp;
+    return JSON.stringify({ trophy: tl.indexOf('#comphist/INTL_EURO') >= 0, schedule: res.length === 0 || el.innerHTML.indexOf("LeaguesScreen.openComp('INTL_") >= 0, hist: hl.indexOf('#comphist/INTL_NL') >= 0 && hl.indexOf('#comphist/INTL_NL') < hl.indexOf('<select') && hl.indexOf('class="gbtn"') >= 0 && hq.indexOf('#comphist') < 0 });`));
+check('international trophies open the competition\'s history, like every trophy', links.trophy, JSON.stringify(links));
 check('the competition abbreviations in the nation schedule open the competition too', links.schedule, JSON.stringify(links));
-check('each international competition view links to its history page', links.hist, JSON.stringify(links));
+check('each international competition starts with the grey history button, above the picker', links.hist, JSON.stringify(links));
 const world = JSON.parse(run(`
     var keep = IntlScreen.state.conf, out = {};
     out.tabs = IntlScreen.tabs().map(function (t) { return t[0]; });
@@ -247,9 +248,9 @@ const tbl = JSON.parse(run(`
     gk.stats = gk.stats || {}; gk.stats[y] = { t: { clubId: club.id, loan: false, youth: false, order: 0, comps: comps } };
     var head = function (html) { var i = html.indexOf('ht-head'); return html.slice(i, i + 400); };
     var st = ClientHistory.state, keep = JSON.stringify(st);
-    var el = { innerHTML: '' }; st.sort = 'apps'; st.pos = 'all'; ClientHistory.render(el); var dflt = head(el.innerHTML);
+    var el = { innerHTML: '' }; st.sort = 'apps'; st.positions = []; ClientHistory.render(el); var dflt = head(el.innerHTML);
     st.sort = 'cs'; ClientHistory.render(el); var bySort = head(el.innerHTML);
-    st.sort = 'apps'; st.pos = 'GK'; ClientHistory.render(el); var byPos = head(el.innerHTML);
+    st.sort = 'apps'; st.positions = ['GK']; ClientHistory.render(el); var byPos = head(el.innerHTML);
     Object.assign(st, JSON.parse(keep));
     ClubScreen.state.mode = 'all'; ClubScreen.state.tab = 'clients'; var c = { innerHTML: '' }; ClubScreen.render(c, club.id);
     return JSON.stringify({ dflt: dflt, bySort: bySort, byPos: byPos, club: c.innerHTML });`));

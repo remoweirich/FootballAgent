@@ -4893,7 +4893,7 @@ const DIALOGUE_DATA = {
    "beat": "open",
    "choice": "",
    "personality": "adventurer",
-   "text": "My feet are itching, {agent}. Three years in one place is a long time for me."
+   "text": "My feet are itching, {agent}. I've been in one place for a long time now, by my standards."
   },
   {
    "id": "M229",
@@ -4941,7 +4941,7 @@ const DIALOGUE_DATA = {
    "beat": "open",
    "choice": "",
    "personality": "professional",
-   "text": "Three seasons, same level. My development has flattened out and I want to change that."
+   "text": "Season after season at the same club. My development has flattened out and I want to change that."
   },
   {
    "id": "M235",
@@ -4997,7 +4997,7 @@ const DIALOGUE_DATA = {
    "beat": "open",
    "choice": "",
    "personality": "mercenary",
-   "text": "Three years on roughly the same money. A move is the quickest way to change that."
+   "text": "The longer I stay, the slower my money grows. A move is the quickest way to change that."
   },
   {
    "id": "M242",
@@ -5418,7 +5418,7 @@ const DIALOGUE_DATA = {
    "beat": "open",
    "choice": "",
    "personality": "any",
-   "text": "The biggest game of the season and I watched it in a tracksuit. How do you think I feel?"
+   "text": "A game like that, and I watched it in a tracksuit. How do you think I feel?"
   },
   {
    "id": "M291",
@@ -5458,7 +5458,7 @@ const DIALOGUE_DATA = {
    "beat": "open",
    "choice": "",
    "personality": "hothead",
-   "text": "I'm fuming. The one game that matters and he doesn't trust me."
+   "text": "I'm fuming. A game that matters, and he doesn't trust me."
   },
   {
    "id": "M296",
@@ -5490,7 +5490,7 @@ const DIALOGUE_DATA = {
    "beat": "open",
    "choice": "",
    "personality": "humble",
-   "text": "The lads did well without me against {opponent}. Maybe that says something."
+   "text": "The lads went out there against {opponent} without me. Maybe that says something."
   },
   {
    "id": "M300",
@@ -5951,7 +5951,7 @@ const DIALOGUE_DATA = {
    "beat": "open",
    "choice": "",
    "personality": "any",
-   "text": "My phone hasn't stopped all week. Interviews, brands, all sorts. What do we do with it?"
+   "text": "My phone hasn't stopped all week. Interviews, photos, all sorts. What do we do with it?"
   },
   {
    "id": "M354",
@@ -6023,7 +6023,7 @@ const DIALOGUE_DATA = {
    "beat": "open",
    "choice": "",
    "personality": "professional",
-   "text": "Let's be organised about it. Which requests actually help my career?"
+   "text": "Let's be organised about this media attention. Which requests can actually help my career?"
   },
   {
    "id": "M363",
@@ -6047,7 +6047,7 @@ const DIALOGUE_DATA = {
    "beat": "open",
    "choice": "",
    "personality": "adventurer",
-   "text": "Offers from three countries this week. Three! This is getting interesting."
+   "text": "My name was in the papers in three countries this week. Three! This is getting interesting."
   },
   {
    "id": "M366",
@@ -6790,6 +6790,126 @@ const DIALOGUE_DATA = {
    "personality": "any",
    "text": "You should have taken me seriously. Goodbye, {agent}.",
    "outcome": "bad"
+  },
+  {
+   "id": "M453",
+   "kind": "playson",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I've been thinking since we went through it all, {agent}. The debut, the big nights, the bad ones too. I'm not done. I'm playing on."
+  },
+  {
+   "id": "M454",
+   "kind": "playson",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "You reminded me of everything I still love about this game. Forget the retirement. One more year, at least."
+  },
+  {
+   "id": "M455",
+   "kind": "playson",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "That talk about the old days did something to me. I put my boots on this morning and it felt right. I'm not stopping yet."
+  },
+  {
+   "id": "M456",
+   "kind": "playson",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "Retire? Me? After everything you made me remember? No chance! Tear that announcement up!"
+  },
+  {
+   "id": "M457",
+   "kind": "playson",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "I went home after our talk and weighed it up. Body, form, motivation. The answer was clear: I can go on, and I want to."
+  },
+  {
+   "id": "M458",
+   "kind": "playson",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "All those crowds we talked about. I could hear them again, {agent}. The show isn't over."
+  },
+  {
+   "id": "M459",
+   "kind": "playson",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I thought it was time to make room for someone else. Then you went through all those games with me. If they'll still have me, I'd like to carry on."
+  },
+  {
+   "id": "M460",
+   "kind": "playson",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "I told them at home about our evening and all the old stories. They laughed and said: go on then, play. So I will."
+  },
+  {
+   "id": "M461",
+   "kind": "playson",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "We talked about everything I've lived through, and I caught myself thinking about what's next. I'm not finished, {agent}."
+  },
+  {
+   "id": "M462",
+   "kind": "playson",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "Going back over it all with you, I couldn't stop smiling. I'm not ready to leave the lads. I'm carrying on."
+  },
+  {
+   "id": "M463",
+   "kind": "playson",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "We went through what I've achieved, and I started adding up what I could still earn. It would be stupid to stop now."
+  },
+  {
+   "id": "M464",
+   "kind": "playson",
+   "beat": "reply",
+   "choice": "praise",
+   "personality": "any",
+   "text": "One more chapter. I like the sound of that. Thank you, {agent}."
+  },
+  {
+   "id": "M465",
+   "kind": "playson",
+   "beat": "reply",
+   "choice": "praise",
+   "personality": "any",
+   "text": "Then let's make it a good one. I owe you for this."
+  },
+  {
+   "id": "M466",
+   "kind": "playson",
+   "beat": "reply",
+   "choice": "modest",
+   "personality": "any",
+   "text": "Season by season. That's how I'll do it. And you tell me when it's really time."
+  },
+  {
+   "id": "M467",
+   "kind": "playson",
+   "beat": "reply",
+   "choice": "modest",
+   "personality": "any",
+   "text": "Fair enough. I'll listen to my body. It talks louder than it used to."
   }
  ],
  "opinion": [
@@ -7970,8 +8090,8 @@ const DIALOGUE_DATA = {
    "id": "CH73",
    "scene": "spotlight",
    "choice": "push",
-   "label": "Push the deal",
-   "hint": "",
+   "label": "Go for a big deal",
+   "hint": "A real sponsor offer follows, if he is on board.",
    "fit": {
     "showman": 2,
     "humble": -2,
@@ -8101,6 +8221,31 @@ const DIALOGUE_DATA = {
    },
    "needPole": "showman",
    "cost": "small"
+  },
+  {
+   "id": "CH85",
+   "scene": "playson",
+   "choice": "praise",
+   "label": "One more chapter",
+   "hint": "Celebrate it with him.",
+   "fit": {
+    "hothead": 1,
+    "showman": 1,
+    "adventurer": 1
+   }
+  },
+  {
+   "id": "CH86",
+   "scene": "playson",
+   "choice": "modest",
+   "label": "Season by season",
+   "hint": "Happy for him, but his body has the last word.",
+   "fit": {
+    "professional": 1,
+    "showman": -1,
+    "humble": 1,
+    "homebody": 1
+   }
   }
  ],
  "say": [
@@ -9403,6 +9548,34 @@ const DIALOGUE_DATA = {
    "choice": "cover",
    "variant": 2,
    "text": "This is the week for a cover story. I'll make the call."
+  },
+  {
+   "id": "S185",
+   "scene": "playson",
+   "choice": "praise",
+   "variant": 1,
+   "text": "That's the man I know. Let's write one more chapter."
+  },
+  {
+   "id": "S186",
+   "scene": "playson",
+   "choice": "praise",
+   "variant": 2,
+   "text": "I was hoping you'd say that. The stage is still yours."
+  },
+  {
+   "id": "S187",
+   "scene": "playson",
+   "choice": "modest",
+   "variant": 1,
+   "text": "I'm glad. We take it season by season, and your body has the last word."
+  },
+  {
+   "id": "S188",
+   "scene": "playson",
+   "choice": "modest",
+   "variant": 2,
+   "text": "Good. No heroics. Look after yourself and enjoy every game."
   }
  ],
  "talkKinds": [

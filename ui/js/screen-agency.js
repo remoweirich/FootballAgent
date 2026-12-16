@@ -240,11 +240,11 @@ const AgencyScreen = {
 // Bottom: Prestige (what transfers, retirements and trophies would have added at the limit), the items
 // it bought, and the Prestige shop.
 const ReputationScreen = {
-    ICONS: { mediaDay: 'ti-microphone', kitSale: 'ti-shirt', favour: 'ti-heart-handshake', insider: 'ti-eye', network: 'ti-world', instant: 'ti-zoom-scan' },
+    ICONS: { mediaDay: 'ti-microphone', kitSale: 'ti-shirt', favour: 'ti-heart-handshake', insider: 'ti-eye', network: 'ti-world', instant: 'ti-zoom-scan', postpone: 'ti-run', smooth: 'ti-mood-smile' },
     bar(v, max) { const pct = Math.max(0, Math.min(100, max ? v / max * 100 : 0)); return `<div class="pr-bar"><span style="width:${pct}%"></span></div>`; },
     render(el) {
         const a = GameState.agency, lim = Agency.repLimit(), pr = Agency.prestige(), it = Agency.prestigeItems();
-        const items = ['insider', 'network', 'instant'].map(k => `<div class="pr-item"><i class="ti ${this.ICONS[k]}"></i><div style="flex:1;min-width:0"><div class="row-title">${I18n.t('pr.item.' + k)} <span class="muted">${it[k] || 0}/${Agency.PRESTIGE_ITEM_MAX}</span></div><div class="row-sub">${I18n.t('pr.where.' + k)}</div></div></div>`).join('');
+        const items = Object.keys(Agency.PRESTIGE_SHOP).filter(k => Agency.PRESTIGE_SHOP[k].item).map(k => `<div class="pr-item"><i class="ti ${this.ICONS[k]}"></i><div style="flex:1;min-width:0"><div class="row-title">${I18n.t('pr.item.' + k)} <span class="muted">${it[k] || 0}/${Agency.PRESTIGE_ITEM_MAX}</span></div><div class="row-sub">${I18n.t('pr.where.' + k)}</div></div></div>`).join('');
         const shop = Object.keys(Agency.PRESTIGE_SHOP).map(k => {
             const e = Agency.PRESTIGE_SHOP[k], why = Agency.prestigeBlock(k);
             const label = e.item ? I18n.t('pr.buy') : I18n.t('pr.use');

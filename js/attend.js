@@ -92,7 +92,42 @@ const Attend = {
             const inv = this.invitePayload(m);
             GameState.addMail({ kind: 'attend', subject: inv.header, body: inv.body, attendId: m.id, ttl: 3 });
         }
+        this.holdSpoilers();
         return GameState.attendWindow;
+    },
+    // ---- nothing about a final before you have seen it ----
+    // The matches of the week are played before you are invited to watch the finals among them, so by now
+    // the game holds chats and mails about how they went. Those wait: a chat is stamped with the final
+    // (entry.afterFinal, see sceneHeld), a mail moves into the final's `held` list. Watching the final, or
+    // advancing past it, lets them out.
+    MATCH_SCENES: new Set(['spotlight', 'benched', 'hattrick', 'debut', 'firstgoal', 'milestone', 'intldebut', 'intlfirstgoal', 'firsttrophy', 'intltrophy', 'ambition']),
+    // the last final still hidden that this client is involved in (any hidden final without a playerId)
+    _hiddenFinalOf(playerId) {
+        const w = this.window(); if (!w) return null;
+        for (let i = w.finals.length - 1; i > w.pointer; i--)
+            if (playerId == null || w.finals[i].clients.some(c => c.playerId === playerId)) return w.finals[i];
+        return null;
+    },
+    holdSpoilers() {
+        const a = GameState.agency || {};
+        (a.pendingScenes || []).forEach(e => {
+            if (e.shown || !this.MATCH_SCENES.has(e.type) || e.why === 'sponsor') return;
+            const m = this._hiddenFinalOf(e.playerId);
+            if (m) e.afterFinal = m.id;
+        });
+        (GameState.inbox || []).filter(x => x.matchNews && x.abs === GameState.absWeek()).forEach(x => {
+            const m = this._hiddenFinalOf(x.playerId); if (!m) return;
+            GameState.removeMail(x.id);
+            (m.held = m.held || []).push({ mail: x });
+        });
+    },
+    // must this chat still wait for a final?
+    sceneHeld(e) { return !!(e && e.afterFinal && this.isHidden(e.afterFinal)); },
+    // hold a mail back if there is a hidden final it could give away. Returns false if there is none.
+    holdMail(mail, playerId) {
+        const m = this._hiddenFinalOf(playerId); if (!m) return false;
+        (m.held = m.held || []).push({ mail });
+        return true;
     },
     // Close the window — everything it held is now revealed (isHidden looks it up, and there is no
     // window to find). Called at the start of the next advanceWeek, when the finals are in the past.
@@ -140,7 +175,7 @@ const Attend = {
             const m = w.finals[i];
             if (m && m.clients) m.clients.forEach(c => {
                 const p = GameState.getPlayer(c.playerId);
-                if (p) Dialogue.addBond(p, 6, 'you were there for his final');
+                if (p) Dialogue.addBond(p, 6, 'hisFinal');
             });
         }
         return true;

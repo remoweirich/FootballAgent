@@ -3,13 +3,11 @@
 //  tournaments, and calendar / hosts / roll of honour. Read-only over GameState.intl
 //  (js/internationals.js) — it never creates or advances anything.
 // ============================================================
-// A trophy (chip, row) as a link to its competition: a club competition opens its history page,
-// an international one the competition in Competitions > International (its roll of honour when
-// it is not being played). Used wherever a title is shown.
+// A trophy (chip, row) as a link to its competition's history page. Used wherever a title is shown.
+// (A competition's NAME links to the competition itself, this season: compLink, screen-leagues.js.)
 function trophyLink(compId, html) {
     const c = typeof COMPETITIONS !== 'undefined' && COMPETITIONS[compId];
     if (!c) return html;
-    if (c.type === 'intl') return `<a href="#leagues" onclick="event.stopPropagation();IntlScreen.openComp('${compId}');return false" style="color:inherit;text-decoration:none">${html}</a>`;
     return `<a href="${Router.link('comphist', compId)}" onclick="event.stopPropagation()" style="color:inherit;text-decoration:none">${html}</a>`;
 }
 if (typeof window !== 'undefined') window.trophyLink = trophyLink;
@@ -102,11 +100,7 @@ const IntlScreen = {
         const pages = this.PAGES.map(k => opt(k, I18n.t('intl.pick.' + k), k === pick)).join('');
         return `<select class="select-input" style="margin-bottom:var(--space-3)" onchange="IntlScreen.setPick('${conf}', this.value)">${comps}<option disabled>──────────</option>${pages}</select>`;
     },
-    historyLink(code) {
-        if (!code || !COMPETITIONS[code]) return '';
-        return `<p style="margin:0 0 var(--space-3);text-align:right"><a href="${Router.link('comphist', code)}" style="color:var(--info-text);font-size:var(--fs-sm)"><i class="ti ti-history" style="font-size:13px"></i> ${I18n.t('intl.historyLink', { comp: compName(code) })}</a></p>`;
-    },
-    // open an international competition (a trophy link, a nation's schedule): its confederation, picked
+    // open an international competition (its name in a list, a nation's schedule): its confederation, picked
     openComp(compId) {
         const conf = this.entryConf(compId);
         this.state.conf = conf || 'UEFA';
@@ -123,7 +117,8 @@ const IntlScreen = {
         const conf = this.conf();
         if (!GameState.intl) return `<div class="fcard" style="padding:16px"><p class="muted" style="margin:0">${I18n.t('intl.notYet', { season: GameState.seasonLabelFor(INTL_CONFIG.FIRST_SEASON) })}</p></div>` + this.calendar(conf) + this.honours(conf);
         const pick = this.pick(conf);
-        const head = this.picker(conf, pick);
+        // the history button first, in the same place and look as for every league and cup
+        const head = (COMPETITIONS[pick] ? LeaguesScreen.compHistLink(pick) : '') + this.picker(conf, pick);
         if (pick === 'nations') return head + this.confTeams(conf);
         if (pick === 'calendar') return head + this.calendar(conf);
         if (pick === 'honours') return head + this.honours(conf);
@@ -182,8 +177,7 @@ const IntlScreen = {
     setView(code, v) { this.state.view[code] = v; LeaguesScreen.renderSection(); },
     compSection(code) {
         const ed = Internationals.edition(code);
-        const head = this.historyLink(code);
-        if (!ed) return head + `<p class="hint">${I18n.t('intl.ed.none', { comp: compName(code) })}</p>`;
+        if (!ed) return `<p class="hint">${I18n.t('intl.ed.none', { comp: compName(code) })}</p>`;
         const views = this.views(code, ed);
         let v = this.state.view[code];
         if (!views.some(x => x[0] === v)) v = this.autoView(code, ed, views);
@@ -200,7 +194,7 @@ const IntlScreen = {
             if (typeof console !== 'undefined' && console.error) console.error('[intl screen] ' + code + '/' + v + ': ' + (e && e.message));
             body = `<p class="hint">${I18n.t('intl.ed.none', { comp: compName(code) })}</p>`;
         }
-        return head + bar + note + body;
+        return bar + note + body;
     },
     // the winner banner of an edition (once its final is no longer hidden)
     banner(code, ed) {
@@ -435,7 +429,7 @@ const IntlScreen = {
     // the match as MatchView sees it (your clients at each edge, tap for what they did)
     mvMatch(f, h, a) {
         if (!f) return null;
-        return { intl: true, h: h || f.h, a: a || f.a, hg: f.hg, ag: f.ag, week: f.w, season: f.y, hidden: this.hidden(f), label: f.c ? compName(f.c) : '', scoreText: f.hg != null ? `${f.hg}–${f.ag}` : '' };
+        return { intl: true, h: h || f.h, a: a || f.a, hg: f.hg, ag: f.ag, week: f.w, season: f.y, hidden: this.hidden(f), comp: f.c, label: f.c ? compName(f.c) : '', scoreText: f.hg != null ? `${f.hg}–${f.ag}` : '' };
     },
     row(o) {
         if (typeof LeaguesScreen !== 'undefined' && LeaguesScreen.fxRow && typeof MatchView !== 'undefined') return LeaguesScreen.fxRow(o);
@@ -525,7 +519,7 @@ const IntlScreen = {
             legs.forEach(l => {
                 const e = MatchView.intlEntry(l.h, l.a, l.w, l.y); if (!e) return;
                 e.clients.forEach(c => { const nid = c.side === 'home' ? l.h : l.a; if (seen[nid]) seen[nid].add(c.id); });
-                if (e.clients.length) open = { m: { intl: true, h: l.h, a: l.a, hg: l.hg, ag: l.ag, week: l.w, season: l.y, label: l.c ? compName(l.c) : '', scoreText: `${l.hg}–${l.ag}`, entry: e }, e };
+                if (e.clients.length) open = { m: { intl: true, h: l.h, a: l.a, hg: l.hg, ag: l.ag, week: l.w, season: l.y, comp: l.c, label: l.c ? compName(l.c) : '', scoreText: `${l.hg}–${l.ag}`, entry: e }, e };
             });
             [aid, bid].forEach(id => { if (id) cnt[id] = seen[id].size; });
         } else if (!hidden) {

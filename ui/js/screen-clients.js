@@ -2,10 +2,44 @@
 //  Clients — sortable/filterable list of represented players,
 //  plus the Client History screen (every past & present client).
 // ============================================================
+// Position filter, shared by the Clients tab and the Client History: a multi-select of positions (any
+// combination, or none = all) kept in the screen's state.positions. Toggling one updates both the picker
+// and the list underneath live; the sheet stays open (like pickSort). `name` is the screen's global name.
+const PositionFilter = name => ({
+    POSITIONS: ['GK', 'LB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'RW', 'LW', 'ST'],
+    posMatch(p) { const on = this.state.positions; return !on.length || on.includes(p.position); },
+    posButton() {
+        return `<button class="cl-chip ${this.state.positions.length ? 'cl-on' : ''}" onclick="${name}.pickPositions()"><i class="ti ti-user-pin" style="font-size:13px"></i>${I18n.t('clients.filter.position')}${this.state.positions.length ? ` <span class="cl-ct">${this.state.positions.length}</span>` : ''}<i class="ti ti-chevron-down" style="font-size:12px;color:var(--text-faint)"></i></button>`;
+    },
+    pickPositions() {
+        Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${I18n.t('clients.positionTitle')}</div>
+            <div id="posPickerBody">${this.positionPickerRows()}</div>
+            <div class="flex-row" style="margin-top:var(--space-4);gap:var(--space-2)">
+                <button class="btn btn--ghost" style="flex:1" onclick="${name}.setAllPos()">${I18n.t('common.all')}</button>
+                <button class="btn btn--ghost" style="flex:1" onclick="${name}.clearPos()">${I18n.t('common.clear')}</button>
+                <button class="btn btn--primary" style="flex:1" onclick="Router.closeSheet()">${I18n.t('common.done')}</button>
+            </div>`);
+    },
+    positionPickerRows() {
+        return `<div class="chip-row" style="flex-wrap:wrap;gap:6px">${this.POSITIONS.map(pos =>
+            `<button class="htog ${this.state.positions.includes(pos) ? 'is-on' : ''}" onclick="${name}.togglePos('${pos}')">${UI.posDot(pos)}${pos}</button>`).join('')}</div>`;
+    },
+    _refreshPos() {
+        const body = document.getElementById('posPickerBody'); if (body) body.innerHTML = this.positionPickerRows();
+        const screenBody = document.getElementById('screenBody'); if (screenBody) this.render(screenBody);
+    },
+    togglePos(pos) {
+        const i = this.state.positions.indexOf(pos);
+        if (i >= 0) this.state.positions.splice(i, 1); else this.state.positions.push(pos);
+        this._refreshPos();
+    },
+    setAllPos() { this.state.positions = this.POSITIONS.slice(); this._refreshPos(); },
+    clearPos() { this.state.positions = []; this._refreshPos(); },
+});
+
 const ClientsScreen = {
     state: { filter: 'all', sort: 'ability', dir: 'desc', positions: [] },
     SORTS: [['ability', 'Ability'], ['potential', 'Scouted potential'], ['age', 'Age'], ['apps', 'Appearances'], ['goals', 'Goals'], ['assists', 'Assists'], ['cs', 'Clean sheets'], ['avg', 'Avg rating'], ['contract', 'Contract left'], ['morale', 'Morale'], ['wage', 'Wage'], ['repterm', 'Rep. term left']],
-    POSITIONS: ['GK', 'LB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'RW', 'LW', 'ST'],
 
     rows() {
         const year = GameState.seasonStartYear;
@@ -29,7 +63,7 @@ const ClientsScreen = {
         else if (f === 'injury') rows = rows.filter(r => r.p.injury);
         else if (f === 'listed') rows = rows.filter(r => r.listed);
         // position filter (independent, multi-select): empty = every position
-        if (this.state.positions.length) rows = rows.filter(r => this.state.positions.includes(r.p.position));
+        rows = rows.filter(r => this.posMatch(r.p));
         return rows;
     },
     sorted() {
@@ -69,7 +103,7 @@ const ClientsScreen = {
                 : `<button class="gbtn" onclick="ClientsScreen.pickSort()"><i class="ti ti-arrows-sort"></i>${I18n.t('clients.sort.' + this.state.sort)}<i class="ti ti-chevron-down" style="color:var(--text-faint)"></i></button>`}
         </div>
         <div class="chip-row" style="margin-bottom:var(--space-4)" data-wt="cl-filters">
-            ${chip('all', 'ti-users', I18n.t('common.all'))}${chip('offers', 'ti-currency-euro', I18n.t('clients.filter.offers'))}${chip('sponsors', 'ti-tag', I18n.t('clients.filter.sponsors'))}${chip('injury', 'ti-bandage', I18n.t('clients.filter.injury'))}${chip('listed', 'ti-list-check', I18n.t('clients.filter.listed'))}<button class="cl-chip ${this.state.positions.length ? 'cl-on' : ''}" onclick="ClientsScreen.pickPositions()"><i class="ti ti-user-pin" style="font-size:13px"></i>${I18n.t('clients.filter.position')}${this.state.positions.length ? ` <span class="cl-ct">${this.state.positions.length}</span>` : ''}<i class="ti ti-chevron-down" style="font-size:12px;color:var(--text-faint)"></i></button>
+            ${chip('all', 'ti-users', I18n.t('common.all'))}${chip('offers', 'ti-currency-euro', I18n.t('clients.filter.offers'))}${chip('sponsors', 'ti-tag', I18n.t('clients.filter.sponsors'))}${chip('injury', 'ti-bandage', I18n.t('clients.filter.injury'))}${chip('listed', 'ti-list-check', I18n.t('clients.filter.listed'))}${this.posButton()}
         </div>
         ${rows.length ? rows.map(r => this.card(r)).join('') : (all.length
             ? `<div class="empty"><div class="empty__icon"><i class="ti ti-filter-off"></i></div><div class="empty__title">${I18n.t('clients.noMatches')}</div><div class="empty__hint">${I18n.t('clients.noMatchesSub')}</div></div>`
@@ -146,32 +180,6 @@ const ClientsScreen = {
         return ['club', 'time', 'wage', 'agent'].map(k => `<span class="cl-md" style="background:var(${UI.moraleVar(m[k] || 0)})"></span>`).join('');
     },
     setFilter(f) { this.state.filter = f; Router.refresh(); },
-    // Position filter: a multi-select of positions (any combination, or none = all). Toggling one
-    // updates both the picker and the list underneath live; the sheet stays open (like pickSort).
-    pickPositions() {
-        Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${I18n.t('clients.positionTitle')}</div>
-            <div id="posPickerBody">${this.positionPickerRows()}</div>
-            <div class="flex-row" style="margin-top:var(--space-4);gap:var(--space-2)">
-                <button class="btn btn--ghost" style="flex:1" onclick="ClientsScreen.setAllPos()">${I18n.t('common.all')}</button>
-                <button class="btn btn--ghost" style="flex:1" onclick="ClientsScreen.clearPos()">${I18n.t('common.clear')}</button>
-                <button class="btn btn--primary" style="flex:1" onclick="Router.closeSheet()">${I18n.t('common.done')}</button>
-            </div>`);
-    },
-    positionPickerRows() {
-        return `<div class="chip-row" style="flex-wrap:wrap;gap:6px">${this.POSITIONS.map(pos =>
-            `<button class="htog ${this.state.positions.includes(pos) ? 'is-on' : ''}" onclick="ClientsScreen.togglePos('${pos}')">${UI.posDot(pos)}${pos}</button>`).join('')}</div>`;
-    },
-    _refreshPos() {
-        const body = document.getElementById('posPickerBody'); if (body) body.innerHTML = this.positionPickerRows();
-        const screenBody = document.getElementById('screenBody'); if (screenBody) this.render(screenBody);
-    },
-    togglePos(pos) {
-        const i = this.state.positions.indexOf(pos);
-        if (i >= 0) this.state.positions.splice(i, 1); else this.state.positions.push(pos);
-        this._refreshPos();
-    },
-    setAllPos() { this.state.positions = this.POSITIONS.slice(); this._refreshPos(); },
-    clearPos() { this.state.positions = []; this._refreshPos(); },
     // Selecting an attribute applies it immediately (and re-sorts the list live, right
     // underneath) but leaves the sheet open — you often want to flip direction or try
     // another attribute right after, and having to re-open the picker for that was
@@ -191,12 +199,13 @@ const ClientsScreen = {
         const screenBody = document.getElementById('screenBody'); if (screenBody) this.render(screenBody);
     }
 };
+Object.assign(ClientsScreen, PositionFilter('ClientsScreen'));
 Router.register('clients', { isMain: true, title: () => I18n.t('nav.clients'), render(el) { ClientsScreen.render(el); } });
 
 // ---------------- shared player table (Client History, the club page) ----------------
 // The player page's History table, one row per player: Player (two lines) · Apps · G · A · yellow · red ·
 // Avg. The G column shows goals for everybody (keepers too); only when the list is sorted by clean sheets
-// or filtered to goalkeepers does it switch to clean sheets. Same position filter and sort list everywhere.
+// or filtered to goalkeepers does it switch to clean sheets.
 const PlayerTable = {
     POSGROUP: { GK: 'GK', CB: 'DEF', LB: 'DEF', RB: 'DEF', CDM: 'MID', CM: 'MID', CAM: 'MID', LW: 'ATT', RW: 'ATT', ST: 'ATT' },
     SORTS: ['apps', 'goals', 'cs', 'assists', 'avg', 'seasons', 'titles', 'yellow', 'red'],
@@ -272,7 +281,8 @@ const GridTable = {
         wks: { head: () => I18n.t('gt.wks'), w: 30, val: r => r.wks || 0 },
     },
     isGk(r) { return r.p && r.p.position === 'GK'; },
-    csHead(st) { return !!(st && st.pos === 'GK'); },
+    // the list holds keepers only: the club page's group filter, or "GK" alone in a position filter
+    csHead(st) { return !!st && (st.pos === 'GK' || !!(st.positions && st.positions.length === 1 && st.positions[0] === 'GK')); },
     per(v, n) { return n ? (v / n).toFixed(2) : '<span class="muted">—</span>'; },
     // a career's trophies split by kind: league titles, national cups, European cups, international titles
     titleSplit(p) {
@@ -323,8 +333,7 @@ const GridTable = {
 // Always: nationality, name, position and status; the rest depends on the view picked top right. `sort`
 // is the view (its key doubles as the old sort id), `col` + `dir` the column the table is sorted by.
 const ClientHistory = {
-    state: { pos: 'all', sort: 'apps', col: 'apps', dir: 'desc' },
-    POSGROUP: { GK: 'GK', CB: 'DEF', LB: 'DEF', RB: 'DEF', CDM: 'MID', CM: 'MID', CAM: 'MID', LW: 'ATT', RW: 'ATT', ST: 'ATT' },
+    state: { positions: [], sort: 'apps', col: 'apps', dir: 'desc' },
     SORTS: [['apps', 'Games'], ['goals', 'Goals'], ['assists', 'Assists'], ['cs', 'Clean sheets'], ['avg', 'Avg rating'], ['seasons', 'Seasons'], ['titles', 'Titles'], ['discipline', 'Discipline'], ['injuries', 'Time injured']],
     // view -> [columns, the column it sorts by when picked]
     VIEWS: {
@@ -345,7 +354,7 @@ const ClientHistory = {
             // (league, cups, Europe, play-offs), not youth games and not internationals
             const c = careerTotal(p);
             return Object.assign({
-                p, grp: this.POSGROUP[p.position] || 'MID', apps: c.apps, goals: c.goals, cs: c.cs || 0, assists: c.assists,
+                p, apps: c.apps, goals: c.goals, cs: c.cs || 0, assists: c.assists,
                 yellow: c.yellow, red: c.red, titles: (p.trophies || []).length,
                 avg: c.avg, seasons: seasonsActiveLeague(p),
                 inj: (p.injuryHistory || []).length + (p.injury ? 1 : 0), wks: Agency.injuryWeeksTotal(p),
@@ -356,29 +365,27 @@ const ClientHistory = {
     sorted() {
         const st = this.state, v = this.VIEWS[this.view()];
         if (!st.col) st.col = v[1];
-        const rows = this.rows().filter(r => st.pos === 'all' || r.grp === st.pos);
+        const rows = this.rows().filter(r => this.posMatch(r.p));
         return GridTable.sort(rows, v[0], st);
     },
     render(el) {
         const rows = this.sorted();
-        const posBtns = PlayerTable.posButtons(this.state, 'ClientHistory.setPos');
         el.innerHTML = `<div class="flex-row" style="justify-content:space-between;align-items:center;margin-bottom:var(--space-3);gap:var(--space-2)">
             <p class="hint" style="margin:0">${I18n.t('clienthist.subtitle')}</p>
             <a class="gbtn" href="#records" style="flex:none"><i class="ti ti-award"></i>${I18n.t('clienthist.records')}</a>
         </div>
         <div class="flex-row" style="justify-content:space-between;margin-bottom:var(--space-4);flex-wrap:wrap;gap:var(--space-2)">
-            <div class="chip-row">${posBtns}</div>
+            <div class="chip-row">${this.posButton()}</div>
             <button class="gbtn" onclick="ClientHistory.pickSort()" style="flex:none"><i class="ti ti-adjustments"></i>${I18n.t('clienthist.sort.' + this.view())}<i class="ti ti-chevron-down" style="color:var(--text-faint)"></i></button>
         </div>
         <div id="clientHistBody">${this.rowsHTML(rows)}</div>`;
     },
     rowsHTML(rows) {
-        if (!rows.length) return `<div class="empty"><div class="empty__icon"><i class="ti ti-history"></i></div><div class="empty__title">${I18n.t('clienthist.noHistory')}</div></div>`;
+        if (!rows.length) return `<div class="empty"><div class="empty__icon"><i class="ti ti-history"></i></div><div class="empty__title">${I18n.t(this.state.positions.length ? 'clients.noMatches' : 'clienthist.noHistory')}</div></div>`;
         return GridTable.html({ rows, cols: this.VIEWS[this.view()][0], st: this.state, onSort: 'ClientHistory.sortBy',
             sub: r => PlayerTable.statusPill(r.status, r.p.agentId === 'me') });
     },
     _redraw() { const screenBody = document.getElementById('screenBody'); if (screenBody) this.render(screenBody); },
-    setPos(id) { this.state.pos = id; Router.refresh(); },
     sortBy(col) { GridTable.nextSort(this.state, col); this._redraw(); },
     // the view picker ("stays open", like ClientsScreen.pickSort): picking a view sorts by its main column;
     // picking the current one again flips the direction
@@ -399,6 +406,7 @@ const ClientHistory = {
         this._redraw();
     }
 };
+Object.assign(ClientHistory, PositionFilter('ClientHistory'));
 Router.register('clienthist', { isMain: false, parent: 'clients', title: () => I18n.t('clienthist.title'), render(el) { ClientHistory.render(el); } });
 
 // ---------------- Records (shared by Client Records and a competition's Records tab) ----------------
