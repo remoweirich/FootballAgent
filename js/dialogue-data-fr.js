@@ -349,7 +349,7 @@ const DIALOGUE_FR = {
         M079: "De retour à l'entraînement aujourd'hui. J'étais aussi nerveux qu'un jeune du centre. Bête, non ? J'ai juste l'impression d'avoir une deuxième chance.",
         M080: "De retour sur le terrain. Le meilleur ? Ma famille peut enfin arrêter de s'inquiéter. Ces quelques mois à la maison ont été longs.",
         M081: "Autorisé à jouer. Honnêtement, je suis juste content que la vie puisse redevenir normale. Même club, même routine, enfin.",
-        M082: "Tu sais depuis combien de temps je suis coincé au même endroit ? Je suis en forme, {agent}. Voyons ce qui nous attend.",
+        M082: "Des mois dans la même salle de soins, {agent}. Je devenais fou. Je suis en forme maintenant, et j'ai hâte du prochain déplacement avec les gars.",
         M083: "Enfin libre. Des mois entre les mêmes quatre murs. J'ai l'impression que je pourrais courir jusqu'au pays voisin.",
         M084: "Je suis de retour, et {club} m'a soutenu tout du long. Maintenant je veux le leur rendre sur le terrain.",
         M085: "De nouveau en forme. Pendant tout ce temps, toi, le club et les gars ne m'avez jamais fait sentir oublié. Je ne l'oublierai pas.",

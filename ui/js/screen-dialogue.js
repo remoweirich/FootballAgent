@@ -185,12 +185,16 @@ const DialogueView = {
         } else { this.scene = null; this.onDone = function () { }; }
         if (typeof Router !== 'undefined') Router.go(route);
     },
-    // back into a paused chat, exactly where it was
+    // back into a paused chat, exactly where it was. Also brings back one a screen was drawn over without
+    // pausing it, so "Back to your messages" always leads somewhere. Says whether there was a chat.
     resume() {
-        if (!this.scene || !this._suspended) return;
+        if (!this.scene) return false;
+        const onScreen = typeof document !== 'undefined' && document.querySelector && document.querySelector('#app > .dlg-wrap');
+        if (!this._suspended && onScreen) return true;
         this._suspended = false;
         this.p = GameState.getPlayer(this.scene.playerId) || this.p;
         this._renderShell();
+        return true;
     },
 
     // ---------- rendering ----------

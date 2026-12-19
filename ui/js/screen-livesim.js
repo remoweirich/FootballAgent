@@ -102,6 +102,7 @@ const LiveView = {
         this.corners = { home: 0, away: 0 };   // ticked by _land as each corner lands
         this.landed = []; this.keys = [];      // what has happened so far, and its headline moments (the strip)
         for (const c of match.clients) if (c.played) this.tally[c.playerId] = { g: 0, a: 0, y: 0, r: 0, shots: 0, saves: 0, tackles: 0 };
+        this._initTable(match);   // a title decider gets a live table (Table tab)
         this._renderShell();
         if (typeof Sound !== 'undefined') Sound.play('whistle1');   // kick-off
         this._timer = setInterval(() => this._tick(), this.TICK_MS);
@@ -138,6 +139,7 @@ const LiveView = {
         this.match = match;
         this.onDone = onDone || function () { };
         this.reportMode = true; this.tab = 'keys';
+        this._initTable(match);
         this.timeline = { events: R.events.map(e => Object.assign({}, e)), minutes: R.minutes, regulation: R.regulation,
             subs: R.subs || {}, clientStats: R.clientStats || {}, corners: R.corners, statAdjust: [] };
         this.finalStats = R.stats;
@@ -209,6 +211,7 @@ const LiveView = {
 
         // a goal just went in: hold the clock for the celebration, then carry on
         if (st.hold) { if (now < st.hold) { this._paint(); return; } st.hold = null; }
+        this._elsewhereTick();   // a title decider: the contenders' other games score as the minutes pass
 
         if (st.reveal) {
             // the last line is up: the clock stands still while you read it, then the result lands
@@ -358,6 +361,7 @@ const LiveView = {
             if (e.silent) { this._land(e); continue; }
             this.feed.unshift(e); e._shown = (e.lines || []).length; this._land(e);
         }
+        if (this._elsewhereTick(true)) this.feed.sort((a, b) => b.minute - a.minute);   // (stable: same-minute lines keep their order)
         this._skipping = false; this.s.hold = null;
         this._finish();
     },
@@ -385,6 +389,7 @@ const LiveView = {
                     : `<button class="lv-tab" data-t="feed" onclick="LiveView._setTab('feed')">${I18n.t('livesim.tab.feed')}</button>`}
                 <button class="lv-tab" data-t="stats" onclick="LiveView._setTab('stats')">${I18n.t('livesim.tab.stats')}</button>
                 <button class="lv-tab" data-t="clients" onclick="LiveView._setTab('clients')">${I18n.t('livesim.tab.clients')}</button>
+                ${this.tbl ? `<button class="lv-tab" data-t="table" onclick="LiveView._setTab('table')">${I18n.t('livesim.tab.table')}</button>` : ''}
             </div>
             <div class="lv-body" id="lvBody"></div>
         </div>`;
@@ -528,7 +533,8 @@ const LiveView = {
             : `${this.tab}|${clockMin}|${st.revealed}|${st.done}|${this.score.home}-${this.score.away}`;
         if (sig === this._bodySig) return;
         this._bodySig = sig;
-        body.innerHTML = this.tab === 'stats' ? this._statsHTML() : this.tab === 'clients' ? this._clientsHTML() : this.tab === 'keys' ? this._keysHTML() : this._feedHTML();
+        body.innerHTML = this.tab === 'stats' ? this._statsHTML() : this.tab === 'clients' ? this._clientsHTML() : this.tab === 'keys' ? this._keysHTML()
+            : this.tab === 'table' && this.tbl ? this._tableHTML() : this._feedHTML();
     },
 
     _feedHTML() {
@@ -537,7 +543,7 @@ const LiveView = {
             // a spot kick nobody of yours took, faced by your keeper: it is his moment, so he heads it
             const pkKeeper = e.kind === 'penalty' && !e.client ? (e.keeperSave || e.beatenKeeper || null) : null;
             const client = e.client || pkKeeper || (e.kind === 'chain' && e.chain && e.chain.pieces[0].player);
-            const accent = client ? ' lv-ev--client' : '';
+            const accent = client ? ' lv-ev--client' : e.kind === 'elsewhere' ? ' lv-ev--else' : '';
             const all = e.lines || [];
             const shown = e._shown != null ? e._shown : all.length;
             // the outcome symbol (goal/card) only appears once the move has fully played out
@@ -569,6 +575,97 @@ const LiveView = {
             ${row('🟨', yr.home.y, yr.away.y)}
             ${row('🟥', yr.home.r, yr.away.r)}
         </div>`;
+    },
+
+    // ---------- the live table (a title decider) ----------
+    // The whole final matchday kicks off at once (Attend._assignSchedule), so a title decider shows the
+    // table as it stands minute by minute: the table before the round (the window's snapshot) plus every
+    // game of the round at the current minute. This game counts with its live score; the others have only
+    // a final score, so their goals get minutes here, drawn from the final's id with a generator of their
+    // own (never Rng: the game's own random numbers stay untouched) so they fall the same way every time.
+    // The contenders' other games show above the table and score in the ticker. At full time the table is
+    // the real one (League.sortedTable). A match report shows it too, once the round is out.
+    _initTable(m) {
+        this.tbl = null;
+        if (!m || m.kind !== 'title-decider' || typeof Attend === 'undefined') return;
+        if (this.reportMode && Attend.leagueRoundHidden(m.compId)) return;   // a report never gives the round away
+        const div = m.compId, snap = Attend.leagueSnapshot(div), L = GameState.league || {};
+        const sched = L.schedule && L.schedule[div], res = L.results && L.results[div];
+        if (!snap || !snap.length || !sched || !sched.length || !res) return;
+        const md = sched.length - 1, rec = res[md];
+        if (!rec || !sched[md].some(([h, a]) => h === m.homeId && a === m.awayId)) return;
+        const lead = Math.max(...snap.map(r => r.Pts));
+        const contenders = new Set(m.contenders || snap.filter(r => r.Pts + 3 >= lead).map(r => r.clubId));
+        let x = this._seedOf(m.id + '|table') || 1;
+        const rnd = () => { x = (x + 0x6D2B79F5) | 0; let t = Math.imul(x ^ (x >>> 15), 1 | x); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };   // mulberry32
+        const games = sched[md].map(([h, a], i) => {
+            const sc = rec[i] || [0, 0], mine = h === m.homeId && a === m.awayId, goals = [];
+            if (!mine) {
+                for (let k = 0; k < sc[0]; k++) goals.push({ side: 'h', min: 1 + Math.floor(rnd() * 90) });
+                for (let k = 0; k < sc[1]; k++) goals.push({ side: 'a', min: 1 + Math.floor(rnd() * 90) });
+                goals.sort((p, q) => p.min - q.min);
+            }
+            return { h, a, hg: sc[0], ag: sc[1], mine, goals, told: 0, race: contenders.has(h) || contenders.has(a) };
+        });
+        this.tbl = { div, snap, games, contenders, start: snap.map(r => r.clubId) };
+    },
+    // a game of the round as it stands at `clock`: [home goals, away goals]
+    _gameScore(g, clock, done) {
+        if (g.mine) return this.match.homeId === g.h ? [this.score.home, this.score.away] : [this.score.away, this.score.home];
+        if (done) return [g.hg, g.ag];
+        let h = 0, a = 0;
+        g.goals.forEach(x => { if (x.min <= clock) { if (x.side === 'h') h++; else a++; } });
+        return [h, a];
+    },
+    // the table at `clock`: before kick-off the snapshot; from then on every game counts as it stands
+    _liveRows(clock, done) {
+        const T = this.tbl, by = {};
+        T.snap.forEach((r, i) => { by[r.clubId] = { clubId: r.clubId, P: r.P || 0, GF: r.GF || 0, GA: r.GA || 0, Pts: r.Pts || 0, was: i }; });
+        if (done || clock > 0) T.games.forEach(g => {
+            const H = by[g.h], A = by[g.a]; if (!H || !A) return;
+            const [hg, ag] = this._gameScore(g, clock, done);
+            H.P++; A.P++; H.GF += hg; H.GA += ag; A.GF += ag; A.GA += hg;
+            if (hg > ag) H.Pts += 3; else if (ag > hg) A.Pts += 3; else { H.Pts++; A.Pts++; }
+        });
+        return Object.values(by).sort((p, q) => q.Pts - p.Pts || (q.GF - q.GA) - (p.GF - p.GA) || q.GF - p.GF || p.was - q.was);
+    },
+    // goals in the contenders' other games reach the ticker as their minute comes (all of them: skip)
+    _elsewhereTick(all) {
+        const T = this.tbl; if (!T || this.reportMode) return false;
+        const clock = all ? Infinity : Math.floor(this.s.clock);
+        let added = false;
+        T.games.forEach(g => {
+            if (g.mine || !g.race) return;
+            while (g.told < g.goals.length && g.goals[g.told].min <= clock) {
+                const goal = g.goals[g.told++], upTo = g.goals.slice(0, g.told);
+                const h = upTo.filter(y => y.side === 'h').length, a = upTo.length - h;
+                this.feed.unshift({ kind: 'elsewhere', minute: goal.min, _shown: 1,
+                    lines: [I18n.t('livesim.table.goalElsewhere', { home: this._tname(g.h), away: this._tname(g.a), score: h + '–' + a })] });
+                added = true;
+            }
+        });
+        return added;
+    },
+    _tname(id) { return (typeof UI !== 'undefined' && UI.clubShort) ? UI.clubShort(id) : ((Clubs.getClubById(id) || {}).name || id); },
+    _tableHTML() {
+        const T = this.tbl, done = !!this.s.done, clock = Math.min(this.s.clock, this.timeline.minutes);
+        const rows = done ? League.sortedTable(T.div).map(r => Object.assign({}, r, { was: T.start.indexOf(r.clubId) })) : this._liveRows(clock, false);
+        const mine = new Set([this.match.homeId, this.match.awayId]);
+        const champ = done && rows.length ? rows[0].clubId : null;
+        const body = rows.map((r, i) => {
+            const c = Clubs.getClubById(r.clubId), mv = r.was >= 0 ? r.was - i : 0, gd = r.GF - r.GA;
+            const arrow = mv > 0 ? `<span class="lv-tmv lv-tmv--up">▲${mv}</span>` : mv < 0 ? `<span class="lv-tmv lv-tmv--down">▼${-mv}</span>` : '';
+            return `<tr class="${mine.has(r.clubId) ? 'lv-trow--mine' : ''}"><td>${i + 1}</td>
+                <td class="club-cell">${UI.crest(c)}${UI.esc(this._tname(r.clubId))}${champ === r.clubId ? ' 🏆' : ''}</td><td class="lv-tmvc">${arrow}</td>
+                <td class="num">${r.P}</td><td class="num">${gd > 0 ? '+' : ''}${gd}</td><td class="num" style="color:var(--text)">${r.Pts}</td></tr>`;
+        }).join('');
+        const race = T.games.filter(g => !g.mine && g.race).map(g => {
+            const [h, a] = this._gameScore(g, clock, done);
+            return `<div class="lv-elserow"><span class="lv-elseh">${UI.esc(this._tname(g.h))}</span><b>${h}–${a}</b><span class="lv-elsea">${UI.esc(this._tname(g.a))}</span></div>`;
+        }).join('');
+        return `<div class="lv-tblhead"><span>${I18n.t(done ? 'livesim.table.final' : 'livesim.table.live')}</span>${done ? '' : `<span class="lv-tblmin">${Math.floor(clock)}'</span>`}</div>
+            ${race ? `<div class="lv-else"><div class="lv-elsettl">${I18n.t('livesim.table.race')}</div>${race}</div>` : ''}
+            <table class="standings lv-tbl"><thead><tr><th>#</th><th>${I18n.t('nego.club')}</th><th></th><th class="num">P</th><th class="num">GD</th><th class="num">Pts</th></tr></thead><tbody>${body}</tbody></table>`;
     },
 
     // the Clients tab lists by position, goalkeeper first, the forward line last
@@ -696,6 +793,22 @@ const LiveView = {
         .lv-stv{color:var(--text-bright);font-size:var(--fs-md);font-variant-numeric:tabular-nums;min-width:44px;text-align:center}
         .lv-possbar{height:6px;border-radius:3px;background:var(--surface-raised);overflow:hidden;margin:-4px 0 4px}
         .lv-possfill{height:100%;background:var(--accent);transition:width .4s ease}
+        .lv-tblhead{display:flex;justify-content:space-between;align-items:baseline;color:var(--text-bright);font-weight:var(--weight-semibold);margin:2px 0 10px}
+        .lv-tblmin{color:var(--accent-text);font-variant-numeric:tabular-nums;font-size:var(--fs-sm)}
+        .lv-else{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:8px 12px;margin-bottom:12px}
+        .lv-elsettl{color:var(--text-dim);font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+        .lv-elserow{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;padding:3px 0;font-size:var(--fs-sm);color:var(--text-secondary)}
+        .lv-elserow b{color:var(--text-bright);font-variant-numeric:tabular-nums;min-width:34px;text-align:center}
+        .lv-elseh{text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .lv-elsea{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .lv-tbl td{padding:7px 6px}
+        .lv-tbl td.club-cell{gap:8px}
+        .lv-trow--mine td{background:var(--accent-tint)}
+        .lv-tmvc{width:28px;padding-left:0!important;padding-right:0!important}
+        .lv-tmv{font-size:10px;font-weight:var(--weight-semibold);white-space:nowrap}
+        .lv-tmv--up{color:var(--state-good)}
+        .lv-tmv--down{color:var(--state-bad)}
+        .lv-ev--else .lv-line{color:var(--text-dim);font-style:italic}
         .lv-cl{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:12px 14px;margin-bottom:10px}
         .lv-clhead{display:flex;justify-content:space-between;align-items:baseline}
         .lv-clname{font-weight:var(--weight-semibold);color:var(--text-bright)}
@@ -772,8 +885,12 @@ const AttendOverview = {
         const start = function () {
             LiveView.show(m, function () {
                 Attend.watch(i); GameState.save();
-                Router.go('attendfinals');   // rebuild the shell and land back on the overview
-                if (typeof Home !== 'undefined' && Home.momentsAfterFinal) Home.momentsAfterFinal();   // now he can talk about it
+                // rebuild the shell and land back on the overview, then open the chats this final held
+                // back (now he can talk about it). Only once the overview is drawn: drawn after them, it
+                // would cover the chat, and "Back to your messages" had nothing paused to go back to.
+                Router.go('attendfinals', function () {
+                    if (typeof Home !== 'undefined' && Home.momentsAfterFinal) Home.momentsAfterFinal();
+                });
             });
         };
         // a word with your man in the dressing room first (calm him, fire him up, or promise a

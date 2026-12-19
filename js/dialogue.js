@@ -1516,9 +1516,12 @@ const Dialogue = {
         const aw = GameState.absWeek();
         const proposed = ((GameState.agency && GameState.agency.talkProposals) || []).some(e => e.playerId === p.id && e.type === 'callup');
         const talked = p._lastTalkKind === 'callup' && p._lastTalkAbs != null && aw - p._lastTalkAbs <= 1;
-        if (!m.called && p.intlCalled && !proposed && !talked) offer(1, { type: 'intlcallup', playerId: p.id, nation });
-        if (m.a === 0 && t.apps > 0) offer(2, { type: 'intldebut', playerId: p.id, nation });
-        if (m.g === 0 && t.goals > 0) offer(3, { type: 'intlfirstgoal', playerId: p.id, nation });
+        // None of the three "firsts" for a man who was an international before he joined you: his first
+        // call-up, cap or goal with you is not his first.
+        const prior = !!p._intlPrior;
+        if (!m.called && p.intlCalled && !prior && !proposed && !talked) offer(1, { type: 'intlcallup', playerId: p.id, nation });
+        if (m.a === 0 && t.apps > 0 && !prior) offer(2, { type: 'intldebut', playerId: p.id, nation });
+        if (m.g === 0 && t.goals > 0 && !prior) offer(3, { type: 'intlfirstgoal', playerId: p.id, nation });
         this.CAP_MARKS.forEach((k, i) => { if (m.a < k && t.apps >= k) offer(4 + i, { type: 'milestone', playerId: p.id, milestone: this._mileText('caps', k, nation) }); });
         this.INTL_GOAL_MARKS.forEach((k, i) => { if (m.g < k && t.goals >= k) offer(8 + i, { type: 'milestone', playerId: p.id, milestone: this._mileText('intlgoals', k, nation) }); });
         if (best) this.queueMoment(best.entry);
@@ -1963,7 +1966,7 @@ const Dialogue = {
             spotlight: { showman: 0.35, humble: 0.25, other: 0.10 },
             callup: { other: 1 }, snub: { other: 0.50 },
         },
-        // tournament call-ups, bust-ups and being benched for a FINAL (or a play-off, or the title
+        // first call-ups, bust-ups and being benched for a FINAL (or a play-off, or the title
         // decider) first; homesick and itchy feet next; the rest last. A rival agent goes before everything.
         priority: { rival: 4, callup: 3, bustup: 3, homesick: 2, itchy: 2 }, priorityFinal: 3, benchTop: ['final', 'playoff', 'decider'],
         homesickWeek: 4,                 // weeks into settling in when homesickness is rolled, once
@@ -1978,6 +1981,8 @@ const Dialogue = {
         sponsorLevels: ['national', 'international', 'worldwide'],   // a sponsor approach big enough to turn heads
         spotlightGoals: 3, spotlightRating: 9.0,                     // the performance everyone talks about (2 goals / 8.0 until Dec 2026: too often)
         giants: 2,                                                   // the biggest clubs of a division: their visit to your ground is a big game too (a talk at most; 0 = off)
+        giantsTop: 4,                                                // ...but only for a home side in the top 4 itself (Dialogue._nearTop)
+        giantsTopAfter: 5,                                           // by the table from this many rounds on; by reputation before
         seasonWeeks: 46,
         rival: { perSeason: 0.05, bondBelow: 50, gapSeasons: 3, base: 0.25, perPoint: 0.10, maxCut: 5, cap: 0.90, floor: 0.02,
             payAt: 0.2, payPoints: 10, extraMax: 5, perTransfer: 2, perSponsor: 1, recordMax: 15, stayBond: 3, fairCap: 1.5 },
@@ -2144,9 +2149,10 @@ const Dialogue = {
         const hc = Clubs.getClubById(homeId), ac = Clubs.getClubById(awayId);
         const league = comp.type === 'league' && !!hc && !!ac && this._senior(hc) && this._senior(ac);
         const derby = league && typeof Rivalries !== 'undefined' ? Rivalries.between(hc, ac) : null;   // 'derby' | 'classic' | null
-        // one of the division's biggest clubs comes to town: a big game for the home side
+        // one of the division's biggest clubs comes to town: a big game for the home side, if the home side
+        // is up there itself (TALKS.giantsTop). For a club near the bottom it is one more game it will lose.
         const giants = league ? this._divisionGiants(hc.division) : [];
-        const vsGiant = id => league && id === homeId && giants.includes(awayId) && !giants.includes(id);
+        const vsGiant = id => league && id === homeId && giants.includes(awayId) && !giants.includes(id) && this._nearTop(hc.division, id);
         // what the match is to a club: the biggest occasion that applies
         const kindFor = id => final ? 'final' : big ? 'playoff' : (deciders && deciders.has(id)) ? 'decider' : derby ? 'derby' : vsGiant(id) ? 'giant' : null;
         if (!kindFor(homeId) && !kindFor(awayId)) return;
@@ -2200,6 +2206,16 @@ const Dialogue = {
         }
         return p.morale.club - before;
     },
+    // Is the club among the top TALKS.giantsTop of its division? By the table, once TALKS.giantsTopAfter rounds
+    // have been played; before that the table says nothing yet, so by reputation.
+    _nearTop(div, clubId) {
+        const T = this.TALKS, L = GameState.league || {};
+        const rows = ((L.mdIndex || {})[div] || 0) >= T.giantsTopAfter && typeof League !== 'undefined'
+            ? League.sortedTable(div).map(r => r.clubId)
+            : Clubs.getClubsByDivision(div).slice().sort((a, b) => b.reputation - a.reputation).map(c => c.id);
+        const i = rows.indexOf(clubId);
+        return i >= 0 && i < T.giantsTop;
+    },
     // the clubs everyone in a division wants to play against: its TALKS.giants biggest by reputation (cached per week)
     _divisionGiants(div) {
         const aw = GameState.absWeek(), c = this._giants && this._giants.aw === aw ? this._giants : (this._giants = { aw, by: {} });
@@ -2221,9 +2237,12 @@ const Dialogue = {
             const ids = new Set(((info.squads[nid] || {}).list || []).map(e => e.id));
             ((info.by || {})[nid] || []).forEach(p => {
                 if (ids.has(p.id)) {
-                    const first = !(info.wasCalled || {})[p.id];
+                    // only his first ever call-up: every line of the chat is about that day (a veteran named
+                    // for his tenth tournament used to get it too)
+                    const was = (info.wasCalled || {})[p.id];
+                    const first = Internationals.isFirstCallup ? Internationals.isFirstCallup(p, was) : !was;
                     p._cuStreak = (p._cuStreak || 0) + 1;
-                    if (first || info.summer) this.proposeTalk(p, 'callup', { nation: nameOf(nid), why: first ? 'first' : 'tournament' });
+                    if (first) this.proposeTalk(p, 'callup', { nation: nameOf(nid), why: 'first' });
                 } else {
                     // eligible, fit, a regular until now, and not picked
                     if ((p._cuStreak || 0) >= T.snubStreak) this.proposeTalk(p, 'snub', { nation: nameOf(nid) });

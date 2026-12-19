@@ -60,9 +60,17 @@ const Router = {
     },
     // build a safe href for a route with an id that may contain spaces/unicode (e.g. club ids)
     // encodeURIComponent leaves ' alone, which ends a JS string early wherever a link sits inside an
-    // onclick (a club id like "Collina d'Oro"): encode it too. route() decodes it back.
-    link(name, id) { return `#${name}/${encodeURIComponent(id).replace(/'/g, '%27')}`; },
-    go(hash) { if (location.hash === '#' + hash) { this.route(true); return; } location.hash = hash; },
+    // onclick (a club id like "Collina d'Oro"): encode it too. route() decodes it back. Without an id it
+    // is the plain screen (it used to read "#attendfinals/undefined").
+    link(name, id) { return id == null ? '#' + name : `#${name}/${encodeURIComponent(id).replace(/'/g, '%27')}`; },
+    // `after` runs once the screen is drawn. A new address is only drawn on the hashchange event, a
+    // moment later, so whatever should open ON TOP of that screen (a chat) has to wait for it, or the
+    // screen is drawn over it.
+    go(hash, after) {
+        if (location.hash === '#' + hash) { this._afterRoute = null; this.route(true); if (after) after(); return; }
+        this._afterRoute = after || null;
+        location.hash = hash;
+    },
     // Replace the current (often now-dead) screen with a deliberate destination: clear the
     // hierarchy stack AND mark this as a back-navigation so route() does NOT re-stack the screen
     // we're leaving. Without the flag, route() pushes the just-resolved mail straight back onto
@@ -251,6 +259,7 @@ const Router = {
             if (newScreen) newScreen.scrollTop = prevScroll;
         }
         if (typeof Tips !== 'undefined') Tips.onRoute(!!isNav);   // a one-time hint for this screen (ui/js/tips.js)
+        if (isNav && this._afterRoute) { const after = this._afterRoute; this._afterRoute = null; after(); }   // see go()
     },
 
     title(def, params) { return typeof def.title === 'function' ? def.title(params) : def.title; },

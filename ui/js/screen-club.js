@@ -53,7 +53,8 @@ const ClubScreen = {
             const full = compName(h.division), short = (COMPETITIONS[h.division] || {}).short || full;
             const pillChars = trs.reduce((n, t) => n + String((COMPETITIONS[t] || {}).short || t).length + 4, 0);
             const league = (trs.length && full.length + pillChars > this.ROW_CHARS) ? short : full;
-            return `<div class="frow${cls}"><span class="frow__k">${GameState.seasonLabelFor(h.year)} · <span class="ch-league" title="${UI.esc(full)}">${compLink(h.division, UI.esc(league))}</span></span><span class="frow__v">${troph}<span class="ch-pos${mv ? ' ch-' + mv : ''}">${h.position === 1 ? '🥇 ' : ''}${UI.ordinal(h.position)}</span></span></div>`;
+            // one line always (.ch-row): the league name gives way, to its abbreviation if it still does not fit (_fitHistory)
+            return `<div class="frow ch-row${cls}"><span class="frow__k">${GameState.seasonLabelFor(h.year)} · <span class="ch-league" title="${UI.esc(full)}" data-short="${UI.esc(short)}">${compLink(h.division, UI.esc(league))}</span></span><span class="frow__v">${troph}<span class="ch-pos${mv ? ' ch-' + mv : ''}">${h.position === 1 ? '🥇 ' : ''}${UI.ordinal(h.position)}</span></span></div>`;
         }).join('')
             : `<p class="muted">${I18n.t('club.noSeasons')}</p>`;
         const euBestHTML = this.europeBestHTML(clubId);
@@ -124,6 +125,19 @@ const ClubScreen = {
         <p class="hint" style="margin-top:-8px" data-wt="club-rep"><a href="#leagues" onclick="LeaguesScreen.openFor('${c.division}');return false" style="color:var(--info-text);text-decoration:underline;text-underline-offset:2px">${c.divisionName}</a> · ${I18n.t('common.reputation')} ${c.reputation}</p>
         ${tabs}
         ${tab === 'fixtures' ? this.fixturesHTML(clubId) : tab === 'clients' ? clients : overview}`;
+        this._fitHistory(el);
+    },
+    // A season row that still overflows on this screen (wide digits, a large font setting) shows the
+    // league's abbreviation instead of its cut-off name. Measured, because counting characters
+    // (ROW_CHARS) cannot know the font: "68/69 · Super League" + two pills broke onto two lines.
+    _fitHistory(el) {
+        if (!el || !el.querySelectorAll) return;
+        el.querySelectorAll('.ch-row .frow__k').forEach(k => {
+            if (!(k.scrollWidth > k.clientWidth + 1)) return;
+            const lg = k.querySelector('.ch-league'), short = lg && lg.getAttribute('data-short');
+            const target = lg && (lg.querySelector('a') || lg);
+            if (target && short && target.textContent !== short) target.textContent = short;
+        });
     },
     setTab(clubId, t) { this.state.tab = t; Router.refresh(); },
 

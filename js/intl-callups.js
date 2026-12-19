@@ -110,7 +110,7 @@ Object.assign(Internationals, {
         });
         this._year = prev;
         I.cu = { key, squads };
-        // a first call-up, a tournament squad, or a regular left out: he may want to talk about it
+        // a first call-up, or a regular left out: he may want to talk about it
         if (notify && !this._silent && typeof Dialogue !== 'undefined' && Dialogue.onCallups) Dialogue.onCallups({ squads, by, wasCalled, summer: !!summer });
         if (notify && !this._silent) {
             const groups = this.callupGroups(squads, y, i, wasCalled);
@@ -146,20 +146,26 @@ Object.assign(Internationals, {
         const role = this._naturalRole(p.ability || 0, this.callupBands(nid));
         return role === 'star' || role === 'starter' || role === 'rotation';
     },
+    _capsOf(p) {
+        let caps = 0;
+        Object.values(p.intlStats || {}).forEach(s => Object.values(s).forEach(c => { caps += c.apps || 0; }));
+        return caps;
+    },
+    // A first ever call-up: never called while with you, no caps, and not already an international when he
+    // joined you (estimated at signing). A client from an older save without the estimate: a recent signing
+    // is estimated now; one with you for longer, never called up meanwhile, was clearly not an international.
+    // The call-up mail's NEW tag and the call-up chat (Dialogue.onCallups) both go by this.
+    isFirstCallup(p, wasCalled) {
+        if (p._intlPrior == null) p._intlPrior = p._signedAbs != null && GameState.absWeek() - p._signedAbs < this.CU_PRIOR_RECENT_WEEKS ? this.estimatePriorCaps(p) : false;
+        return !wasCalled && !this._capsOf(p) && !p._intlPrior;
+    },
     callupGroups(squads, y, i, wasCalled) {
         const win = INTL_CONFIG.CALLUP_WINDOWS[i], keys = new Set((win ? win.weeks : []).map(w => this._absKey(y, w)));
         const line = pos => this.CU_LINE[pos] != null ? this.CU_LINE[pos] : 9;
         return Object.keys(squads).map(nid => {
             const players = squads[nid].list.map(e => {
                 const p = GameState.getPlayer(e.id); if (!p) return null;
-                let caps = 0;
-                Object.values(p.intlStats || {}).forEach(s => Object.values(s).forEach(c => { caps += c.apps || 0; }));
-                // NEW = a first ever call-up: never called while with you, no caps, and not already an
-                // international when he joined you (estimated at signing). A client from an older save
-                // without the estimate: a recent signing is estimated now; one with you for longer, never
-                // called up meanwhile, was clearly not an international
-                if (p._intlPrior == null) p._intlPrior = p._signedAbs != null && GameState.absWeek() - p._signedAbs < this.CU_PRIOR_RECENT_WEEKS ? this.estimatePriorCaps(p) : false;
-                return { id: p.id, name: p.name, pos: p.position, role: e.role, caps, isNew: !(wasCalled || {})[p.id] && !caps && !p._intlPrior };
+                return { id: p.id, name: p.name, pos: p.position, role: e.role, caps: this._capsOf(p), isNew: this.isFirstCallup(p, (wasCalled || {})[p.id]) };
             // the likely XI first (star players and starters), then rotation and reserves; each group by position
             }).filter(Boolean).sort((a, b) => this._cuTier(a.role) - this._cuTier(b.role) || this._cuPos(a.pos) - this._cuPos(b.pos)
                 || this.CU_ROLE.indexOf(a.role) - this.CU_ROLE.indexOf(b.role) || b.caps - a.caps);
@@ -316,9 +322,11 @@ Object.assign(Internationals, {
             if (rr < yr * (typeof RED_SHARE !== 'undefined' ? RED_SHARE.base : 0.06)) { c.red += 1; a.card = 2; p._intlBan = (p._intlBan || 0) + 1; } else if (rr < yr) { c.yellow += 1; a.card = 1; }
             let rating = (typeof RATING_BASE !== 'undefined' ? RATING_BASE : 6.35) + (typeof levelGapRating === 'function' ? levelGapRating(p.ability - rep) : 0)
                 + resultBonus + a.g * (typeof RATING_PER_GOAL !== 'undefined' ? RATING_PER_GOAL : 0.75) + a.a * (typeof RATING_PER_ASSIST !== 'undefined' ? RATING_PER_ASSIST : 0.5);
+            const standout = typeof standoutBonus === 'function' ? standoutBonus(a.g, a.a) : 0;   // as in club games (js/league.js)
+            rating += standout;
             if (ga === 0 && ['GK', 'CB', 'LB', 'RB'].includes(p.position)) rating += 0.6;
             if (ga >= 3 && ['GK', 'CB'].includes(p.position)) rating -= 0.45;
-            if (typeof PlayerGen !== 'undefined' && PlayerGen.gauss) rating += PlayerGen.gauss(0, 0.62);
+            if (typeof PlayerGen !== 'undefined' && PlayerGen.gauss) { const swing = PlayerGen.gauss(0, 0.62); rating += standout > 0 ? Math.max(0, swing) : swing; }
             if (typeof formBiasOf === 'function') rating += formBiasOf(p);
             rating = Math.max(4.0, Math.min(10, rating));
             c.ratingSum += rating; a.rating = rating;

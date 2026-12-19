@@ -340,7 +340,7 @@ const DIALOGUE_DE = {
         M079: "Heute zurück im Training. Ich war nervös wie ein Junior. Albern, oder? Es fühlt sich einfach an wie eine zweite Chance.",
         M080: "Zurück auf dem Platz. Das Beste daran? Meine Familie kann endlich aufhören, sich Sorgen zu machen. Das waren lange Monate zu Hause.",
         M081: "Spielfreigabe. Ehrlich gesagt bin ich einfach froh, dass das Leben wieder normal werden kann. Gleicher Verein, gleiche Routine, endlich.",
-        M082: "Weisst du, wie lange ich an einem Ort festsass? Ich bin fit, {agent}. Jetzt finden wir heraus, was als Nächstes kommt.",
+        M082: "Monate im selben Behandlungsraum, {agent}. Ich bin die Wände hochgegangen. Jetzt bin ich fit und kann die nächste Auswärtsfahrt mit den Jungs kaum erwarten.",
         M083: "Endlich frei. Monate zwischen denselben vier Wänden. Ich fühle mich, als könnte ich bis ins nächste Land rennen.",
         M084: "Ich bin zurück, und {club} hat die ganze Zeit zu mir gehalten. Jetzt will ich ihnen das auf dem Platz zurückzahlen.",
         M085: "Wieder fit. Bei allem haben du, der Verein und die Jungs mich nie vergessen lassen. Das vergesse ich euch nicht.",

@@ -345,7 +345,7 @@ const DIALOGUE_ES = {
         M079: "Hoy he vuelto a entrenar. Estaba tan nervioso como un juvenil. Tonto, ¿verdad? Es que se siente como una segunda oportunidad.",
         M080: "De vuelta en el campo. ¿Lo mejor? Mi familia por fin puede dejar de preocuparse. Han sido unos meses largos en casa.",
         M081: "Con el alta para jugar. La verdad, solo me alegro de que la vida vuelva a la normalidad. Mismo club, misma rutina, por fin.",
-        M082: "¿Sabes cuánto tiempo llevo atrapado en el mismo sitio? Estoy en forma, {agent}. Ahora veamos qué viene después.",
+        M082: "Meses en la misma sala de fisioterapia, {agent}. Me subía por las paredes. Ya estoy en forma y me muero de ganas de viajar con los chicos al próximo partido fuera.",
         M083: "Libre por fin. Meses entre las mismas cuatro paredes. Siento que podría correr hasta el país de al lado.",
         M084: "He vuelto, y {club} me ha apoyado todo este tiempo. Ahora quiero devolvérselo en el campo.",
         M085: "En forma otra vez. En todo este tiempo, tú, el club y los compañeros nunca me hicisteis sentir olvidado. No lo olvidaré.",

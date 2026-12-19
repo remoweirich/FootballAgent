@@ -3688,7 +3688,7 @@ const DIALOGUE_DATA = {
    "beat": "open",
    "choice": "",
    "personality": "adventurer",
-   "text": "Do you know how long I've been stuck in one place? I'm fit, {agent}. Now let's find out what's next."
+   "text": "Months in the same treatment room, {agent}. I was climbing the walls. I'm fit now, and I can't wait for the next away trip with the lads."
   },
   {
    "id": "M083",

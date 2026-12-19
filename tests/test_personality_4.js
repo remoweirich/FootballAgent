@@ -209,7 +209,14 @@ const mt = J(`var out = {}, T = Dialogue.TALKS; off();
     var r = function (p, opp, comp, big, appear) { return (rate(p, play(opp, comp, big, appear), N).benched || 0) / N; };
     out.derby = [r(show, rival || far, HOME.division, false), r(plain, rival || far, HOME.division, false)];
     out.ordinary = r(show, far, HOME.division, false);
-    out.final = r(plain, far, cup, true); out.giant = r(plain, giant, HOME.division, false);
+    out.final = r(plain, far, cup, true);
+    // a giant's visit is a big game for a home side in the top 4 itself (Dialogue._nearTop), not for one at the bottom
+    var Lg = GameState.league, dv = HOME.division, keepMd = Lg.mdIndex[dv], keepPts = Lg.tables[dv].map(function (x) { return x.Pts; });
+    Lg.mdIndex[dv] = 10; Lg.tables[dv].forEach(function (x) { x.Pts = x.clubId === HOME.id ? 99 : 10; });
+    out.giant = r(plain, giant, dv, false);
+    Lg.tables[dv].forEach(function (x) { x.Pts = x.clubId === HOME.id ? 0 : 10; });
+    out.giantLow = r(plain, giant, dv, false);
+    Lg.mdIndex[dv] = keepMd; Lg.tables[dv].forEach(function (x, i) { x.Pts = keepPts[i]; });
     out.played = r(show, rival || far, HOME.division, false, function (p) { return [{ p: p, g: 0, a: 0, rating: 6.8 }]; });
     show.injury = { weeksOut: 3 }; out.injured = r(show, rival || far, HOME.division, false); show.injury = null;
     show._banServedAbs = GameState.absWeek(); out.banned = r(show, rival || far, HOME.division, false); show._banServedAbs = null;
@@ -225,7 +232,7 @@ const mt = J(`var out = {}, T = Dialogue.TALKS; off();
     out.spotPlain = (rate(plain, function (p) { off(); p.agentId = 'me'; Dialogue.onMatchPlayed(HOME.division, HOME.id, far.id, [{ p: p, g: 3, a: 0, rating: 7 }], [], false); }, N).spotlight || 0) / N;
     var sponsor = function (level, standout) { return (rate(show, function (p) { off(); p.agentId = 'me'; Dialogue.onSponsorApproach(p, { level: level, standout: standout }); }, 600).spotlight || 0) / 600; };
     out.sponsor = [sponsor('national'), sponsor('local'), sponsor('local', true)];
-    // call-ups: a first call-up and a tournament squad always; a regular who is left out half the time
+    // call-ups: a first call-up always (since December 2026 no longer every tournament squad); a regular who is left out half the time
     off(); var a = mk('loyal', 'adventurer'), b = mk('loyal', 'adventurer'), c = mk('loyal', 'adventurer');
     clean(3); Dialogue.onCallups({ squads: { NED: { list: [{ id: a.id }, { id: b.id }] } }, by: { NED: [a, b, c] }, wasCalled: (function () { var o = {}; o[b.id] = true; return o; })(), summer: false });
     out.first = A().talkProposals.map(function (e) { return [e.playerId === a.id ? 'a' : e.playerId === b.id ? 'b' : 'c', e.type, e.why].join(':'); });
@@ -248,13 +255,14 @@ check('the harness has a derby, an ordinary fixture, a giant of the division and
 check('left out of a derby: 40% for a showman (or a hothead), 15% for anyone else; an ordinary league game is not a big game',
     near(mt.derby[0], 0.40, 0.045) && near(mt.derby[1], 0.15, 0.035) && mt.ordinary === 0, [mt.derby, mt.ordinary]);
 check('a final and the visit of one of the division\'s giants are big games too', near(mt.final, 0.15, 0.035) && near(mt.giant, 0.15, 0.035), [mt.final, mt.giant]);
+check('...the giant\'s visit only for a home side in the top 4 (December 2026: not for one at the bottom)', mt.giantLow === 0, mt.giantLow);
 check('not if he played, was hurt or suspended, or is a fringe player who never expected to', mt.played === 0 && mt.injured === 0 && mt.banned === 0 && mt.fringe === 0, mt);
 check('a missed FINAL gets the top priority, and the talk names the opponent', mt.finalEntry.join() === '3,true' && mt.opponent === true, mt);
 check('spotlight: a hat-trick or a rating of 9.0 (35% for a showman, 10% for others), a goal in a final; not two goals or an 8.9',
     near(mt.spot[0], 0.35, 0.045) && near(mt.spot[1], 0.35, 0.045) && mt.spot[2] === 0 && mt.spot[3] === 0 && near(mt.spot[4], 0.35, 0.045) && near(mt.spotPlain, 0.10, 0.03), [mt.spot, mt.spotPlain]);
 check('spotlight: a sponsor approach at national level or a standout offer; not a small local one', near(mt.sponsor[0], 0.35, 0.07) && mt.sponsor[1] === 0 && near(mt.sponsor[2], 0.35, 0.07), mt.sponsor);
 check('a first call-up always starts the call-up talk; an old hand in an ordinary window does not', mt.first.join() === 'a:callup:first' && mt.streaks.join() === '1,1,0', [mt.first, mt.streaks]);
-check('a squad for a summer tournament does, for everyone in it', mt.summer.slice().sort().join() === 'callup:tournament,callup:tournament', mt.summer);
+check('a squad for a summer tournament no longer does: the chat is about a first call-up (December 2026)', mt.summer.length === 0, mt.summer);
 check('a regular (three call-ups running) left out: a snub talk half the time; not after two', near(mt.snub[0], 0.5, 0.06) && mt.snub[1] === 0 && mt.snub[2] === 0, mt.snub);
 check('his first call-up is the new talk when the budget has room (and the old call stays quiet)', mt.firstRoom.join() === 'callup,,0', mt.firstRoom);
 check('...and the old call when it has not: a first call-up is never passed over in silence', mt.firstNoRoom.join() === ',intlcallup,1', mt.firstNoRoom);
@@ -479,8 +487,11 @@ for (const [n, p] of [[5, p5], [20, p20], [65, p65]]) {
 }
 // (about 0.5 a week since December 2026: real derbies only, and a 9.0 or a hat-trick for the spotlight)
 check('a big agency (65 clients) has a new talk about every other week, never more than the token rate', p65.perWeek >= 0.33 && p65.perWeek <= p65.cap + 0.02, p65.perWeek);
+// Since 19 December 2026 there are fewer talks (no call-up talk for every summer tournament, and a giant's visit
+// only counts for a home side in the top 4). Measured over 6-14 runs: a mid-sized agency 0.14-0.23 a week before,
+// 0.07-0.20 since; a small one 4-9 talks in three seasons before, 1-10 since.
 check('a mid-sized one (20) has fewer, a small one (5) only now and then, and never none at all in three seasons',
-    p20.perWeek < p65.perWeek && p20.perWeek >= 0.07 && p5.perWeek < p20.perWeek && p5.talks >= 3, [p5.perWeek, p20.perWeek, p65.perWeek]);
+    p20.perWeek < p65.perWeek && p20.perWeek >= 0.05 && p5.perWeek < p20.perWeek && p5.talks >= 1, [p5.perWeek, p20.perWeek, p65.perWeek]);
 check('a big agency sees several kinds of talk, not one', Object.keys(p65.kinds).length >= 5, p65.kinds);
 
 check('no errors logged', errors.length === 0, errors.slice(0, 3));

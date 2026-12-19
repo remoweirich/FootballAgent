@@ -145,9 +145,13 @@ const wk = J(`var out = {}, p = mk('loyal', 'adventurer'), q = GameState.agency;
     out.derbyMail = mails(function () { miss(p, NEAR, HOME.division, false); }).length;
     out.onceMail = mails(function () { miss(p, FAR, 'PO', true); again(FAR, 'PO', true); again(FAR, CUP, true); }).length;
     PAT = 0.2; out.smallMail = mails(function () { out.small = miss(p, FAR, CUP, true); }).length; PAT = 1;
-    // the talk: a play-off and the title decider rank with a final; a derby does not
+    // the talk: a play-off and the title decider rank with a final; a derby does not. A giant's visit is a big
+    // game only for a home side in the top 4 (Dialogue._nearTop), so HOME is put there for that one.
+    function atTop(fn) { var L = GameState.league, d = HOME.division, km = L.mdIndex[d], kp = L.tables[d].map(function (x) { return x.Pts; });
+        L.mdIndex[d] = 10; L.tables[d].forEach(function (x) { x.Pts = x.clubId === HOME.id ? 99 : 10; });
+        try { return fn(); } finally { L.mdIndex[d] = km; L.tables[d].forEach(function (x, i) { x.Pts = kp[i]; }); } }
     function pri(opp, comp, big, dec) { var g = 0; do { miss(p, opp, comp, big, dec); } while (!q.talkProposals.length && g++ < 300); var e = q.talkProposals[0] || {}; return [e.type, e.pri, e.oppId === opp.id].join(':'); }
-    out.pri = [pri(FAR, CUP, true), pri(FAR, 'PO', true), pri(FAR, HOME.division, false, new Set([HOME.id])), pri(NEAR, HOME.division, false), pri(GIANT, HOME.division, false)];
+    out.pri = [pri(FAR, CUP, true), pri(FAR, 'PO', true), pri(FAR, HOME.division, false, new Set([HOME.id])), pri(NEAR, HOME.division, false), atTop(function () { return pri(GIANT, HOME.division, false); })];
     // a goal in a European final is a goal in a final
     var s = mk('showman', 'loyal'), n = 0; for (var i = 0; i < 400; i++) { off(); s.agentId = 'me'; q.talkProposals = []; s._lastTalkAbs = null; Dialogue.onMatchPlayed('UCL', HOME.id, FAR.id, [{ p: s, g: 1, a: 0, rating: 7 }], [], true); if (q.talkProposals.some(function (e) { return e.type === 'spotlight' && e.why === 'final'; })) n++; }
     out.euroGoal = n / 400;

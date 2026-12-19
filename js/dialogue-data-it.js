@@ -349,7 +349,7 @@ const DIALOGUE_IT = {
         M079: "Oggi sono tornato ad allenarmi. Ero nervoso come un ragazzo della Primavera. Sciocco, vero? Sembra solo una seconda possibilità.",
         M080: "Di nuovo in campo. La parte migliore? La mia famiglia può finalmente smettere di preoccuparsi. Sono stati mesi lunghi a casa.",
         M081: "Via libera per giocare. Sinceramente, sono solo contento che la vita possa tornare normale. Stessa squadra, stessa routine, finalmente.",
-        M082: "Sai da quanto tempo sono bloccato nello stesso posto? Sono in forma, {agent}. Ora scopriamo cosa viene dopo.",
+        M082: "Mesi nella stessa sala di fisioterapia, {agent}. Stavo impazzendo. Ora sono in forma e non vedo l'ora della prossima trasferta con i ragazzi.",
         M083: "Finalmente libero. Mesi tra le stesse quattro mura. Mi sento come se potessi correre fino al paese vicino.",
         M084: "Sono tornato, e il {club} mi è stato vicino per tutto il tempo. Ora voglio ripagarli in campo.",
         M085: "Di nuovo in forma. In tutto questo tempo tu, la società e i ragazzi non mi avete mai fatto sentire dimenticato. Non lo dimenticherò.",

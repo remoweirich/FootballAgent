@@ -1547,9 +1547,11 @@ const Sim = {
                 }
             }
         });
-        // contracts that have run out -> the player becomes a free agent (no club, free transfer, unsettled)
+        // contracts that have run out -> the player becomes a free agent (no club, free transfer, unsettled).
+        // Not a man whose move is already agreed (a pre-contract): the window opens later this same week and
+        // takes him straight to his new club, so no "I'm a free agent" call, no lapsed-contract penalty.
         GameState.players.forEach(p => {
-            if (p.agentId === 'me' && !p.freeAgent && p.clubId && p.contractUntilSeason != null && p.contractUntilSeason < GameState.seasonStartYear) {
+            if (p.agentId === 'me' && !p.freeAgent && !p.pendingTransfer && p.clubId && p.contractUntilSeason != null && p.contractUntilSeason < GameState.seasonStartYear) {
                 const old = Clubs.getClubById(p.clubId);
                 // unhappy at the club or with his wage (before the release knocks his club morale): being
                 // free is a fresh start; otherwise it is a worry. Either way he calls you about it.

@@ -168,12 +168,17 @@ const LeaguesScreen = {
     countPill(n) { return n ? ` <span class="pill pill--accent" style="padding:1px 6px">${n}</span>` : ''; },
     clientsAtClub(clubId) { return GameState.players.filter(p => p.agentId === 'me' && (p.onLoanAt || p.clubId) === clubId).length; },
     ZONE_MAP: { 'zone-promote': 'zone-promote', 'zone-relegate': 'zone-relegate', 'zone-playoff': 'zone-po-up', 'zone-releg-up': 'zone-po-up', 'zone-releg-down': 'zone-po-down' },
+    // a hidden final matchday: go and watch its decider, or (no watch left, or it clashes with a final you
+    // are going to) wait for the week to move on
+    finalHiddenText(div) {
+        return I18n.t(typeof Attend !== 'undefined' && Attend.leagueRoundWatchable && !Attend.leagueRoundWatchable(div) ? 'leagues.finalHiddenLater' : 'leagues.finalHidden');
+    },
     standingsTable(div) {
         if (!GameState.league || !GameState.league.tables[div]) return `<p class="muted">${I18n.t('leagues.noTable')}</p>`;
         // "Attend the Final": while a title decider in this division is an unwatched invitation, the
         // whole final round is hidden — show the pre-round table (a snapshot) and no champion.
         const hidden = typeof Attend !== 'undefined' && Attend.leagueRoundHidden(div);
-        const note = hidden ? `<p class="hint" style="margin-bottom:var(--space-3)"><i class="ti ti-ticket"></i> ${I18n.t('leagues.finalHidden')}</p>` : '';
+        const note = hidden ? `<p class="hint" style="margin-bottom:var(--space-3)"><i class="ti ti-ticket"></i> ${this.finalHiddenText(div)}</p>` : '';
         const rows = hidden ? (Attend.leagueSnapshot(div) || League.sortedTable(div)) : League.sortedTable(div);
         const champ = hidden ? null : (GameState.league.champions && GameState.league.champions[div]);
         const country = divCountry(div);
@@ -373,7 +378,7 @@ const LeaguesScreen = {
         const finalHidden = md === total && typeof Attend !== 'undefined' && Attend.leagueRoundHidden(div);
         const played = md <= done && !finalHidden;
         const opts = Array.from({ length: total }, (_, i) => `<option value="${i + 1}" ${i + 1 === md ? 'selected' : ''}>${I18n.t('leagues.matchdayN', { n: i + 1 })}</option>`).join('');
-        const note = finalHidden ? `<p class="hint" style="margin-bottom:var(--space-3)"><i class="ti ti-ticket"></i> ${I18n.t('leagues.finalHidden')}</p>` : '';
+        const note = finalHidden ? `<p class="hint" style="margin-bottom:var(--space-3)"><i class="ti ti-ticket"></i> ${this.finalHiddenText(div)}</p>` : '';
         const header = `<div class="flex-row" style="justify-content:space-between;align-items:center;margin-bottom:var(--space-3)">
             <div class="section-label" style="margin:0">${I18n.t('leagues.matchdayN', { n: md })}${played ? ` <span class="muted" style="font-weight:400">${I18n.t('leagues.playedTag')}</span>` : ''}</div>
             <select class="select-input" style="width:auto" onchange="LeaguesScreen.setLeagueMd(+this.value)">${opts}</select></div>`;
@@ -419,7 +424,7 @@ const LeaguesScreen = {
     },
     leagueStats(div) {
         // while the final round is held back for a final you're invited to, its goals would give it away
-        if (typeof Attend !== 'undefined' && Attend.leagueRoundHidden(div)) return `<p class="hint"><i class="ti ti-ticket"></i> ${I18n.t('leagues.finalHidden')}</p>`;
+        if (typeof Attend !== 'undefined' && Attend.leagueRoundHidden(div)) return `<p class="hint"><i class="ti ti-ticket"></i> ${this.finalHiddenText(div)}</p>`;
         const st = this.state.lgStat = this.state.lgStat || { stat: 'goals', col: 'goals', dir: 'desc' };
         if (!this.STAT_VIEWS[st.stat]) { st.stat = 'goals'; st.col = 'goals'; st.dir = 'desc'; }
         const v = this.STAT_VIEWS[st.stat];
@@ -1199,13 +1204,21 @@ const MatchView = {
         if (m.intl) return (typeof Internationals !== 'undefined' && Internationals.name) ? Internationals.name(id) : id;
         return UI.clubName(id);
     },
+    // the team's name as a link to its page (a club's, or a nation's), looking just like the plain name
+    teamLink(m, side) {
+        const id = side === 'home' ? m.h : m.a, text = MatchView.esc(this.name(m, side));
+        const has = m.intl ? (typeof NATIONS_BY_ID !== 'undefined' && NATIONS_BY_ID[id]) : Clubs.getClubById(id);
+        if (!has) return text;
+        // closing the sheet first: on the page it links to (a club's own fixtures), the address does not change
+        return `<a class="mv-link" href="${Router.link(m.intl ? 'nation' : 'clubs', id)}" onclick="Router.closeSheet()">${text}</a>`;
+    },
     sheetHTML() {
         const { m, side } = this._cur, e = m.entry;
         const nH = e.clients.filter(c => c.side === 'home').length, nA = e.clients.filter(c => c.side === 'away').length;
         const score = m.scoreText || `${m.hg}–${m.ag}`;
         const meta = [this.compLabel(m.comp || e.comp, m.label, m.h), m.week ? I18n.t('leagues.wkShort') + ' ' + m.week : ''].filter(Boolean).join(' · ');
-        return `<div class="sheet__title" style="text-align:center">${MatchView.esc(this.name(m, 'home'))} ${score} ${MatchView.esc(this.name(m, 'away'))}</div>
-            ${meta ? `<p class="hint" style="margin:0 0 var(--space-3);text-align:center">${meta}</p>` : ''}
+        return `<div class="sheet__title" style="text-align:center">${this.teamLink(m, 'home')} ${score} ${this.teamLink(m, 'away')}</div>
+            ${meta ? `<p class="hint mv-meta" style="margin:0 0 var(--space-3);text-align:center">${meta}</p>` : ''}
             <div class="section-label" style="margin-top:0">${I18n.t('nat.yourClientsGame')}</div>
             <div class="mv-switch${side === 'away' ? ' is-away' : ''}" id="mvSwitch"><span class="mv-knob"></span>
                 <button onclick="MatchView.setSide('home')"><span class="mv-team">${MatchView.esc(this.name(m, 'home'))}</span><b class="mv-n">${nH}</b></button>

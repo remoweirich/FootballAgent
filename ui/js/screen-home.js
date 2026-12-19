@@ -260,7 +260,8 @@ Home._startFarewells = function () {
     GameState.save();
     const p = GameState.getPlayer(id);
     if (!p) { Home._startFarewells(); return; }
-    Home._flowStep = () => DialogueView.resume();
+    // no chat left to go back to (it was lost along the way): carry on with the rest, never a dead button
+    Home._flowStep = () => DialogueView.resume() || Home._startFarewells();
     DialogueView.show(Dialogue.buildFarewellScene(p), function () { GameState.save(); Home._startFarewells(); });
 };
 
@@ -288,6 +289,6 @@ Home._startMoments = function () {
     GameState.save();
     const scene = Dialogue.buildMomentScene(entry);
     if (!scene) { if (entry.talk) Dialogue.talkDone(entry); Home._startMoments(); return; }   // player gone or archived: skip it
-    Home._flowStep = () => DialogueView.resume();
+    Home._flowStep = () => DialogueView.resume() || Home._startMoments();   // as with the farewells
     DialogueView.show(scene, function () { if (entry.talk && scene.answered) Dialogue.talkDone(entry); GameState.save(); Home._startMoments(); });
 };

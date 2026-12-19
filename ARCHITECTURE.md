@@ -100,7 +100,9 @@ turns into the weekly summary, scenes and pop-ups.
 
 - `router.js`: hash routes (`#home`, `#client/<id>`, ...), `Router.register(name, {render})`,
   `Router.modal()`, `Router.sheet()`. The Android hardware back button is wired here through
-  `@capacitor/app` (iOS has none; nothing to do).
+  `@capacitor/app` (iOS has none; nothing to do). A new address is drawn only on the `hashchange`
+  event, a moment later: anything that should open on top of the new screen (a chat) goes into
+  `Router.go(hash, after)`, or the screen is drawn over it (`tests/test_final_return.js`).
 - `screen-*.js`: one file per screen. They render HTML strings into `#app`.
 - Competition links: a competition's NAME goes through `compLink` (its current season, `screen-leagues.js`),
   its TROPHY or title through `trophyLink` (its history page, `screen-intl.js`). The history button of every

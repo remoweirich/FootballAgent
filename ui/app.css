@@ -150,6 +150,8 @@ button { font-family: inherit; }
 .fx-cnt { flex: none; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-xs); font-weight: var(--weight-semibold); border-radius: 6px; padding: 0; border: 0; background: none; font-variant-numeric: tabular-nums; }
 .fx-cnt--on { background: var(--accent-tint); color: var(--accent-text); border: 1px solid var(--accent-border); cursor: pointer; }
 .fx-cnt--soon { color: var(--text-faint); border: 1px dashed var(--line-strong); }
+/* the match sheet's team names and competition: links that look like the plain text around them */
+.mv-link, .mv-meta .comp-link { color: inherit; text-decoration: none; }
 /* the match sheet's team switch: a knob that slides between the two sides */
 .mv-switch { position: relative; display: flex; background: var(--surface-raised); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
 .mv-switch button { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 10px; background: none; border: 0; padding: 7px 10px; font: inherit; font-size: var(--fs-sm); color: var(--text-secondary); cursor: pointer; }
@@ -386,6 +388,11 @@ button { font-family: inherit; }
 .frow.ch-row-up { background: var(--move-up-row); }
 .frow.ch-row-down { background: var(--move-down-row); }
 .ch-league { color: var(--text); }
+/* a club's season row (club page, Recent finishes): always one line. The pills and the place keep their
+   size; the season and league name give way, cut with "…" (ClubScreen._fitHistory swaps in the abbreviation) */
+.frow.ch-row { flex-wrap: nowrap; }
+.ch-row .frow__k { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-row .frow__v { flex: none; white-space: nowrap; }
 /* a trophy pill: kind by shape + colour, name by the competition's abbreviation */
 .ch-tr { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; margin-right: 5px; border-radius: 5px; border: 1px solid; font-size: var(--fs-xs); font-weight: var(--weight-semibold); white-space: nowrap; line-height: 1.5; }
 .ch-tr svg { width: 12px; height: 12px; flex: none; }

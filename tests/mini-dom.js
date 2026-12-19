@@ -75,6 +75,8 @@ exports.open = function (opts) {
         getAttribute(n) { return n in this.attrs ? this.attrs[n] : null; }
         setAttribute(n, v) { this.attrs[n] = String(v); } removeAttribute(n) { delete this.attrs[n]; } hasAttribute(n) { return n in this.attrs; }
         get disabled() { return 'disabled' in this.attrs; } set disabled(v) { if (v) this.attrs.disabled = ''; else delete this.attrs.disabled; }
+        // data-* attributes, read-only (the match screen's tabs read el.dataset.t)
+        get dataset() { const o = {}; for (const k of Object.keys(this.attrs)) if (k.indexOf('data-') === 0) o[k.slice(5).replace(/-([a-z])/g, (m, c) => c.toUpperCase())] = this.attrs[k]; return o; }
         get children() { return this.childNodes.filter(c => c instanceof El); }
         get textContent() { return this.childNodes.map(c => c instanceof El ? c.textContent : c).join(''); }
         set textContent(v) { this.childNodes = [String(v)]; }

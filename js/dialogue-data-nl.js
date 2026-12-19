@@ -349,7 +349,7 @@ const DIALOGUE_NL = {
         M079: "Vandaag weer getraind. Ik was zo zenuwachtig als een jeugdspeler. Gek, hè? Het voelt gewoon als een tweede kans.",
         M080: "Terug op het veld. Het mooiste? Mijn gezin kan eindelijk stoppen met zich zorgen maken. Het waren lange maanden thuis.",
         M081: "Speelgerechtigd. Eerlijk gezegd ben ik gewoon blij dat het leven weer normaal kan worden. Dezelfde club, dezelfde routine, eindelijk.",
-        M082: "Weet je hoe lang ik op één plek vastzat? Ik ben fit, {agent}. Laten we kijken wat er nu komt.",
+        M082: "Maandenlang in dezelfde behandelkamer, {agent}. Ik werd er gek. Nu ben ik fit en ik kan niet wachten op de volgende uitwedstrijd met de jongens.",
         M083: "Eindelijk vrij. Maandenlang dezelfde vier muren. Ik heb het gevoel dat ik naar het volgende land zou kunnen rennen.",
         M084: "Ik ben terug, en {club} heeft al die tijd achter me gestaan. Nu wil ik ze dat op het veld terugbetalen.",
         M085: "Weer fit. Al die tijd hebben jij, de club en de jongens me nooit het gevoel gegeven dat ik vergeten was. Dat vergeet ik niet.",

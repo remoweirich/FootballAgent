@@ -279,6 +279,12 @@ const RATING_PER_GOAL = 0.75;
 // Assists move with goals, or an assist ends up worth almost as much as scoring. Held at the same
 // ~1.5:1 ratio the pair has always had.
 const RATING_PER_ASSIST = 0.50;
+// A standout game: from his third goal involvement (goals + assists) on, each one adds this on top, and
+// the day-to-day swing can only lift such a game, not pull it down. A sub's goal and two assists came
+// out at 8.4 (December 2026 playtest), a hat-trick could land under 8.5. These games are rare, so a
+// season's average barely moves (measured in tests/test_rating_standout.js).
+const RATING_STANDOUT = 0.5;
+function standoutBonus(g, a) { return Math.max(0, (g || 0) + (a || 0) - 2) * RATING_STANDOUT; }
 
 // Squad lists are only needed for clubs employing a sim-relevant player (the agent's clients,
 // ex-clients, scouted prospects — ~dozens of people, a handful of clubs). Built lazily once per
@@ -788,13 +794,13 @@ const League = {
                 if (!pick) continue;   // an unmodelled team-mate scored
                 pick.g = (pick.g || 0) + 1;
                 const c = bucket(pick, clubId); c.goals += 1;
-                if (pick.rating != null) { pick.rating = Math.min(10, pick.rating + RATING_PER_GOAL); c.ratingSum += RATING_PER_GOAL; }
+                if (pick.rating != null) { const up = RATING_PER_GOAL + standoutBonus(pick.g, pick.a) - standoutBonus(pick.g - 1, pick.a); pick.rating = Math.min(10, pick.rating + up); c.ratingSum += up; }
                 if (Rng.next() < 0.7) {
                     const others = appear.filter(a => a !== pick), t2 = others.reduce((t, a) => t + wA(a) + 0.05, 0) + ghosts * 0.5 * ghostAb;
                     let y = Rng.next() * t2;
                     for (const a of others) {
                         y -= wA(a) + 0.05;
-                        if (y <= 0) { a.a = (a.a || 0) + 1; const b = bucket(a, clubId); b.assists += 1; if (a.rating != null) { a.rating = Math.min(10, a.rating + RATING_PER_ASSIST); b.ratingSum += RATING_PER_ASSIST; } break; }
+                        if (y <= 0) { a.a = (a.a || 0) + 1; const b = bucket(a, clubId); b.assists += 1; if (a.rating != null) { const up = RATING_PER_ASSIST + standoutBonus(a.g, a.a) - standoutBonus(a.g, a.a - 1); a.rating = Math.min(10, a.rating + up); b.ratingSum += up; } break; }
                     }
                 }
             }
@@ -3114,11 +3120,14 @@ const League = {
             // move together on purpose: cutting the base alone leaves a scorer's season inflated,
             // because outclassing your league is already paid once through levelGapRating and then
             // paid again through the goals that outclassing produces.
-            let rating = RATING_BASE + levelGapRating(p.ability - (ghostClub ? ghostClub.reputation : 50)) + resultBonus + a.g * RATING_PER_GOAL + a.a * RATING_PER_ASSIST;
+            const standout = standoutBonus(a.g, a.a);
+            let rating = RATING_BASE + levelGapRating(p.ability - (ghostClub ? ghostClub.reputation : 50)) + resultBonus + a.g * RATING_PER_GOAL + a.a * RATING_PER_ASSIST + standout;
             if (conceded === 0 && (p.position === 'GK' || p.position === 'CB' || p.position === 'LB' || p.position === 'RB')) rating += 0.6;
             if (conceded >= 3 && (p.position === 'GK' || p.position === 'CB')) rating -= 0.45;
-            // match to match: some days it just doesn't click (a professional's days vary a little less)
-            rating += PlayerGen.gauss(0, 0.62 * (hasDlg ? Dialogue.traitMult(p, 'ratingVariance') : 1));
+            // match to match: some days it just doesn't click (a professional's days vary a little less);
+            // a standout game only ever clicks (drawn either way, so the run of random numbers is unchanged)
+            const swing = PlayerGen.gauss(0, 0.62 * (hasDlg ? Dialogue.traitMult(p, 'ratingVariance') : 1));
+            rating += standout > 0 ? Math.max(0, swing) : swing;
             rating += formBiasOf(p);                   // this season's form, and his temperament
             rating += moraleRatingMod(moraleAvg(p));   // derived from avg morale only — never a single dimension
             if (p.settling) rating -= 0.3;             // abroad and not yet at home: a small, temporary form drag

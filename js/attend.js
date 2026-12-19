@@ -26,6 +26,11 @@ const Attend = {
         const w = this.window(); if (!w) return false;
         return w.finals.some((m, i) => (m.kind === 'title-decider' || m.kind === 'promotion-decider') && m.compId === div && i > w.pointer);
     },
+    // can you still go to one of its hidden deciders? (if not, the round comes out when you advance the week)
+    leagueRoundWatchable(div) {
+        const w = this.window(); if (!w) return false;
+        return w.finals.some((m, i) => (m.kind === 'title-decider' || m.kind === 'promotion-decider') && m.compId === div && this.isWatchable(i));
+    },
     leagueSnapshot(div) { const w = this.window(); return (w && w.leagueSnapshots) ? w.leagueSnapshots[div] : null; },
 
     // ================================================================ the viewing WINDOW
@@ -65,14 +70,19 @@ const Attend = {
         Sunday: ['20:00', '18:00', '16:00', '21:00'],
     },
     _assignSchedule(finals) {
-        const perDay = {};
+        const perDay = {}, decider = {};
         finals.forEach(m => {
+            // a league's final matchday kicks off all at once: every decider of one division shares one slot,
+            // so watching one of them means the others have been played too (watch() reveals them with it)
+            const div = (m.kind === 'title-decider' || m.kind === 'promotion-decider') ? m.compId : null;
+            if (div && decider[div]) { m.day = decider[div].day; m.time = decider[div].time; return; }
             const day = this._dayFor(m);
             const slots = this.DAY_SLOTS[day] || ['20:00'];
             const n = (perDay[day] = (perDay[day] || 0) + 1) - 1;
             m.day = day;
             m.time = slots[n % slots.length];
             if (n >= slots.length) { const [h, mi] = m.time.split(':').map(Number); m.time = String(h + Math.floor(n / slots.length)).padStart(2, '0') + ':' + String(mi).padStart(2, '0'); }
+            if (div) decider[div] = { day: m.day, time: m.time };
         });
     },
 
@@ -167,7 +177,12 @@ const Attend = {
     // Record that the game at index i was watched: it and everything before it are now revealed.
     watch(i) {
         const w = this.window(); if (!w || !this.isWatchable(i)) return false;
-        w.pointer = Math.max(w.pointer, i); w.watched += 1;
+        // ...and whatever kicked off at the same time: the other deciders of a final matchday, so the
+        // league table comes out with the game you watched (the list is in kick-off order)
+        const t = this._slotMinutes(w.finals[i]);
+        let last = i;
+        if (t != null) while (last + 1 < w.finals.length && this._slotMinutes(w.finals[last + 1]) === t) last++;
+        w.pointer = Math.max(w.pointer, last); w.watched += 1;
         for (let k = 0; k <= w.pointer; k++) this._release(w.finals[k]);   // its news (and earlier finals') can come out now
         (w.attended = w.attended || []).push(i);   // remember its slot so later finals can't clash with it
         // showing up for his big day is one of the strongest bonds an agent can build (js/dialogue.js)
@@ -278,6 +293,8 @@ const Attend = {
             regScore: extra.regScore || null,   // score at 90' (level when the final went to ET) — see timelineSpec._etGoals
             firstLeg: extra.firstLeg || null,                 // { scored, conceded } for the client's team, two-legged decider only
             targetDivision: extra.targetDivision || null,
+            // a title decider: every club that could still win it (the live table's title race, screen-livesim.js)
+            contenders: kind === 'title-decider' && extra.onlyClubs ? [...extra.onlyClubs] : null,
             clients,
             week: GameState.week, season: GameState.seasonStartYear,
         };

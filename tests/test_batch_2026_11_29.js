@@ -168,7 +168,7 @@ check('club season list: each trophy is a labelled pill; with several, the leagu
     var treble = rows.find(function (r) { return r.indexOf('ch-tr--ucl') >= 0; }) || '', single = rows.find(function (r) { return r.indexOf('ch-tr--cup') >= 0 && r.indexOf('ch-tr--ucl') < 0; }) || '';
     var pills = (treble.match(/class="ch-tr /g) || []).length;
     return pills === 3 && treble.indexOf('>' + COMPETITIONS.UCL.short + '<') >= 0 && treble.indexOf('>' + COMPETITIONS.DFB.short + '<') >= 0
-      && new RegExp('ch-league" title="' + compName('BUNDES') + '"><a class="comp-link"[^>]*>' + COMPETITIONS.BUNDES.short + '<').test(treble)
+      && new RegExp('ch-league" title="' + compName('BUNDES') + '" data-short="' + COMPETITIONS.BUNDES.short + '"><a class="comp-link"[^>]*>' + COMPETITIONS.BUNDES.short + '<').test(treble)
       && single.indexOf('>' + compName('BUNDES') + '<') >= 0;`);
 })() === true);
 
