@@ -280,7 +280,7 @@ const Agency = {
         const amount = this.kitSaleValue(p);
         this._spendPrestige(this.PRESTIGE_SHOP.kitSale.cost);
         GameState.agency.balance += amount;
-        GameState.addFinance('Kit sale', amount);
+        GameState.addFinance('Kit sale', amount, p);
         p._kitSaleUntil = GameState.absWeek() + this.KIT_SALE_WEEKS_LEN;
         GameState.addLog(I18n.t('pr.kit.log', { name: p.name, amt: UI.money(amount) }), 'money');
         return { ok: true, amount, message: I18n.t('pr.kit.done', { name: p.name, amt: UI.money(amount) }) };
@@ -292,7 +292,7 @@ const Agency = {
         const q = this.mediaDayQuote(uniq);
         this._spendPrestige(this.PRESTIGE_SHOP.mediaDay.cost);
         GameState.agency.balance += q.amount;
-        GameState.addFinance('Media day', q.amount);
+        GameState.addFinance('Media day', q.amount, uniq.map(id => [GameState.getPlayer(id), 1 / uniq.length]));
         uniq.forEach(id => { const p = GameState.getPlayer(id); if (p.morale) p.morale.agent = Math.max(0, p.morale.agent - this.MEDIA_DAY_MORALE); });
         GameState.addLog(I18n.t('pr.media.log', { amt: UI.money(q.amount) }), 'money');
         return { ok: true, amount: q.amount, weeks: q.weeks, message: I18n.t('pr.media.done', { amt: UI.money(q.amount) }) };
@@ -1954,7 +1954,7 @@ const Agency = {
         };
 
         // the signing bonus is banked at signature, not when he reports for duty
-        GameState.agency.balance += reqBonus; GameState.addFinance('Transfer & loan bonuses', reqBonus);
+        GameState.agency.balance += reqBonus; GameState.addFinance('Transfer & loan bonuses', reqBonus, p);
 
         // Pass 2: goodwill at conclusion reflects HOW the deal was struck (profile + speed). Forced
         // moves went over the agent's head, so they carry no negotiated goodwill (finalize gives them
@@ -2178,7 +2178,7 @@ const Agency = {
         p.sponsorDeals.push({ company: opt.company, weekly: opt.weekly, annual: opt.annual, untilSeason: GameState.seasonStartYear + opt.termSeasons });
         // pay the first annual instalment now (your sponsor cut on it goes to the agency)
         const annualCut = Math.round((opt.annual || 0) * p.sponsorCommission / 100);
-        if (annualCut) { GameState.agency.balance += annualCut; GameState.addFinance('Sponsoring', annualCut); }
+        if (annualCut) { GameState.agency.balance += annualCut; GameState.addFinance('Sponsoring', annualCut, p); }
         this._creditAgentAction(p, 6);   // unchanged +6 bump, now also resets the neglect clock (Phase 2)
         this.creditSponsorRep();         // a little reputation, capped per season (docs/reputation-design.md)
         GameState.removeMail(mail.id);
@@ -2261,7 +2261,7 @@ const Agency = {
         if (!this.treatmentUseful(p, 'physio')) return { ok: false, message: I18n.t('ag.treat.noEffect', { name: p.name }) };
         const cost = INJ.PHYSIO_PRICE;
         if (GameState.agency.balance < cost) return { ok: false, message: I18n.t('ag.physio.cost', { cost: UI.money(cost) }) };
-        GameState.agency.balance -= cost; GameState.addFinance('Physio treatments', -cost);
+        GameState.agency.balance -= cost; GameState.addFinance('Physio treatments', -cost, p);
         p.injury.weeksOut = Math.max(0, p.injury.weeksOut - 0.5);
         p.injury.treatedWeek = aw;
         GameState.addLog(I18n.t('ag.log.physio', { name: p.name, cost: UI.money(cost) }), 'money');
@@ -2276,7 +2276,7 @@ const Agency = {
         if (!this.treatmentUseful(p, 'specialist')) return { ok: false, message: I18n.t('ag.treat.noEffect', { name: p.name }) };
         const cost = this.specialistCost(p);
         if (GameState.agency.balance < cost) return { ok: false, message: I18n.t('ag.spec.cost', { cost: UI.money(cost) }) };
-        GameState.agency.balance -= cost; GameState.addFinance('Specialists', -cost);
+        GameState.agency.balance -= cost; GameState.addFinance('Specialists', -cost, p);
         // half the remaining time, but never more than SPEC_MAX_CUT weeks
         const cut = Math.min(p.injury.weeksOut / 2, INJ.SPEC_MAX_CUT);
         p.injury.weeksOut = Math.round((p.injury.weeksOut - cut) / 0.5) * 0.5;
@@ -2311,7 +2311,7 @@ const Agency = {
         }
         const cost = this.giftCost(tier, p);
         if (GameState.agency.balance < cost) return { ok: false, message: I18n.t('ag.gift.cost', { amt: UI.money(cost) }) };
-        GameState.addFinance('Gifts & relationships', -cost);
+        GameState.addFinance('Gifts & relationships', -cost, p);
         GameState.agency.balance -= cost;
         const aw = GameState.absWeek();
         // gifts too close together (any tier) ring hollow — halved effect within the window
@@ -2363,7 +2363,7 @@ const Agency = {
     releasePlayer(p) {
         const fee = this.releaseFee(p);
         if (GameState.agency.balance < fee) return { ok: false, message: I18n.t('ag.release.cost', { amt: UI.money(fee) }) };
-        GameState.addFinance('Release pay-outs', -fee);
+        GameState.addFinance('Release pay-outs', -fee, p);
         GameState.agency.balance -= fee;
         p.agentId = null; p.wageCommission = 0; p.sponsorCommission = 0; p.repUntilSeason = null;
         p.transferListed = false; delete p._listedAbs; delete p._listWins; p.loanListed = false; p.dismissedTalent = true;   // ex-client: out of clients & talent, kept in Client History

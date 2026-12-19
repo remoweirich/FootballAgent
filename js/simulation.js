@@ -345,6 +345,8 @@ const Sim = {
         GameState.addFinance('Scout wages', -bd.scoutWages);
         GameState.addFinance('Office', -bd.office);
         GameState.addFinance('Facilities & staff', -bd.facilities);
+        // ...and what each client brought in of it (Finance, "Who earns you money"): the same sums as weeklyBreakdown
+        Agency.clients().forEach(p => GameState.creditClient(p, (Agency.isFreeAgent(p) ? 0 : Math.round(p.wage * p.wageCommission / 100)) + Math.round(p.sponsorIncome * p.sponsorCommission / 100)));
         GameState.agency.balance += income - expenses;
         if (income || expenses) events.push({ type: 'money', text: I18n.t('sim.moneyEvent', { income: UI.money(income), expenses: UI.money(expenses), balance: UI.money(GameState.agency.balance) }) });
         if (GameState.agency.balance < 0) {
@@ -1446,7 +1448,10 @@ const Sim = {
         const euSnap = (typeof Europe !== 'undefined') ? Europe.captureStandings() : null;
         // the sponsorship reputation allowance is per season (docs/reputation-design.md)
         GameState.agency.repFromSponsors = 0;
-        // archive this season's finance ledger and start a fresh one
+        // archive this season's finance ledger and start a fresh one; its totals join the season-by-season record
+        // (Finance, All time). The week-by-week record rolls over by itself (GameState.finWeeks).
+        const ledOld = GameState.agency.ledger || {}, sumOf = f => Math.round(Object.values(ledOld).filter(f).reduce((t, v) => t + v, 0));
+        (GameState.agency.finSeasons = GameState.agency.finSeasons || []).push({ y: year, inc: sumOf(v => v > 0), out: sumOf(v => v < 0) });
         GameState.agency.ledgerLast = GameState.agency.ledger || {};
         GameState.agency.ledger = {};
         GameState.agency.ledgerSeason = year + 1;
@@ -1579,7 +1584,7 @@ const Sim = {
             p.sponsorDeals.forEach(d => {
                 if (d.untilSeason >= GameState.seasonStartYear) {
                     const cut = Math.round((d.annual || 0) * p.sponsorCommission / 100);
-                    if (cut) { GameState.agency.balance += cut; GameState.addFinance('Sponsoring', cut); }
+                    if (cut) { GameState.agency.balance += cut; GameState.addFinance('Sponsoring', cut, p); }
                     keep.push(d);
                 } else {
                     p.sponsorIncome = Math.max(0, p.sponsorIncome - d.weekly);   // deal lapses

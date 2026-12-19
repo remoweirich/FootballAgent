@@ -1660,7 +1660,7 @@ const Dialogue = {
                 extra.thing = ((gpk && gpk.envelope) || 'an envelope. Inside: €{amt} toward the agency').replace('{amt}', UI.money(entry.value))
                     .replace(/€/g, typeof UI.cur === 'function' ? UI.cur() : '€');
                 GameState.agency.balance += entry.value;
-                GameState.addFinance('Gifts from clients', entry.value);
+                GameState.addFinance('Gifts from clients', entry.value, p);
                 notes.push(this._t('dlg.note.giftMoney', { amt: UI.money(entry.value) }, "He covered €{amt} of the agency's costs."));
             } else {
                 // he says it himself, so the line gets the first-person wording ("from my debut");

@@ -50,14 +50,54 @@ const GameState = {
     // ---- season phase ----
     isTransferWindowOpen(w = this.week) { return (w >= 1 && w <= 6) || (w >= 28 && w <= 33); },
     absWeek() { return this.seasonStartYear * 52 + this.week; },
-    // record a money flow by category for the Finance tab (positive = income, negative = expense)
-    addFinance(cat, amount) {
+    // record a money flow by category for the Finance tab (positive = income, negative = expense).
+    // `who`: the client it came from (or [[client, share], ...]): income is credited to him (Finance, "Who
+    // earns you money"). Every flow is also kept week by week for this season and the last (the charts).
+    addFinance(cat, amount, who) {
         if (!amount) return;
         const a = this.agency; if (!a) return;
         if (!a.ledger) a.ledger = {};
         if (!a.ledgerAll) a.ledgerAll = {};
+        this._finWeek(cat, amount, who);   // first: a save's first recorded week starts from the season so far
         a.ledger[cat] = (a.ledger[cat] || 0) + amount;
         a.ledgerAll[cat] = (a.ledgerAll[cat] || 0) + amount;
+        if (who && amount > 0) (Array.isArray(who) ? who : [[who, 1]]).forEach(([p, share]) => this.creditClient(p, amount * share));
+    },
+    // the weekly run of money (Sim's weekly pass); everything else is a one-off worth naming in the week's notes
+    FIN_RECURRING: new Set(['Wage commission', 'Sponsoring', 'Scout wages', 'Office', 'Facilities & staff']),
+    // This season's week-by-week record: inc/out indexed by week, notes per week ([category, amount, client]),
+    // `from` the first week recorded and `base` the season's net before it (a save from before December 2026).
+    finWeeks() {
+        const a = this.agency; if (!a) return null;
+        let W = a.finWeeks;
+        if (!W || W.season !== this.seasonStartYear) {
+            if (W && W.season === this.seasonStartYear - 1) a.finWeeksLast = W;
+            const base = Object.values(a.ledger || {}).reduce((s, v) => s + v, 0);
+            // nothing booked yet this season: the record covers it from week 1
+            const from = Object.keys(a.ledger || {}).length ? this.week : 1;
+            W = a.finWeeks = { season: this.seasonStartYear, from, base: Math.round(base), inc: [], out: [], notes: {} };
+        }
+        return W;
+    },
+    _finWeek(cat, amount, who) {
+        const W = this.finWeeks(); if (!W) return;
+        const w = this.week, k = amount > 0 ? 'inc' : 'out';
+        W[k][w] = Math.round((W[k][w] || 0) + amount);
+        if (!who && this.FIN_RECURRING.has(cat)) return;
+        const list = who ? (Array.isArray(who) ? who : [[who, 1]]) : null;
+        const name = list && list.length === 1 && list[0][0] ? list[0][0].name : null;
+        const notes = W.notes[w] = W.notes[w] || [];
+        const hit = notes.find(n => n[0] === cat && n[2] === name);
+        if (hit) hit[1] = Math.round(hit[1] + amount); else notes.push([cat, Math.round(amount), name]);
+        if (notes.length > 4) { notes.sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])); notes.length = 4; }
+    },
+    // what a client has earned the agency: per season, and in all
+    creditClient(p, amount) {
+        if (!p || !amount) return;
+        const y = this.seasonStartYear;
+        p.earned = p.earned || {};
+        p.earned[y] = Math.round((p.earned[y] || 0) + amount);
+        p.earnedAll = Math.round((p.earnedAll || 0) + amount);
     },
     transferWindowKey(w = this.week) {
         if (w >= 1 && w <= 6) return this.seasonStartYear + ':S';
