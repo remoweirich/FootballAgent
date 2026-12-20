@@ -106,7 +106,14 @@ Object.assign(Internationals, {
             list.forEach(e => { const p = GameState.getPlayer(e.id); if (p) { wasCalled[e.id] = !!p.intlCalled; p.intlCalled = true; p.intlNation = nid; } });
             const rep = Math.min(INTL_CONFIG.REP_CAP, this.repAt(nid, y));
             const boost = list.filter(e => e.role === 'star' || e.role === 'starter').reduce((s, e) => s + Math.max(0, (GameState.getPlayer(e.id) || {}).ability - rep || 0) / 11, 0);
-            squads[nid] = { list, boost: Math.round(boost * 100) / 100 };
+            // ...and by unit, as in club games (League.units): what the called-up stars and starters lift
+            const units = { att: 0, mid: 0, def: 0 };
+            if (typeof League !== 'undefined' && League.UNIT_OF) list.forEach(e => {
+                const pl = GameState.getPlayer(e.id), u = pl && League.UNIT_OF[pl.position];
+                if (u && (e.role === 'star' || e.role === 'starter')) units[u[0]] += Math.max(0, pl.ability - rep) * u[1];
+            });
+            Object.keys(units).forEach(k => { units[k] = Math.round(units[k] / League.UNIT_SLOTS[k] * 100) / 100; });
+            squads[nid] = { list, boost: Math.round(boost * 100) / 100, units };
         });
         this._year = prev;
         I.cu = { key, squads };
@@ -226,6 +233,14 @@ Object.assign(Internationals, {
         for (const nid of Object.keys(I.cu.squads)) { const e = I.cu.squads[nid].list.find(x => x.id === p.id); if (e) return { nation: nid, role: e.role, key: I.cu.key }; }
         return null;
     },
+    // what the called-up stars and starters lift each unit by this window ({ att, mid, def } over the reputation)
+    _unitsOf(id) {
+        const I = this.state(), none = { att: 0, mid: 0, def: 0 };
+        if (!I || this._matchWeek == null || !I.cu || !I.cu.squads[id]) return none;
+        const season = this._year != null ? this._year : GameState.seasonStartYear;
+        const win = this.callupWindow(this._matchWeek <= 2 ? season + 1 : season, this._matchWeek);
+        return win && win.key === I.cu.key && I.cu.squads[id].units ? I.cu.squads[id].units : none;
+    },
     // match strength: the reputation, lifted by called-up starters and stars
     _strength(id) {
         const base = this.rep(id), I = this.state();
@@ -294,8 +309,10 @@ Object.assign(Internationals, {
         // goals and assists: the clients on the pitch against the virtual rest of the XI
         const posW = { ST: 1.0, LW: 0.8, RW: 0.8, CAM: 0.7, CM: 0.4, CDM: 0.2, LB: 0.15, RB: 0.15, CB: 0.12, GK: 0.0 };
         const posWA = { ST: 1.0, LW: 0.95, RW: 0.95, CAM: 1.0, CM: 0.55, CDM: 0.3, LB: 0.4, RB: 0.4, CB: 0.12, GK: 0.015 };
-        const rep = this.rep(nid), ghostAb = 0.5 + rep / 100, ghosts = Math.max(0, 11 - appear.length);
-        const wG = a => (posW[a.p.position] ?? 0.3) * (0.5 + a.p.ability / 100), wA = a => (posWA[a.p.position] ?? 0.3) * (0.5 + a.p.ability / 100);
+        // his share against the national team's level, as in club games (goalShare, js/league.js)
+        const rep = this.rep(nid), ghostAb = 1, ghosts = Math.max(0, 11 - appear.length);
+        const share = p => typeof goalShare === 'function' ? goalShare(p.ability, rep) : 0.5 + p.ability / 100;
+        const wG = a => (posW[a.p.position] ?? 0.3) * share(a.p), wA = a => (posWA[a.p.position] ?? 0.3) * share(a.p);
         for (let k = 0; k < gf; k++) {
             const tot = appear.reduce((s, a) => s + wG(a), 0) + ghosts * 0.45 * ghostAb;
             let r = Rng.next() * tot, pick = null;

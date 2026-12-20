@@ -72,11 +72,11 @@ const oc = J(`var out = {}, key = mk('loyal', 'adventurer', 'key'), st = mk('loy
     out.notMine = miss(key, FAR, HOME.division, false, new Set([FAR.id]));
     return JSON.stringify(out);`);
 check('the harness has a far club, a derby rival, a giant of the division and a cup', oc.have.every(Boolean), oc.have);
-check('the table: a final -8, the title decider -6, a play-off -5, a derby -3; a rotation player takes half',
-    JSON.stringify(oc.table) === '{"final":-8,"decider":-6,"playoff":-5,"derby":-3}' && JSON.stringify(oc.roles) === '{"key":1,"starter":1,"rotation":0.5}', [oc.table, oc.roles]);
+check('the table: a final -8, the title decider -6, a play-off -5, a derby -3; a rotation player takes a quarter (December 2026)',
+    JSON.stringify(oc.table) === '{"final":-8,"decider":-6,"playoff":-5,"derby":-3}' && JSON.stringify(oc.roles) === '{"key":1,"starter":1,"rotation":0.25}', [oc.table, oc.roles]);
 check('a key man left out: cup final -8, European final -8, title decider -6, play-off -5, derby -3', oc.key.join() === '-8,-8,-6,-5,-3', oc.key);
 check('a starter takes it in full as well', oc.starter === -8, oc.starter);
-check('a rotation player takes half: -4, -3, -2.5, -1.5', oc.rotation.join() === '-4,-3,-2.5,-1.5', oc.rotation);
+check('a rotation player takes a quarter: -2, -1.5, -1.25, -0.75', oc.rotation.join() === '-2,-1.5,-1.25,-0.75', oc.rotation);
 check('an ordinary league game, the visit of a giant and an early cup round cost nothing', oc.nothing.join() === '0,0,0', oc.nothing);
 check('the decider only counts for the club still in the title race', oc.notMine === 0, oc.notMine);
 
@@ -92,7 +92,7 @@ const sc = J(`var out = {};
     var vet = mk('loyal', 'adventurer', 'rotation'); vet.age = 34; vet.ability = HOME.reputation;
     var big = mk('loyal', 'adventurer', 'key'); big.ability = HOME.reputation + 12; big.facts.ambition = null;
     out.real = [Agency.benchPatience(vet), Agency.benchPatience(big), miss(vet, FAR, CUP, true), miss(big, FAR, CUP, true)];
-    out.realExact = [-8 * 0.5 * Agency.benchPatience(vet), -8 * Agency.benchPatience(big)];
+    out.realExact = [-8 * 0.25 * Agency.benchPatience(vet), -8 * Agency.benchPatience(big)];   // a rotation player: a quarter (December 2026)
     Agency.benchPatience = function () { return PAT; };
     // club morale never goes below zero
     off(); plain.agentId = 'me'; delete plain._bigBench; plain.morale.club = 3; Dialogue.onMatchPlayed(CUP, HOME.id, FAR.id, [], [], true); out.floor = plain.morale.club;

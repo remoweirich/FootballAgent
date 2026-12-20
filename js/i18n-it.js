@@ -165,6 +165,7 @@ I18n.register('it', {
     'ag.txlist.refused': 'Il {club} tiene a {name} e non lo mette sulla lista in questo momento. Riprovi più tardi o lavori sul rapporto.',
     // --- agency: transfer completion ---
     'ag.tr.onLoan': '{name} è in prestito o con la squadra B — non può essere trasferito prima del rientro. Torna alla fine della stagione.',
+    'ag.tr.rivalNo': '{name} rifiuta il trasferimento a {club}, la rivale di {old}.',
     'ag.tr.pending': '{name} ha già concordato il passaggio al {club} — si completa all\'apertura del mercato.',
     'ag.tr.windowUsed': '{name} ha già cambiato club in questo mercato — potrà muoversi di nuovo nella finestra successiva.',
     'ag.tr.twoClubs': '{name} ha già vestito due maglie in questa stagione — non può passare a un terzo club prima della prossima.',

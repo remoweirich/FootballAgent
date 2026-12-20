@@ -162,6 +162,7 @@ I18n.register('fr', {
     'ag.txlist.refused': '{club} apprécie {name} et refuse de le placer sur la liste pour l\'instant. Réessayez plus tard ou travaillez la relation.',
     // --- agency: transfer completion ---
     'ag.tr.onLoan': '{name} est en prêt ou avec la réserve : il ne peut pas être transféré avant son retour. Il revient à la fin de la saison.',
+    'ag.tr.rivalNo': '{name} refuse de rejoindre {club}, le rival de {old}.',
     'ag.tr.pending': '{name} a déjà accepté un transfert vers {club} : il se conclura à l\'ouverture du mercato.',
     'ag.tr.windowUsed': '{name} a déjà changé de club pendant ce mercato : il pourra repartir au mercato suivant.',
     'ag.tr.twoClubs': '{name} a déjà porté les couleurs de deux clubs cette saison : il ne peut pas en rejoindre un troisième avant la saison prochaine.',

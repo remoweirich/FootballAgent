@@ -47,7 +47,7 @@ const BadgesScreen = {
     _first(e) {
         if (!e) return '';
         let date = '';
-        try { date = new Date(e.t).toLocaleDateString(I18n.locale || undefined); } catch (x) { date = ''; }
+        try { date = UI.date(e.t); } catch (x) { date = ''; }
         return UI.esc(e.s || I18n.t('bdg.unnamed')) + (date ? ' · ' + date : '');
     },
     _bar(have, total) { return `<div class="bdg-bar"><i style="width:${total ? Math.round(have / total * 100) : 0}%"></i></div>`; },

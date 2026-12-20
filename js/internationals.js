@@ -234,13 +234,17 @@ const Internationals = {
         const adv = INTL_CONFIG.HOME_ADVANTAGE;
         this._matchWeek = o.week;   // the call-up window this match is in (js/intl-callups.js)
         const advH = o.neutral ? !!o.advH : true, advA = o.neutral ? !!o.advA : false;
-        let sh = this._strength(h) + (advH && !advA ? adv : 0) + (o.bH || 0);   // bH / bA: a host at its own tournament
-        let sa = this._strength(a) + (advA && !advH ? adv : 0) + (o.bA || 0);
+        // the teams' reputations here; what called-up clients add comes by unit below (League.units, December 2026)
+        const units = !!this._unitsOf;
+        let sh = (units ? this.rep(h) : this._strength(h)) + (advH && !advA ? adv : 0) + (o.bH || 0);   // bH / bA: a host at its own tournament
+        let sa = (units ? this.rep(a) : this._strength(a)) + (advA && !advH ? adv : 0) + (o.bA || 0);
         // the gap counts for more between nations than between clubs (INTL_CONFIG.STRENGTH_SPREAD)
         const C = INTL_CONFIG, mid = (sh + sa) / 2;
         const gap = Math.max(-C.STRENGTH_GAP_CAP, Math.min(C.STRENGTH_GAP_CAP, (sh - sa) * (C.STRENGTH_SPREAD || 1)));
         sh = mid + gap / 2; sa = mid - gap / 2;
-        const fx = { h, a, hg: League.scoreGoals(sh, sa), ag: League.scoreGoals(sa, sh), w: o.week, s: o.slot || 'A' };
+        const DH = units ? this._unitsOf(h) : null, DA = units ? this._unitsOf(a) : null;
+        const goals = (x, y, dx, dy) => dx ? League.goalsFrom(Math.max(0.2, 1.3 + ((x - y) + League.unitGap(dx, dy)) / 22)) : League.scoreGoals(x, y);
+        const fx = { h, a, hg: goals(sh, sa, DH, DA), ag: goals(sa, sh, DA, DH), w: o.week, s: o.slot || 'A' };
         if (o.neutral) {
             // a tournament host is at home in its own tournament: the venue is neutral only for the others
             const hH = !!(o.bH || o.advH), hA = !!(o.bA || o.advA);

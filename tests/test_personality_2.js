@@ -347,7 +347,8 @@ const op = J(`var out = {};
         return GameState.addMail({ playerId: p.id, kind: 'transfer', subject: 'bid', body: '', offer: o, persistence: 0, ttl: 3 });
     }
     var small = Clubs.allClubs.find(function (c) { return c.country === 'Netherlands' && c.tier === 1 && c.reputation <= 55; });
-    var big = Clubs.allClubs.find(function (c) { return c.country === 'Netherlands' && c.tier === 1 && c.reputation >= 80 && c.id !== HOME.id; }) || HOME;
+    // (no rival of the club he is at: since December 2026 that costs him keenness; with no small club found he is at HOME)
+    var big = Clubs.allClubs.find(function (c) { return c.country === 'Netherlands' && c.tier === 1 && c.reputation >= 80 && c.id !== HOME.id && !Rivalries.between(c, small || HOME); }) || HOME;
     var p = mk('professional', 'adventurer', small); p.wage = 1000; p.facts.ambition = { type: 'cup', fulfilled: true, discovered: true };
     var m = offer(p, big, 1.6);
     out.can = Dialogue.canAskOpinion(m);

@@ -1364,7 +1364,7 @@ const CustomizeScreen = {
         if (diff < 60000) return I18n.t('customize.justNow');
         if (diff < 3600000) return Math.floor(diff / 60000) + 'm';
         if (diff < 86400000) return Math.floor(diff / 3600000) + 'h';
-        return new Date(ts).toLocaleDateString();
+        return UI.date(ts);
     },
 
     _injectCSS() {

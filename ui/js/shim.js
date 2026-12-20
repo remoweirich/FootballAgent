@@ -108,6 +108,15 @@ const UI = {
         return n + (s[(v - 20) % 10] || s[v] || s[0]);
     },
 
+    // a real-world date (a badge earned, a save made): day first in every language, with each one's own
+    // separator (19/12/2026, 19.12.2026, 19-12-2026). The bare language code gave English the American order.
+    DATE_LOCALE: { en: 'en-GB', de: 'de-DE', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', nl: 'nl-NL', pt: 'pt-PT' },
+    date(ts) {
+        const d = new Date(ts); if (isNaN(d)) return '';
+        const loc = UI.DATE_LOCALE[(typeof I18n !== 'undefined' && I18n.locale) || 'en'] || 'en-GB';
+        try { return d.toLocaleDateString(loc, { day: '2-digit', month: '2-digit', year: 'numeric' }); }
+        catch (e) { return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear(); }
+    },
     // ---- week -> calendar month label (week 1 = 1 July) ----
     monthLabel(week, seasonStartYear) {
         const d = new Date(seasonStartYear, 6, 1);

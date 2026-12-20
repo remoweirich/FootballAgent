@@ -1973,6 +1973,7 @@ const Dialogue = {
         itchySeasons: 3,                 // seasons at the same club
         contractWeeks: [8, 40],          // the week of his final contract season it comes up in (spread by client)
         benchRoles: ['key', 'starter', 'rotation'],
+        benchRotationTalk: 0.3,                                      // ...a rotation player raises it this much as often: he misses many games anyway
         // a hothead's row with the manager: per season when hothead is his primary pole, a share of that when it is his
         // secondary, more often while he is out of the team, and never within bustupGapWeeks of the last one
         // (was 0.5 for either pole and no gap: in a full agency that meant a row every few weeks, Dec 2026)
@@ -2010,7 +2011,7 @@ const Dialogue = {
     proposeTalk(p, kind, data, opts) {
         opts = opts || {};
         if (!GameState.agency || GameState.demoMode || !this._talkFree(p)) return false;
-        if (!opts.rolled && Rng.next() >= this._talkChance(p, kind)) return false;
+        if (!opts.rolled && Rng.next() >= this._talkChance(p, kind) * (opts.mult != null ? opts.mult : 1)) return false;
         const pri = opts.pri || this.TALKS.priority[kind] || 1;
         (GameState.agency.talkProposals = GameState.agency.talkProposals || []).push(Object.assign({ type: kind, playerId: p.id, pri }, data || {}));
         return true;
@@ -2169,7 +2170,7 @@ const Dialogue = {
             this._bigBench(p, kind, oppId);
             const data = { oppId, bench: kind };
             if (kind === 'derby' && derby === 'classic') data.classic = true;   // old rivals, not neighbours: worded differently
-            this.proposeTalk(p, 'benched', data, T.benchTop.includes(kind) ? { pri: T.priorityFinal } : null);
+            this.proposeTalk(p, 'benched', data, Object.assign({}, T.benchTop.includes(kind) ? { pri: T.priorityFinal } : {}, role === 'rotation' ? { mult: T.benchRotationTalk } : {}));
         });
     },
     // Left out of a match that mattered: a one-off drop in CLUB morale. MORALE.BIG_BENCH_CLUB sets it
@@ -2448,25 +2449,23 @@ const Dialogue = {
     // Season-rollover social calendar: wedding/christening invitations (Confidant+).
     onSeasonRollover() {
         const year = GameState.seasonStartYear;   // already the NEW season by this point
+        // Each kind of summer event at most once a summer (December 2026): five christenings in one summer read
+        // as one long repeat. The ones not picked can come up in a later summer (nothing is marked for them).
+        const itchy = [], weddings = [], christenings = [];
         Agency.clients().forEach(p => {
             const bond = this.bondOf(p);
             const f = this.ensureFacts(p);
             // three seasons or more at one club: some grow restless
             if (p.clubId && !p.pendingTransfer && typeof Sim !== 'undefined' && Sim._seasonsAtClub && Sim._seasonsAtClub(p) >= this.TALKS.itchySeasons)
-                this.proposeTalk(p, 'itchy');
+                itchy.push(p);
             // a financial-advisor contract that has just run out: remind the agent to renew it
             if (p._finAdvisorUntil != null && year >= p._finAdvisorUntil) {
                 delete p._finAdvisorUntil;
                 GameState.addMail({ playerId: p.id, kind: 'news', cat: 'general', subject: I18n.t('dlg.adv.expiredSubj', { name: p.name }), body: I18n.t('dlg.adv.expiredBody', { name: p.name }), ttl: 6 });
             }
             if (bond >= 50 && f.family.discovered) {
-                if (f.family.status === 'partner' && !p._evWedding && Rng.next() < 0.25) {
-                    p._evWedding = true;
-                    this.queueMoment({ type: 'invite', playerId: p.id, occasion: 'my wedding' });
-                } else if (f.family.status === 'kids' && !p._evChristening && Rng.next() < 0.25) {
-                    p._evChristening = true;
-                    this.queueMoment({ type: 'invite', playerId: p.id, occasion: "the little one's christening" });
-                }
+                if (f.family.status === 'partner' && !p._evWedding && Rng.next() < 0.25) weddings.push(p);
+                else if (f.family.status === 'kids' && !p._evChristening && Rng.next() < 0.25) christenings.push(p);
             }
             // family life moves on over the years: single → partner → kids. A change re-opens the topic
             // (discovered reset), so a yearly check-in can catch it (D6). Rolled AFTER this year's social
@@ -2476,6 +2475,14 @@ const Dialogue = {
                 else if (f.family.status === 'partner' && Rng.next() < 0.14) { f.family.status = 'kids'; f.family.discovered = false; }
             }
         });
+        const pick = list => list.length ? list[Math.floor(Rng.next() * list.length)] : null;
+        const w = pick(weddings);
+        if (w) { w._evWedding = true; this.queueMoment({ type: 'invite', playerId: w.id, occasion: 'my wedding' }); }
+        const c = pick(christenings);
+        if (c) { c._evChristening = true; this.queueMoment({ type: 'invite', playerId: c.id, occasion: "the little one's christening" }); }
+        // restless after three seasons at one club: one such talk a summer, not one per long-serving client
+        for (let i = itchy.length - 1; i > 0; i--) { const j = Math.floor(Rng.next() * (i + 1)); [itchy[i], itchy[j]] = [itchy[j], itchy[i]]; }
+        for (const p of itchy) if (this.proposeTalk(p, 'itchy')) break;
     },
     // =================================================== settling in & concierge (Phase 4)
     // Language map: a move to a country that shares no language with what he speaks starts a

@@ -284,6 +284,18 @@ const RATING_PER_ASSIST = 0.50;
 // out at 8.4 (December 2026 playtest), a hat-trick could land under 8.5. These games are rare, so a
 // season's average barely moves (measured in tests/test_rating_standout.js).
 const RATING_STANDOUT = 0.5;
+// A man's share of his team's goals and assists, by his level against his team-mates': `doubling` points above
+// his team's level he weighs twice an average team-mate, as far below half (December 2026). It was
+// 0.5 + ability / 100 whatever the team, so a 95 at an 82 club scored barely more than an 80 there. The
+// team-mates the save does not model play exactly at the team's level (weight 1).
+const GOAL_SHARE = { doubling: 15, min: 0.4, max: 1.8 };
+function goalShare(ability, level) { return Math.max(GOAL_SHARE.min, Math.min(GOAL_SHARE.max, Math.pow(2, ((ability || 50) - (level || 50)) / GOAL_SHARE.doubling))); }
+function teamLevel(clubId) {
+    const c = typeof Clubs !== 'undefined' ? Clubs.getClubById(clubId) : null;
+    if (c) return c.reputation + (c.seasonDelta || 0);
+    const v = typeof findVirtualClub === 'function' ? findVirtualClub(clubId) : null;
+    return v ? v.reputation : 50;
+}
 function standoutBonus(g, a) { return Math.max(0, (g || 0) + (a || 0) - 2) * RATING_STANDOUT; }
 
 // Squad lists are only needed for clubs employing a sim-relevant player (the agent's clients,
@@ -780,12 +792,14 @@ const League = {
         const posWA = { ST: 1.0, LW: 0.95, RW: 0.95, CAM: 1.0, CM: 0.55, CDM: 0.3, LB: 0.4, RB: 0.4, CB: 0.12, GK: 0.015 };
         const sBias = p => (typeof Scouting !== 'undefined' ? Scouting.styleBias(p) : { goal: 1, assist: 1 });
         const mult = p => p.agentId === 'me' ? 1.9 : 1;   // a final: the same nudge as the 90 minutes had
-        const wG = a => (posW[a.p.position] ?? 0.3) * (0.5 + a.p.ability / 100) * sBias(a.p).goal * mult(a.p);
-        const wA = a => (posWA[a.p.position] ?? 0.3) * (0.5 + a.p.ability / 100) * sBias(a.p).assist * mult(a.p);
+        let lvl = 50;   // the team's level (goalShare), set per side below
+        const wG = a => (posW[a.pos || a.p.position] ?? 0.3) * goalShare(a.p.ability, lvl) * sBias(a.p).goal * mult(a.p);
+        const wA = a => (posWA[a.pos || a.p.position] ?? 0.3) * goalShare(a.p.ability, lvl) * sBias(a.p).assist * mult(a.p);
         const bucket = (a, clubId) => statBucket(a.p, year, clubId, a.p.onLoanAt === clubId, false, compId);
         const side = (clubId, appear, n, conceded90, concededEt) => {
             appear = appear || [];
-            const club = Clubs.getClubById(clubId), ghostAb = 0.5 + ((club ? club.reputation : 45) / 100);
+            lvl = teamLevel(clubId);
+            const ghostAb = 1;   // an unmodelled team-mate plays at the team's level
             const ghosts = Math.max(0, 11 - appear.length);
             for (let i = 0; i < n; i++) {
                 const total = appear.reduce((t, a) => t + wG(a), 0) + ghosts * 0.45 * ghostAb || 1;
@@ -2878,14 +2892,16 @@ const League = {
     playMatch(homeId, awayId, compId, homeAdv = false, bigMatch = false) {
         // home edge: +6 in leagues/play-offs, +8 in cups (one-off knockout nights swing harder)
         const advSize = (COMPETITIONS[compId] && COMPETITIONS[compId].type === 'cup') ? 8 : 6;
-        const sh = this.clubStrength(homeId) + (homeAdv ? advSize : 0);
-        const sa = this.clubStrength(awayId);
-        const hg = this.scoreGoals(sh, sa);
-        const ag = this.scoreGoals(sa, sh);
         // the whole play-off phase counts as big (set around the week-46 block); cup/Europe finals pass it explicitly
         const big = bigMatch || !!this._bigMatch;
-        const homeAppear = this.assignStats(homeId, compId, hg, ag, big);
-        const awayAppear = this.assignStats(awayId, compId, ag, hg, big);
+        // the line-ups first, then the units they make, then the goals (December 2026)
+        const homeXI = this.pickLineup(homeId, compId, big), awayXI = this.pickLineup(awayId, compId, big);
+        const UH = this.units(homeId, homeXI, homeAdv ? advSize : 0), UA = this.units(awayId, awayXI, 0);
+        const hg = this.goalsFrom(Math.max(0.2, 1.3 + this.unitGap(UH, UA) / 22));
+        const ag = this.goalsFrom(Math.max(0.2, 1.3 + this.unitGap(UA, UH) / 22));
+        const sh = UH.all, sa = UA.all;
+        const homeAppear = this.assignStats(homeId, compId, hg, ag, big, homeXI || null);
+        const awayAppear = this.assignStats(awayId, compId, ag, hg, big, awayXI || null);
         let winner = homeId;
         if (ag > hg) winner = awayId;
         else if (hg === ag) winner = (sh + Rng.next() * 6) >= (sa + Rng.next() * 6) ? homeId : awayId;
@@ -2939,14 +2955,61 @@ const League = {
         return LEAGUE_WEEKS[LEAGUE_WEEKS.length - 1];
     },
 
-    scoreGoals(att, def) {
-        const lambda = Math.max(0.2, 1.3 + (att - def) / 22);
+    scoreGoals(att, def) { return this.goalsFrom(Math.max(0.2, 1.3 + (att - def) / 22)); },
+    goalsFrom(lambda) {
         let g = 0; const p = Math.exp(-lambda); let cum = p, x = Rng.next(), term = p, k = 0;
         while (x > cum && k < 8) { k++; term *= lambda / k; cum += term; g = k; }
         return g;
     },
 
-    assignStats(clubId, compId, scored, conceded, bigMatch = false) {
+    // ---- a team in three units (December 2026) ----
+    // Attack (the striker counts 1.5, each winger 0.75), midfield (attacking, central and defensive midfielder)
+    // and defence (full-backs, centre-backs and the keeper, who counts double). Each unit starts at the club's
+    // level (reputation + this season's form). A client in the starting XI who is better than the club lifts
+    // his unit, from the club's anchor as clients always lifted the club (never below the current level);
+    // the players the save does not model play at the level, and a weaker client never drags a unit down (the
+    // manager would not play him if he did). With nobody standing out every unit is the level, and a match
+    // comes out exactly as before.
+    // the starting shape (pickLineup): places per group of positions, the keeper apart
+    SHAPE: { fb: 2, cb: 2, mid: 3, wing: 2, st: 1 },
+    SHAPE_GROUP: { LB: 'fb', RB: 'fb', CB: 'cb', CDM: 'mid', CM: 'mid', CAM: 'mid', LW: 'wing', RW: 'wing', ST: 'st' },
+    SHAPE_NEAR: { st: ['wing', 'mid'], wing: ['st', 'mid', 'fb'], mid: ['wing', 'fb', 'cb'], fb: ['cb', 'mid', 'wing'], cb: ['fb', 'mid'] },
+    SHAPE_POS: { fb: 'LB', cb: 'CB', mid: 'CM', wing: 'LW', st: 'ST' },   // the place a gap-filler plays
+    UNIT_OF: { ST: ['att', 1.5], LW: ['att', 0.75], RW: ['att', 0.75], CAM: ['mid', 1], CM: ['mid', 1], CDM: ['mid', 1], LB: ['def', 1], CB: ['def', 1], RB: ['def', 1], GK: ['def', 2] },
+    UNIT_SLOTS: { att: 3, mid: 3, def: 6 },
+    // A team's goals: UNIT_W.att of "our attack against their defence", UNIT_W.mid of the midfield battle (the
+    // two add up to 1, so equal units give the old club-against-club formula). And the style its balance gives
+    // a side: an attack far above its own defence plays open and concedes more, a defence far above its attack
+    // plays safe and scores less. SHEAR keeps that a mild effect (Jens's "shear" idea, toned down).
+    UNIT_W: { att: 0.6, mid: 0.4 },
+    SHEAR: 0.15,
+    units(clubId, xi, adv) {
+        const c = Clubs.getClubById(clubId), v = c ? null : findVirtualClub(clubId);
+        const base = c ? c.reputation + (c.seasonDelta || 0) : (v ? v.reputation : 50);
+        const anchor = c && c.anchorRep != null ? c.anchorRep : base;
+        const boost = { att: 0, mid: 0, def: 0 };
+        (xi || []).forEach(a => {
+            const u = this.UNIT_OF[a.pos || a.p.position];
+            if (u && a.full && a.p.agentId === 'me') boost[u[0]] += Math.max(0, a.p.ability - anchor) * u[1];
+        });
+        const unit = k => Math.max(base, anchor + boost[k] / this.UNIT_SLOTS[k]) + (adv || 0);
+        const U = { att: unit('att'), mid: unit('mid'), def: unit('def') };
+        U.all = (U.att * 3 + U.mid * 3 + U.def * 6) / 12;   // one number for a tie-break
+        return U;
+    },
+    // the expected goals of U against V (before the floor): see UNIT_W and SHEAR
+    unitGap(U, V) {
+        let x = this.UNIT_W.att * (U.att - V.def) + this.UNIT_W.mid * (U.mid - V.mid);
+        const ownTilt = U.att - U.def, theirTilt = V.att - V.def;
+        if (ownTilt < 0) x += this.SHEAR * ownTilt;       // U plays safe: it scores less
+        if (theirTilt > 0) x += this.SHEAR * theirTilt;   // V plays open: U scores more against it
+        return x;
+    },
+
+    // Who plays (December 2026: picked BEFORE the goals, so the units of a team can count the clients on the
+    // pitch, see units()). Returns the appearances [{ p, full, g, a }] or undefined for a club this save does
+    // not dress in player detail. Serves suspensions as it goes, so it runs once per match.
+    pickLineup(clubId, compId, bigMatch = false) {
         const year = GameState.seasonStartYear;
         // world model: only clubs hosting a sim-relevant player (client / ex-client / scouted
         // prospect) get their match dressed in player detail — for everyone else the result is
@@ -3016,10 +3079,27 @@ const League = {
             .map(p => ({ p, w: (ROLE_PLAYTIME[effRole(p)] ?? 0.4) * 3 + p.ability / 80 + Rng.next() * 0.8 }))
             .sort((a, b) => b.w - a.w).map(x => x.p);
 
-        const starters = [];
-        if (bestGK) starters.push(bestGK);
-        guaranteed.forEach(p => { if (starters.length < 11) starters.push(p); });
-        for (const p of outfield) { if (starters.length >= 11) break; starters.push(p); }
+        // The shape (December 2026): a 4-3-3, filled group by group, best first. Until then the ten best
+        // outfielders started whatever their position, and a club with many strong forwards fielded five of
+        // them at once (one striker shared his goals with four wingers, a back four had no full-backs). Your
+        // clients with a Star Player or Starter role still start first, wherever they play: their place was
+        // promised. A group short of men is filled with the best of the rest.
+        // Every starter gets the place he plays (`pos`): his own, or, filling a gap, the nearest one with room
+        // (SHAPE_NEAR); the goals and the units go by that place (a striker filling in at the back takes a
+        // defender's share), his ratings and cards by his own position.
+        const starters = [], left = Object.assign({}, this.SHAPE), placed = new Set();
+        const take = p => {
+            const own = this.SHAPE_GROUP[p.position];
+            const g = own && left[own] > 0 ? own : (this.SHAPE_NEAR[own] || []).concat(Object.keys(left)).find(k => left[k] > 0);
+            if (g) left[g]--;
+            starters.push({ p, pos: !g || g === own ? p.position : this.SHAPE_POS[g] }); placed.add(p);
+        };
+        if (bestGK) { starters.push({ p: bestGK, pos: 'GK' }); placed.add(bestGK); }
+        guaranteed.forEach(p => { if (starters.length < 11) take(p); });
+        const promised = p => p.agentId === 'me' && (effRole(p) === 'key' || effRole(p) === 'starter');
+        for (const p of outfield) if (starters.length < 11 && !placed.has(p) && promised(p)) take(p);
+        for (const p of outfield) { if (starters.length >= 11) break; const g = this.SHAPE_GROUP[p.position]; if (!placed.has(p) && g && left[g] > 0) take(p); }
+        for (const p of outfield) { if (starters.length >= 11) break; if (!placed.has(p)) take(p); }
 
         // How often a man in the matchday XI actually takes the field (vs being rested). Nudged up
         // across the board so a club's best men — and the agent's clients among them — feature more
@@ -3028,20 +3108,30 @@ const League = {
         const ATTEND = { key: 0.97, starter: 0.90, rotation: 0.34, fringe: 0.20, youth: 0.11 };
         const BIG_START = { key: true, starter: true };
         const willPlay = pl => (bigMatch && BIG_START[effRole(pl)]) ? true : Rng.next() < (ATTEND[effRole(pl)] ?? 0.6);
-        const benchPool = outfield.filter(p => !starters.includes(p));   // remaining outfielders, best-first
+        const benchPool = outfield.filter(p => !placed.has(p));   // remaining outfielders, best-first
         const finalStarters = [];
-        starters.forEach(pl => {
-            if (pl === bestGK) { finalStarters.push(pl); return; }     // the No.1 keeper plays
-            if (willPlay(pl)) { finalStarters.push(pl); return; }
-            const rep = benchPool.shift();                            // rested -> a squad player deputises
-            if (rep) finalStarters.push(rep);
+        starters.forEach(s => {
+            const pl = s.p;
+            if (pl === bestGK) { finalStarters.push(s); return; }     // the No.1 keeper plays
+            if (willPlay(pl)) { finalStarters.push(s); return; }
+            // rested -> a squad player deputises in his place, one who plays there if the bench has one
+            const i = benchPool.findIndex(q => this.SHAPE_GROUP[q.position] === this.SHAPE_GROUP[s.pos]);
+            const rep = i >= 0 ? benchPool.splice(i, 1)[0] : benchPool.shift();
+            if (rep) finalStarters.push({ p: rep, pos: this.SHAPE_GROUP[rep.position] === this.SHAPE_GROUP[s.pos] ? rep.position : s.pos });
         });
 
         const subs = maybeLoan.concat(benchPool).slice(0, 5);
         const appear = [];
-        finalStarters.forEach(p => appear.push({ p, full: true, g: 0, a: 0 }));
-        subs.forEach(p => { if (Rng.next() < (ATTEND[effRole(p)] ?? 0.5) * 0.7) appear.push({ p, full: false, g: 0, a: 0 }); });
-        if (!appear.length) return;
+        finalStarters.forEach(s => appear.push({ p: s.p, pos: s.pos, full: true, g: 0, a: 0 }));
+        subs.forEach(p => { if (Rng.next() < (ATTEND[effRole(p)] ?? 0.5) * 0.7) appear.push({ p, pos: p.position, full: false, g: 0, a: 0 }); });
+        return appear.length ? appear : undefined;
+    },
+    // The match dressed in player detail: who scored and laid on the goals, cards, ratings. `appear` is the
+    // lineup from pickLineup (picked here when not given).
+    assignStats(clubId, compId, scored, conceded, bigMatch = false, appear) {
+        const year = GameState.seasonStartYear;
+        if (appear === undefined) appear = this.pickLineup(clubId, compId, bigMatch);
+        if (!appear || !appear.length) return;
 
         const posW = { ST: 1.0, LW: 0.8, RW: 0.8, CAM: 0.7, CM: 0.4, CDM: 0.2, LB: 0.15, RB: 0.15, CB: 0.12, GK: 0.0 };
         const posWA = { ST: 1.0, LW: 0.95, RW: 0.95, CAM: 1.0, CM: 0.55, CDM: 0.3, LB: 0.4, RB: 0.4, CB: 0.12, GK: 0.015 };
@@ -3051,8 +3141,9 @@ const League = {
         // where you may well be in the stands. It only tilts WHO among those on the pitch is credited;
         // the team's goal/assist totals are unchanged.
         const clientMult = p => p.agentId === 'me' ? (bigMatch ? 1.9 : 1.35) : 1;
-        const wG = a => (posW[a.p.position] ?? 0.3) * (0.5 + a.p.ability / 100) * sBias(a.p).goal * clientMult(a.p);
-        const wA = a => (posWA[a.p.position] ?? 0.3) * (0.5 + a.p.ability / 100) * sBias(a.p).assist * clientMult(a.p);
+        const level = teamLevel(clubId);   // what he is measured against (goalShare)
+        const wG = a => (posW[a.pos || a.p.position] ?? 0.3) * goalShare(a.p.ability, level) * sBias(a.p).goal * clientMult(a.p);
+        const wA = a => (posWA[a.pos || a.p.position] ?? 0.3) * goalShare(a.p.ability, level) * sBias(a.p).assist * clientMult(a.p);
         // A club always fields eleven, but only the players this save actually models turn up in
         // `appear`. Whatever is missing from the XI still scores its share, so give the unmodelled
         // remainder its own weight in the draw. Without this, a club whose background squad has
@@ -3060,7 +3151,7 @@ const League = {
         // is how full-backs ended up with 40+ goal seasons. A full XI has no ghosts, so healthy
         // clubs are completely unaffected.
         const ghostClub = Clubs.getClubById(clubId);
-        const ghostAb = 0.5 + ((ghostClub ? ghostClub.reputation : 45) / 100);
+        const ghostAb = 1;   // an unmodelled team-mate plays at the team's level (goalShare 1)
         const ghosts = Math.max(0, 11 - appear.length);
         const ghostG = ghosts * 0.45 * ghostAb;   // ~ the average outfielder's goal weight
         const ghostA = ghosts * 0.50 * ghostAb;   // ~ the average outfielder's assist weight

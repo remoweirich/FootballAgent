@@ -913,6 +913,7 @@ const Agency = {
         const parent = Clubs.getClubById(p.clubId);
         const target = Clubs.getClubById(targetClubId);
         if (!target) return { ok: false, message: I18n.t('ag.unknownClub') };
+        { const no = this._rivalRefusal(p, target); if (no) return no; }   // he will not even be offered there
         if (target.id === p.clubId) return { ok: true, interested: false, message: I18n.t('ag.alreadyHave', { target: target.name }) };
         if (this.onCooldown(p, 'shop:' + target.id)) return { ok: false, message: I18n.t('ag.shop.cooldown', { target: target.name, name: p.name }) };
         this.setCooldown(p, 'shop:' + target.id);
@@ -985,6 +986,7 @@ const Agency = {
         if (!p._loanOk) return { ok: false, message: I18n.t('ag.loanShop.notSanctioned', { club: Clubs.getClubById(p.clubId)?.name || I18n.t('ag.hisClub') }) };
         const target = Clubs.getClubById(targetClubId);
         if (!target) return { ok: false, message: I18n.t('ag.unknownClub') };
+        { const no = this._rivalRefusal(p, target); if (no) return no; }
         if (target.id === p.clubId) return { ok: true, interested: false, message: I18n.t('ag.alreadyHave', { target: target.name }) };
         if (this.clubHasMyPlayerAtPos(target.id, p.position, p.id)) return { ok: true, interested: false, message: I18n.t('ag.loanShop.samePos', { target: target.name }) };
         if (this.onCooldown(p, 'loanshop:' + target.id)) return { ok: false, message: I18n.t('ag.loanShop.cooldown', { target: target.name, name: p.name }) };
@@ -1166,6 +1168,52 @@ const Agency = {
         stepUp: 4, stepDown: 8,        // reputation points per score point: a step up counts twice as much as a step down
         pay: 3, homebody: -1,          // +50% pay = +1.5, which can outweigh a homebody's reluctance to move abroad
         arrival: 10 },                  // club morale on arrival: -10 at 2 stars, 0 at 3.5, +10 at 5 stars
+    // ---- a move to a rival ----
+    // A rival (Rivalries.between: same country, a derby or an old rivalry) of a club he belongs to: the one he
+    // is at, one he has played senior games for, or his boyhood club. Who he is decides how he takes it:
+    // 'no' = he will not go (the deal cannot be agreed, and he never forces such a move himself), a number =
+    // keenness he loses (moveKeenness). A mercenary as his main trait does not care, whatever his second.
+    RIVAL_MOVE: {
+        loyal: { current: 'no', former: 'no', boyhood: 'no' },
+        hothead: { current: 'no', former: -1.5, boyhood: -1.5 },
+        homebody: { current: -1.5, former: -1, boyhood: -1.5 },
+        professional: { current: -1 },
+        humble: { current: -1 },
+        adventurer: { current: -0.5 },
+        showman: {},
+        mercenary: {},
+    },
+    rivalTies(p, toClub) {
+        if (!p || !toClub || typeof Rivalries === 'undefined') return [];
+        const ties = [], seen = new Set();
+        const test = (id, kind) => {
+            if (!id || id === toClub.id || seen.has(id)) return;
+            seen.add(id);
+            const c = Clubs.getClubById(id);
+            if (c && Rivalries.between(c, toClub)) ties.push({ kind, club: c });
+        };
+        test(p.clubId, 'current');
+        if (typeof careerByClub === 'function') careerByClub(p).forEach(m => { if (!m.youth && m.agg && m.agg.apps > 0) test(m.clubId, 'former'); });
+        const fav = p.facts && p.facts.favClub;
+        if (fav && fav.clubId) test(fav.clubId, 'boyhood');
+        return ties;
+    },
+    // { tie, refuse (the tie he refuses over, or null), w (keenness, <= 0) } or null when no rival is involved
+    rivalStance(p, toClub) {
+        const ties = this.rivalTies(p, toClub); if (!ties.length) return null;
+        const pe = (typeof Dialogue !== 'undefined' && Dialogue.ensurePersonality) ? Dialogue.ensurePersonality(p) : (p.personality || {});
+        if (pe.primary === 'mercenary') return { tie: ties[0], refuse: null, w: 0 };
+        let refuse = null, w = 0;
+        ties.forEach(t => [pe.primary, pe.secondary].forEach(tr => {
+            const r = ((tr && this.RIVAL_MOVE[tr]) || {})[t.kind];
+            if (r === 'no') refuse = refuse || t; else if (typeof r === 'number') w = Math.min(w, r);
+        }));
+        return { tie: refuse || ties[0], refuse, w };
+    },
+    _rivalRefusal(p, toClub) {
+        const rv = this.rivalStance(p, toClub);
+        return rv && rv.refuse ? { ok: false, rival: true, message: I18n.t('ag.tr.rivalNo', { name: p.name, club: toClub.name, old: rv.refuse.club.name }) } : null;
+    },
     moveKeenness(p, toClub, offer) {
         offer = offer || {};
         const K = this.KEEN, cur = Clubs.getClubById(p.clubId), parts = [];
@@ -1220,6 +1268,9 @@ const Agency = {
         }
         // he wants out where he is
         if (p.morale && (p.morale.club < 35 || p.morale.time < 35)) add('wantsOut', 1);
+        // a rival of one of his clubs: he will not go, or likes it less
+        const rv = this.rivalStance(p, toClub);
+        if (rv && rv.refuse) add('rivalNo', -10); else if (rv && rv.w) add('rival', rv.w);
         // you talked to him about it ("Ask his opinion", Dialogue.resolveOpinion): stars he warmed or cooled by
         if (offer.adj) add('_talk', offer.adj * (K.stars.hi - K.stars.lo) / 3);
         const score = parts.reduce((s, x) => s + x.w, 0);
@@ -1903,6 +1954,7 @@ const Agency = {
         if (!p) return { ok: false, message: I18n.t('ag.playerGone') };
         const toClub = Clubs.getClubById(o.toClubId), fromClub = Clubs.getClubById(o.fromClubId);
         if (!toClub) return { ok: false, message: I18n.t('ag.clubGone') };
+        if (!opts.forced) { const no = this._rivalRefusal(p, toClub); if (no) return no; }
         if (awayOnLoan(p)) return { ok: false, message: I18n.t('ag.tr.onLoan', { name: p.name }) };
         if (p.pendingTransfer) return { ok: false, message: I18n.t('ag.tr.pending', { name: p.name, club: Clubs.getClubById(p.pendingTransfer.toClubId)?.name || I18n.t('ag.anotherClub') }) };
         const term = Math.max(1, Math.min(6, termSeasons || 3));
@@ -2132,6 +2184,7 @@ const Agency = {
         const o = mail.offer, p = GameState.getPlayer(o.playerId);
         const borrower = Clubs.getClubById(o.toClubId);
         if (!p || !borrower) return { ok: false, message: I18n.t('ag.gone') };
+        { const no = this._rivalRefusal(p, borrower); if (no) return no; }
         if (p.pendingTransfer) return { ok: false, message: I18n.t('ag.loan.acceptPending', { name: p.name }) };
         const r = role || o.role || 'starter';
         const opts = this.loanDurationOptions(p);

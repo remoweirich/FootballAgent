@@ -152,6 +152,7 @@ I18n.register('en', {
     'ag.txlist.refused': "{club} rate {name} and won't list him right now. Try again later or build the relationship.",
     // --- agency: transfer completion ---
     'ag.tr.onLoan': "{name} is out on loan/with the reserves — he can't be transferred until he's back. He returns at the end of the season.",
+    'ag.tr.rivalNo': '{name} refuses to join {club}, the rivals of {old}.',
     'ag.tr.pending': '{name} has already agreed a move to {club} — it completes when the transfer window opens.',
     'ag.tr.windowUsed': '{name} has already changed clubs this transfer window — he can move again in the next window.',
     'ag.tr.twoClubs': "{name} has already turned out for two clubs this season — he can't join a third until next season.",

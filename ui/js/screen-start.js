@@ -118,19 +118,14 @@ const StartScreen = {
         if (typeof GameState.init === 'function') await GameState.init();
         Main.afterLoad();
     },
+    // A new game replaces the rolling autosave. Saved under a name, the game in progress is safe and the new
+    // one simply starts; otherwise you get the same choice as before a load: save it first, or replace it.
     newGame() {
-        // single-save for now: warn before a New game overwrites a game in progress (guard goes away
-        // once the multi-slot backend lands)
-        if (this._hasSave) {
-            this._overlay(I18n.t('start.newGame'), `<p class="ss-note">${I18n.t('start.newGameWarn')}</p>
-                <div class="ss-row" style="margin-top:14px">
-                    <button class="ss-btn" onclick="document.getElementById('ssOverlay').remove()">${I18n.t('common.cancel')}</button>
-                    <button class="ss-btn ss-btn--primary" onclick="document.getElementById('ssOverlay').remove();Setup.show()">${I18n.t('start.overwriteStart')}</button>
-                </div>`);
-            return;
-        }
-        if (typeof Setup !== 'undefined') Setup.show();
+        if (this._hasSave && !(this._auto && this._auto.namedClean)) { this._confirmReplace(this.NEW); return; }
+        this._startNew();
     },
+    NEW: '__new',   // _confirmReplace / _saveFirst: what comes after is a new game, not a load
+    _startNew() { const o = document.getElementById('ssOverlay'); if (o) o.remove(); if (typeof Setup !== 'undefined') Setup.show(); },
 
     // Load list: the rolling autosave (most recent) plus your manual named saves (up to 5).
     async load() {
@@ -193,7 +188,7 @@ const StartScreen = {
                 ${line(I18n.t('start.importCountry'), g.country)}
                 ${line(I18n.t('start.importSeason'), g.season)}
                 ${line(I18n.t('common.weekN', { n: g.week || 0 }), I18n.t('start.importClients', { n: g.clients || 0 }))}
-                ${line(I18n.t('start.importExported'), res.env.exported ? new Date(res.env.exported).toLocaleDateString() : '')}
+                ${line(I18n.t('start.importExported'), res.env.exported ? UI.date(res.env.exported) : '')}
                 ${needs.length ? line(I18n.t('start.importWorlds'), needs.join(', ')) : ''}
             </div>
             ${res.modified ? `<p class="ss-note">${I18n.t('start.importModified')}</p>` : ''}
@@ -246,11 +241,12 @@ const StartScreen = {
     _confirmReplace(id) {
         const a = this._auto;
         const label = a && a.name ? a.name : (a ? I18n.t('common.weekN', { n: a.week }) + (a.seasonLabel ? ' · ' + a.seasonLabel : '') : '');
-        this._overlay(I18n.t('start.loadGame'), `
-            <p class="ss-note">${I18n.t('start.confirmReplaceNote', { label: UI.esc(label) })}</p>
+        const fresh = id === this.NEW;
+        this._overlay(I18n.t(fresh ? 'start.newGame' : 'start.loadGame'), `
+            <p class="ss-note">${I18n.t(fresh ? 'start.newGameWarn' : 'start.confirmReplaceNote', { label: UI.esc(label) })}</p>
             <div class="ss-stack">
                 <button class="ss-btn ss-btn--primary" onclick="StartScreen._saveFirst('${id}')">${I18n.t('start.saveFirst')}</button>
-                <button class="ss-btn" onclick="StartScreen._doLoadSlot('${id}')">${I18n.t('start.loadWithoutSaving')}</button>
+                <button class="ss-btn" onclick="${fresh ? 'StartScreen._startNew()' : `StartScreen._doLoadSlot('${id}')`}">${I18n.t(fresh ? 'start.newWithoutSaving' : 'start.loadWithoutSaving')}</button>
                 <button class="ss-btn" onclick="document.getElementById('ssOverlay').remove()">${I18n.t('common.cancel')}</button>
             </div>`);
     },
@@ -267,7 +263,7 @@ const StartScreen = {
             ${chips}
             <input id="ssSaveName" class="text-input" type="text" maxlength="32" placeholder="${I18n.t('start.savePlaceholder')}" value="${UI.esc(GameState.saveName || '')}" style="margin-top:10px">
             <div id="ssSaveErr"></div>
-            <button class="ss-btn ss-btn--primary" style="width:100%;margin-top:12px" onclick="StartScreen._saveFirstConfirm('${id}')">${I18n.t('start.saveThenLoad')}</button>`);
+            <button class="ss-btn ss-btn--primary" style="width:100%;margin-top:12px" onclick="StartScreen._saveFirstConfirm('${id}')">${I18n.t(id === this.NEW ? 'start.saveThenNew' : 'start.saveThenLoad')}</button>`);
         setTimeout(() => { const el = document.getElementById('ssSaveName'); if (el) el.focus(); }, 30);
     },
     _useName(btn) { const el = document.getElementById('ssSaveName'); if (el) el.value = btn.textContent; },
@@ -276,6 +272,7 @@ const StartScreen = {
         const name = (el && el.value.trim()) || '';
         const res = (typeof GameState.createNamedSave === 'function') ? await GameState.createNamedSave(name) : { ok: false, message: I18n.t('start.saveUnavailable') };
         if (!res.ok) { const e = document.getElementById('ssSaveErr'); if (e) e.innerHTML = `<p class="ss-note" style="color:var(--state-bad);margin-top:8px">${UI.esc(res.message)}</p>`; return; }
+        if (id === this.NEW) { this._startNew(); return; }
         await this._doLoadSlot(id);
     },
     // Deleting a save cannot be undone and the ✕ sits right next to the row you tap to load, so
@@ -303,7 +300,7 @@ const StartScreen = {
         if (diff < 60000) return 'just now';
         if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
         if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
-        return new Date(ts).toLocaleDateString();
+        return UI.date(ts);
     },
     settings() { if (typeof SettingsScreen !== 'undefined') SettingsScreen.show('start'); },
     badges() { if (typeof BadgesScreen !== 'undefined') BadgesScreen.show(null); },

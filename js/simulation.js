@@ -65,7 +65,8 @@ const MORALE = {
     // decider is the last league round for a club still in the title race. Scaled by Agency.benchPatience
     // and PERSONALITY_EFFECTS.bigMomentMorale; from BIG_BENCH_NOTE points the agent gets a note (not after a derby).
     BIG_BENCH_CLUB: { final: -8, decider: -6, playoff: -5, derby: -3 },
-    BIG_BENCH_ROLE: { key: 1, starter: 1, rotation: 0.5 },
+    // a rotation player misses many games anyway, a big one among them (a half until December 2026)
+    BIG_BENCH_ROLE: { key: 1, starter: 1, rotation: 0.25 },
     BIG_BENCH_NOTE: 2,
     // The season-end "what a year he's had" bonus: +15 time, +30 club, +6 agent, -10 wage (agent was +20, but
     // a good season is little of his agent's doing, and it kept the You bar pinned near the top). It is a
@@ -829,7 +830,8 @@ const Sim = {
             const val = Agency.playerValue(p);
             const cands = Clubs.allClubs.filter(cl =>
                 cl.id !== p.clubId && cl.reputation >= p.ability - 12 && cl.reputation <= p.ability + 16 &&
-                Agency.buyerMaxFee(cl) >= val * 0.4 && !Agency.clubHasMyPlayerAtPos(cl.id, p.position, p.id, posIdx));
+                Agency.buyerMaxFee(cl) >= val * 0.4 && !Agency.clubHasMyPlayerAtPos(cl.id, p.position, p.id, posIdx) &&
+                !(Agency.rivalStance(p, cl) || {}).refuse);   // never a club he would not play for (a loyal man and a rival)
             if (!cands.length) return;   // nobody suitable yet — try again next window
             const dest = Agency.pickBuyer(cands, p); if (!dest) return;
             // stage 3 discounts uniformly for either dimension (time or club), so applied here

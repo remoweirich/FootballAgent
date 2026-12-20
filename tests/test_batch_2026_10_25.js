@@ -134,7 +134,8 @@ check('...listening again to the same complaint only gives +2', lis.again === 58
 const deals = JSON.parse(run(`
     var p = Agency.clients().find(function (x) { return x.clubId && !x.onLoanAt && !x.pendingTransfer; });
     p.contractUntilSeason = GameState.seasonStartYear + 4;
-    var others = Clubs.allClubs.filter(function (c) { return c.id !== p.clubId && c.tier <= 2; });
+    // (no rival of his clubs: a loyal man would refuse it, December 2026)
+    var others = Clubs.allClubs.filter(function (c) { return c.id !== p.clubId && c.tier <= 2 && !Agency.rivalTies(p, c).length; });
     var plant = function () {
         GameState.inbox = GameState.inbox.filter(function (m) { return !(m.offer && m.offer.playerId === p.id); });
         var t = GameState.addMail({ kind: 'transfer', subject: 't', offer: { playerId: p.id, fromClubId: p.clubId, toClubId: others[0].id, transferFee: 100000 } });

@@ -148,6 +148,7 @@ I18n.register('de', {
     'ag.txlist.refused': '{club} schätzt {name} und listet ihn gerade nicht. Versuchen Sie es später oder bauen Sie die Beziehung aus.',
     // --- Agentur: Transferabschluss ---
     'ag.tr.onLoan': '{name} ist auf Leihe/bei der Reserve. Er kann erst transferiert werden, wenn er zurück ist. Er kehrt am Saisonende zurück.',
+    'ag.tr.rivalNo': '{name} weigert sich, zu {club} zu wechseln, dem Rivalen von {old}.',
     'ag.tr.pending': '{name} hat bereits einem Wechsel zu {club} zugestimmt. Dieser wird mit Öffnung des Transferfensters vollzogen.',
     'ag.tr.windowUsed': '{name} hat in diesem Transferfenster bereits den Klub gewechselt. Er kann erst im nächsten Fenster erneut wechseln.',
     'ag.tr.twoClubs': '{name} ist diese Saison bereits für zwei Klubs aufgelaufen. Er kann erst nächste Saison einem dritten beitreten.',

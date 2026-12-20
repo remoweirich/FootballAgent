@@ -166,6 +166,7 @@ I18n.register('nl', {
     'ag.txlist.refused': '{club} waardeert {name} en zet hem er nu niet op. Probeer het later of werk aan de relatie.',
     // --- agency: transfer completion ---
     'ag.tr.onLoan': '{name} is verhuurd of zit bij het tweede elftal — hij kan pas na zijn terugkeer worden getransfereerd. Hij komt terug aan het eind van het seizoen.',
+    'ag.tr.rivalNo': '{name} weigert naar {club} te gaan, de rivaal van {old}.',
     'ag.tr.pending': '{name} heeft de overgang naar {club} al afgesproken — die wordt afgerond als de transferperiode opengaat.',
     'ag.tr.windowUsed': '{name} is deze transferperiode al van club gewisseld — in de volgende periode kan hij opnieuw vertrekken.',
     'ag.tr.twoClubs': '{name} heeft dit seizoen al voor twee clubs gespeeld — hij kan pas volgend seizoen bij een derde aansluiten.',
