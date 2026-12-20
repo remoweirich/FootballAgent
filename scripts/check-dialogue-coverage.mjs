@@ -96,7 +96,9 @@ const SPECIAL = { 'complaint/pushback': ['great', 'good', 'bad', 'awful'], 'comp
     // the rival talk has two endings, not a reaction: he stays (good) or he leaves (bad)
     'rival/cut': ['good', 'bad'], 'rival/remind': ['good', 'bad'], 'rival/bluff': ['good', 'bad'] };
 // scene -> the moment kinds whose replies answer it (kind 'any' rows are shared by all of them)
-const MOMENT_SCENE = k => (k === 'injury' || k === 'injuryagain') ? 'injury' : k === 'thanks' ? 'thanks' : k === 'invite' ? 'invite' : (k === 'comeback' || k === 'playson') ? k
+const INVITE_KINDS = ['invite', 'housewarming', 'birthday30', 'charity', 'camp', 'restaurant', 'business'];   // (Dialogue.INVITE_KINDS)
+const MOMENT_SCENE = k => (k === 'injury' || k === 'injuryagain') ? 'injury' : k === 'thanks' ? 'thanks' : INVITE_KINDS.includes(k) ? 'invite'
+    : (k === 'comeback' || k === 'playson' || k === 'postcard' || k === 'coaching') ? k
     : (k === 'parting' || k === 'partingother') ? 'parting' : (k === 'freeagent' || k === 'freeagentglad') ? 'freeagent'
     : (k === 'reqcover' || k === 'reqmoney' || TALK_KINDS.includes(k)) ? k : 'moment';
 // the kinds that only differ in their opening line answer with another kind's replies

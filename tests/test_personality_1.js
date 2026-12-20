@@ -455,7 +455,8 @@ const mt = J(`var P = mk('loyal', 'adventurer', QUIET); P.squadRole = 'key'; P.p
     // the spread the engine asks for in one match, per temperament (the draw itself is watched)
     var g0 = PlayerGen.gauss, seen = [];
     PlayerGen.gauss = function (m, sd) { seen.push(Math.round(sd * 1000) / 1000); return g0.call(PlayerGen, m, sd); };
-    var spread = function (prim) { setP(P, prim, 'adventurer'); P._suspended = 0; seen = []; League.assignStats(QUIET.id, QUIET.division, 1, 1); return seen.filter(function (x) { return x === 0.558; }).length + '/' + seen.filter(function (x) { return x === 0.62; }).length; };
+    // (a match he plays in: since the 4-3-3 line-ups he is sometimes left out of one, so it is replayed until he is in)
+    var spread = function (prim) { setP(P, prim, 'adventurer'); for (var t = 0; t < 30; t++) { P._suspended = 0; P.injury = null; seen = []; var ap = League.assignStats(QUIET.id, QUIET.division, 1, 1) || []; if (ap.some(function (a) { return a.p === P; })) break; } return seen.filter(function (x) { return x === 0.558; }).length + '/' + seen.filter(function (x) { return x === 0.62; }).length; };
     out.spread = { even: spread('loyal'), pro: spread('professional'), hot: spread('hothead') };
     PlayerGen.gauss = g0;
     P.agentId = null; Rng.seed(99);

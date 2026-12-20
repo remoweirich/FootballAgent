@@ -368,6 +368,7 @@ const Scouting = {
             estPotential: est, floorPotential: floorEst,
             country
         };
+        p.report.call = this.rollCall(p, scoutQuality, est);   // generational / consistently excellent? (CALL)
         // A Chief scout also reads the man: a first impression of his temperament (Dialogue.rollHint).
         // It is stored with his personality, so it reads the same once he has signed.
         if (typeof Dialogue !== 'undefined' && Dialogue.rollHint && typeof PERSONALITY !== 'undefined' && scoutQuality >= PERSONALITY.HINT_SCOUT_QUALITY) {
@@ -376,6 +377,74 @@ const Scouting = {
         return p.report;
     },
     ensureReport(p) { return p.report || this.generateReport(p, p.scoutQuality || 45); },
+
+    // ---- the scout's call (December 2026) ----
+    // Does he think the man is generational or consistently excellent (PlayerGen.formClass)? Decided when he
+    // writes the report and stored with it ({ c: 'gen' | 'exc', s: 1 convinced / 0 a hunch }, or null). He can
+    // miss a real one (a missed generational one is half the time still called consistently excellent) or see
+    // one that isn't there; a better scout spots more and cries wolf less. A generational call needs his own
+    // potential estimate at 85+. Real ones mostly come with "convinced", false alarms mostly with "a hunch".
+    // His first full season as your client then shows whether he was right (callVerdict).
+    CALL: {
+        bands: [{ q: 80, spot: 0.85, fa: 1 / 500 }, { q: 50, spot: 0.60, fa: 1 / 250 }, { q: 0, spot: 0.40, fa: 1 / 150 }],
+        genEst: 85, missDown: 0.5, sureRight: 0.7, sureWrong: 0.3, seasonApps: 10,
+    },
+    rollCall(p, q, est) {
+        const C = this.CALL, b = C.bands.find(x => (q || 0) >= x.q) || C.bands[C.bands.length - 1];
+        const cls = typeof PlayerGen !== 'undefined' && PlayerGen.formClass ? PlayerGen.formClass(p) : null;
+        let c = null;
+        if (cls) { if (Rng.next() < b.spot) c = cls; else if (cls === 'gen' && Rng.next() < C.missDown) c = 'exc'; }
+        else if (Rng.next() < b.fa) c = (est || 0) >= C.genEst && Rng.next() < 0.5 ? 'gen' : 'exc';
+        if (c === 'gen' && (est || 0) < C.genEst) c = 'exc';
+        if (!c) return null;
+        return { c, s: Rng.next() < (c === cls ? C.sureRight : C.sureWrong) ? 1 : 0 };
+    },
+    // the call on his report; a report written before the call existed gets one now, from a stream seeded by
+    // his id (the same answer every time, and the simulation's own dice are left alone)
+    callFor(p) {
+        const r = p && p.report; if (!r) return null;
+        if (r.call === undefined) {
+            const roll = () => this.rollCall(p, r.scoutQuality || 45, typeof r.estPotential === 'number' ? r.estPotential : 0);
+            let h = 2166136261; const k = String(p.id) + ':call';
+            for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); }
+            r.call = typeof Rng !== 'undefined' && Rng.withSeed ? Rng.withSeed((h >>> 0) || 1, roll) : roll();
+        }
+        return r.call;
+    },
+    // Was the scout right? Once your client has played a full season for you (the first season that started
+    // after he signed with at least CALL.seasonApps senior games): { avg, year, verdict } where verdict is
+    // 'right', 'under' (better than called: generational), 'over' (consistently excellent, not generational)
+    // or 'wrong'. null before then, without a call, or for a player who was never your client.
+    callVerdict(p) {
+        const call = this.callFor(p);
+        if (!call || !p.everClient || p._signedAbs == null || typeof seasonTotals !== 'function') return null;
+        const signedYear = Math.floor((p._signedAbs - 1) / 52);
+        for (let y = signedYear + 1; y < GameState.seasonStartYear; y++) {
+            const t = seasonTotals(p, y);
+            if (t.apps < this.CALL.seasonApps) continue;
+            const cls = PlayerGen.formClass(p);
+            const verdict = cls === call.c ? 'right' : !cls ? 'wrong' : cls === 'gen' ? 'under' : 'over';
+            return { avg: t.avg, year: y, verdict };
+        }
+        return null;
+    },
+    // "Where he could end up": the rungs of his country's ladder from one above the scout's ceiling to one
+    // below his floor ([{ text, ceiling, floor, inRange }]); null for a report from before the estimates
+    ladderFor(p) {
+        const r = p && p.report;
+        if (!r || typeof r.estPotential !== 'number' || typeof r.floorPotential !== 'number') return null;
+        const c = LEAGUE_TIERS[r.country];
+        let tiers, shift = 0;
+        if (c && c.tiers) tiers = c.tiers;
+        else { tiers = LEAGUE_TIERS.Netherlands.tiers; shift = (((c && c.elo) || 1000) - 1000) / 10; }
+        const idx = pot => { const i = tiers.findIndex(t => pot - shift >= t.min); return i < 0 ? tiers.length - 1 : i; };
+        const top = idx(r.estPotential), bottom = Math.max(top, idx(r.floorPotential));
+        const rows = [];
+        for (let i = Math.max(0, top - 1); i <= Math.min(tiers.length - 1, bottom + 1); i++) {
+            rows.push({ text: this.rankText(tiers[i]), ceiling: i === top, floor: i === bottom, inRange: i >= top && i <= bottom });
+        }
+        return rows;
+    },
 };
 
 if (typeof window !== 'undefined') { window.Scouting = Scouting; }

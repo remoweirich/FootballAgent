@@ -63,10 +63,14 @@ const s = J(`GameState.agency.pendingScenes = []; GameState.agency.talkProposals
     for (var k = 0; k < 3; k++) { var q = __sign('adventurer', 'humble'); var g = Dialogue.ensureFacts(q); g.family = { status: 'partner', discovered: true }; Dialogue.addBond(q, 60); q._evWedding = false; partners.push(q); }
     var realSAC = Sim._seasonsAtClub; Sim._seasonsAtClub = function () { return 5; };
     Agency.clients().forEach(function (p) { p._lastTalkAbs = null; });
+    // only the two family events here (the summer calendar of the later batch is tested in test_summer_events.js)
+    var realKinds = Dialogue.SUMMER.kinds; Dialogue.SUMMER.kinds = {};
     __fix(0.01);
     Dialogue.onSeasonRollover();
-    __unfix(); Sim._seasonsAtClub = realSAC;
-    var inv = GameState.agency.pendingScenes.filter(function (e) { return e.type === 'invite'; });
+    __unfix(); Sim._seasonsAtClub = realSAC; Dialogue.SUMMER.kinds = realKinds;
+    // the summer's events come one a week: the first is waiting now, the rest in the summer queue
+    var all = GameState.agency.pendingScenes.concat((GameState.agency.summerQueue || []).map(function (e) { return e.entry; }));
+    var inv = all.filter(function (e) { return e.type === 'invite'; });
     return JSON.stringify({ christenings: inv.filter(function (e) { return /christening/.test(e.occasion); }).length, weddings: inv.filter(function (e) { return /wedding/.test(e.occasion); }).length,
         marked: kids.filter(function (p) { return p._evChristening; }).length, itchy: GameState.agency.talkProposals.filter(function (e) { return e.type === 'itchy'; }).length, bonds: kids.map(function (p) { return Dialogue.bondOf(p); }) });`);
 check('five fathers you are close to: one christening this summer, not five', s.christenings === 1 && s.marked === 1, s);

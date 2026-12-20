@@ -113,6 +113,12 @@ Object.assign(Internationals, {
                 if (u && (e.role === 'star' || e.role === 'starter')) units[u[0]] += Math.max(0, pl.ability - rep) * u[1];
             });
             Object.keys(units).forEach(k => { units[k] = Math.round(units[k] / League.UNIT_SLOTS[k] * 100) / 100; });
+            // a generational or consistently excellent star or starter lifts it further (League.FORM_IMPACT)
+            if (typeof League !== 'undefined' && League.formImpact) {
+                const fx = League.formImpact(list.filter(e => e.role === 'star' || e.role === 'starter').map(e => GameState.getPlayer(e.id)).filter(Boolean).map(pl => [pl.position, pl]));
+                if (fx.score !== 1) units.score = Math.round(fx.score * 10000) / 10000;
+                if (fx.concede !== 1) units.concede = Math.round(fx.concede * 10000) / 10000;
+            }
             squads[nid] = { list, boost: Math.round(boost * 100) / 100, units };
         });
         this._year = prev;
@@ -312,11 +318,13 @@ Object.assign(Internationals, {
         // his share against the national team's level, as in club games (goalShare, js/league.js)
         const rep = this.rep(nid), ghostAb = 1, ghosts = Math.max(0, 11 - appear.length);
         const share = p => typeof goalShare === 'function' ? goalShare(p.ability, rep) : 0.5 + p.ability / 100;
-        const wG = a => (posW[a.p.position] ?? 0.3) * share(a.p), wA = a => (posWA[a.p.position] ?? 0.3) * share(a.p);
+        const formOf = p => typeof formShare === 'function' ? formShare(p) : 1;
+        const wG = a => (posW[a.p.position] ?? 0.3) * share(a.p), wA = a => (posWA[a.p.position] ?? 0.3) * share(a.p) * formOf(a.p);
+        const gw = typeof cappedWeights === 'function' ? cappedWeights(appear, wG, ghosts * 0.45 * ghostAb, formOf) : new Map(appear.map(a => [a, wG(a)]));
         for (let k = 0; k < gf; k++) {
-            const tot = appear.reduce((s, a) => s + wG(a), 0) + ghosts * 0.45 * ghostAb;
+            const tot = appear.reduce((s, a) => s + gw.get(a), 0) + ghosts * 0.45 * ghostAb;
             let r = Rng.next() * tot, pick = null;
-            for (const a of appear) { r -= wG(a); if (r <= 0) { pick = a; break; } }
+            for (const a of appear) { r -= gw.get(a); if (r <= 0) { pick = a; break; } }
             if (!pick) continue;
             pick.g += 1;
             if (Rng.next() < 0.7) {

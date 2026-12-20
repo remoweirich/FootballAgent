@@ -301,7 +301,10 @@ for (const v of ['single', 'partner', 'kids', 'hobby', 'nothing'])
 const MOMENT_KINDS = ['debut', 'firstgoal', 'hattrick', 'milestone', 'procontract', 'transfer', 'dreammove', 'ambition', 'injury', 'injuryagain', 'comeback', 'playson', 'intlcallup', 'intldebut', 'intlfirstgoal', 'firsttrophy', 'firsttrophygrp', 'intltrophy', 'intltrophygrp', 'thanks', 'invite', 'parting', 'partingother', 'freeagent', 'freeagentglad',
     'reqcover', 'reqmoney',   // he asks YOU for something (Dialogue.REQUESTS)
     'homesick', 'itchy', 'contractyear', 'benched', 'bustup', 'spotlight', 'callup', 'snub', 'rival',   // the talks of phase 4 (TALKS below)
+    'housewarming', 'birthday30', 'charity', 'camp', 'restaurant', 'business', 'postcard', 'coaching',   // the summer calendar (Dialogue.SUMMER)
     'any'];
+// the summer invitations answer attend / gift / decline like 'invite' (Dialogue.INVITE_KINDS)
+const SUMMER_INVITES = ['housewarming', 'birthday30', 'charity', 'camp', 'restaurant', 'business'];
 // The eight new talks (callup and snub are one talk). Each is a Moments kind with its own choices.
 //   slots  the {slots} its lines may use        only   the pole every client in it has (so the
 //   group  talks counted together for coverage         opposite pole never needs lines)
@@ -359,12 +362,16 @@ for (const choice of ['cherish', 'banter'])
     if (!moments.some(r => r.kind === 'thanks' && r.beat === 'reply' && r.choice === choice && r.personality === 'any'))
         problems.push(`no 'any' thanks reply for ${choice}`);
 for (const choice of ['attend', 'gift', 'decline'])
-    if (!moments.some(r => r.kind === 'invite' && r.beat === 'reply' && r.choice === choice && r.personality === 'any'))
-        problems.push(`no 'any' invite reply for ${choice}`);
-for (const choice of ['praise', 'modest'])
-    for (const kind of ['comeback', 'playson'])
+    for (const kind of ['invite'].concat(SUMMER_INVITES))
         if (!moments.some(r => r.kind === kind && r.beat === 'reply' && r.choice === choice && r.personality === 'any'))
             problems.push(`no 'any' ${kind} reply for ${choice}`);
+for (const choice of ['praise', 'modest'])
+    for (const kind of ['comeback', 'playson', 'coaching'])
+        if (!moments.some(r => r.kind === kind && r.beat === 'reply' && r.choice === choice && r.personality === 'any'))
+            problems.push(`no 'any' ${kind} reply for ${choice}`);
+for (const choice of ['cherish', 'banter'])
+    if (!moments.some(r => r.kind === 'postcard' && r.beat === 'reply' && r.choice === choice && r.personality === 'any'))
+        problems.push(`no 'any' postcard reply for ${choice}`);
 // a client walking out (both kinds share the 'parting' replies) and a client whose club contract ran out
 for (const [kind, choices] of [['parting', ['wishwell', 'reconsider']], ['freeagent', ['reassure', 'honest']], ['freeagentglad', ['reassure', 'honest']]])
     for (const choice of choices)
@@ -408,6 +415,7 @@ for (const [scene, choice] of [
     ['moment', 'praise'], ['moment', 'modest'], ['injury', 'there'], ['injury', 'flowers'],
     ['thanks', 'cherish'], ['thanks', 'banter'], ['invite', 'attend'], ['invite', 'gift'], ['invite', 'decline'],
     ['comeback', 'praise'], ['comeback', 'modest'], ['playson', 'praise'], ['playson', 'modest'],
+    ['postcard', 'cherish'], ['postcard', 'banter'], ['coaching', 'praise'], ['coaching', 'modest'],
     ['parting', 'wishwell'], ['parting', 'reconsider'], ['freeagent', 'reassure'], ['freeagent', 'honest'],
     ['complaint', 'favclub'], ['checkin', 'favclub'], ['complaint', 'family'], ['complaint', 'hobby'], ['postloss', 'hobby'],
     ['complaint', 'cover'], ['moment', 'cover'], ['complaint', 'numbers'], ['complaint', 'straight'], ['complaint', 'trust'],

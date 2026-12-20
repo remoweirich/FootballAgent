@@ -991,6 +991,8 @@ I18n.register('en', {
     'dlg2.scene.postwin': "After the final", 'dlg2.scene.postloss': "After the final", 'dlg2.scene.moment': "Career moment",
     'dlg2.scene.comeback': "Comeback", 'dlg2.scene.thanks': "His gift to you", 'dlg2.scene.freeagent': "Between clubs",
     'dlg2.scene.playson': "One more season",
+    'dlg2.scene.postcard': "Postcard",
+    'dlg2.scene.coaching': "Coaching badge",
     'dlg2.scene.parting': "Parting", 'dlg2.scene.checkin': "Check-in", 'dlg2.scene.injury': "Injury", 'dlg2.scene.invite': "Invitation",
     'dlg2.fact.fam.single': "Single", 'dlg2.fact.fam.partner': "Has a partner", 'dlg2.fact.fam.kids': "Has kids",
     'dlg2.fact.club': "Boyhood club: {club}",

@@ -411,13 +411,81 @@ const ClientDetail = {
                 <div class="frow"><span class="frow__k">${I18n.t('cd.currentAbility')}</span><span class="frow__v">${p.ability}</span></div>
                 <div class="frow"><span class="frow__k">${I18n.t('cd.roomToGrow')}</span><span class="frow__v" style="color:var(--accent)">+${Math.max(0, p.potential - p.ability)}</span></div>
                 <div class="frow"><span class="frow__k">${I18n.t('cd.injuryProne')} <span class="muted">${I18n.t('cd.injuryProneRange')}</span></span><span class="frow__v" style="color:${injuryProneness(p) > 0 ? 'var(--danger)' : injuryProneness(p) < 0 ? 'var(--state-good)' : 'var(--text)'}">${injuryProneness(p) > 0 ? '+' : ''}${injuryProneness(p)}</span></div>
+                <div class="frow"><span class="frow__k">${I18n.t('cd.formClass')}</span><span class="frow__v" style="color:${PlayerGen.formClass(p) ? 'var(--gold)' : 'var(--text)'}">${I18n.t('cd.formClass.' + (PlayerGen.formClass(p) || 'none'))}</span></div>
             </div>` : '';
-        return `<h3 style="margin-top:0">${I18n.t('cd.scoutingReport')}</h3>
+        return `${this._potByline(p, r)}
             ${insights}
-            <p style="color:var(--text-secondary);line-height:1.5">${UI.esc(Scouting.descFor(p))}</p>
-            ${r.hint && typeof Dialogue !== 'undefined' && Dialogue.hintText(p) ? `<p class="dry__line" style="margin:0 0 var(--space-3)"><i class="ti ti-eye"></i>${UI.esc(I18n.t('dlg2.ui.scoutImpression'))}: ${UI.esc(Dialogue.hintText(p))}</p>` : ''}
-            <div class="fcard"><div class="frow"><span class="frow__k">${I18n.t('cd.ceiling')}</span><span class="frow__v" style="color:var(--state-good)">${UI.esc(Scouting.ceilingFor(p))}</span></div><div class="frow"><span class="frow__k">${I18n.t('cd.floor')}</span><span class="frow__v" style="color:var(--danger)">${UI.esc(Scouting.floorFor(p))}</span></div></div>
+            ${this._potCall(p)}
+            ${this._potLadder(p)}
+            <div class="pot-card">
+                <div class="pot-card__head"><span class="pot-card__t">${I18n.t('cd.howHePlays')}</span>${Scouting.roleLabelFor(p) ? `<span class="pot-chip">${UI.esc(Scouting.roleLabelFor(p))}</span>` : ''}</div>
+                <p class="pot-card__p">${UI.esc(Scouting.descFor(p))}</p>
+            </div>
+            ${this._potImpression(p, r)}
             <p class="hint">${I18n.t('cd.estimatesHint', { country: r.country })}</p>`;
+    },
+    // ---- the reworked potential tab (December 2026) ----
+    // who wrote the report and when: a scout's name and quality, or your contacts
+    _potScout(p) { const v = String(p.discoveredVia || ''); return v.indexOf('scout:') === 0 ? v.slice(6) : null; },
+    _potByline(p, r) {
+        const name = this._potScout(p), q = r.scoutQuality || p.scoutQuality;
+        const ini = name ? name.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase() : '';
+        let found = '';
+        if (p.discoveredWeek != null) {
+            const y = Math.floor((p.discoveredWeek - 1) / 52), w = p.discoveredWeek - y * 52, d = new Date(y, 6, 1);
+            d.setDate(d.getDate() + (w - 1) * 7);
+            found = I18n.t('cd.foundOn', { date: UI.date(d.getTime()) });
+        }
+        const who = name ? I18n.t('cd.byScout', { name, q: q || '?' }) : I18n.t('cd.byContacts');
+        return `<div class="pot-by"><div class="pot-by__av">${ini ? UI.esc(ini) : '<i class="ti ti-users"></i>'}</div>
+            <div class="pot-by__txt"><h3 class="pot-by__t">${I18n.t('cd.scoutingReport')}</h3><div class="pot-by__s">${UI.esc(who)}${found ? ' · ' + UI.esc(found) : ''}</div></div></div>`;
+    },
+    // the scout's call: only when he thinks the man is generational or consistently excellent; after his
+    // first full season as your client it says whether he was right (Scouting.callVerdict)
+    _potCall(p) {
+        const call = Scouting.callFor(p);
+        if (!call) return '';
+        const v = Scouting.callVerdict(p), scout = this._potScout(p) || I18n.t('cd.call.contact');
+        let pill, pillCls, foot, icon;
+        if (v) {
+            pill = I18n.t('cd.call.v.' + v.verdict);
+            pillCls = v.verdict === 'right' || v.verdict === 'under' ? 'good' : v.verdict === 'over' ? 'mid' : 'bad';
+            foot = I18n.t('cd.call.vf.' + v.verdict, { avg: v.avg.toFixed(2), scout });
+            icon = pillCls === 'good' ? 'ti-circle-check' : pillCls === 'mid' ? 'ti-target-arrow' : 'ti-x';
+        } else {
+            pill = I18n.t(call.s ? 'cd.call.sure' : 'cd.call.hunch'); pillCls = call.s ? 'sure' : 'hunch';
+            foot = I18n.t('cd.call.foot'); icon = 'ti-info-circle';
+        }
+        return `<div class="pot-call pot-call--${call.c}">
+            <div class="pot-call__head"><span class="pot-call__kicker"><i class="ti ti-star"></i>${I18n.t('cd.scoutCall')}</span><span class="pot-pill pot-pill--${pillCls}">${UI.esc(pill)}</span></div>
+            <div class="pot-call__title">${I18n.t('cd.call.' + call.c)}</div>
+            <div class="pot-call__quote">${UI.esc(I18n.t('cd.call.q.' + call.c + (call.s ? '.sure' : '.hunch')))}</div>
+            <div class="pot-call__foot pot-call__foot--${v ? pillCls : 'open'}"><i class="ti ${icon}"></i><span>${UI.esc(foot)}</span></div>
+        </div>`;
+    },
+    // "Where he could end up": his country's ladder with the scout's ceiling and floor marked (an older report
+    // without the estimates keeps the two plain rows)
+    _potLadder(p) {
+        const rows = Scouting.ladderFor(p);
+        if (!rows) return `<div class="fcard"><div class="frow"><span class="frow__k">${I18n.t('cd.ceiling')}</span><span class="frow__v" style="color:var(--state-good)">${UI.esc(Scouting.ceilingFor(p))}</span></div><div class="frow"><span class="frow__k">${I18n.t('cd.floor')}</span><span class="frow__v" style="color:var(--danger)">${UI.esc(Scouting.floorFor(p))}</span></div></div>`;
+        return `<div class="pot-card"><div class="pot-card__head"><span class="pot-card__t">${I18n.t('cd.whereEndUp')}</span></div><div class="pot-ladder">
+            ${rows.map(x => `<div class="pot-rung${x.inRange ? ' is-in' : ''}${x.ceiling ? ' is-ceil' : x.floor ? ' is-floor' : ''}"><span class="pot-rung__rail"></span><span class="pot-rung__t">${UI.esc(x.text)}</span><span class="pot-rung__tag">${x.ceiling ? `<b class="ceil">${I18n.t('cd.ceiling')}</b>` : ''}${x.ceiling && x.floor ? ' · ' : ''}${x.floor ? `<b class="floor">${I18n.t('cd.floor')}</b>` : ''}</span></div>`).join('')}
+        </div></div>`;
+    },
+    // the scout's first impression of the man, as the two poles of the axis it is about; once a chat has
+    // shown which way he leans, that pole is lit
+    _potImpression(p, r) {
+        const pe = p.personality;
+        if (!r.hint || !pe || !pe.hint || typeof Dialogue === 'undefined' || !Dialogue.AXES[pe.hint.axis]) return '';
+        const poles = Dialogue.AXES[pe.hint.axis], side = pe.revP ? poles.indexOf(pe.primary) : -1;
+        const chip = (pole, i) => `<span class="pot-pole${side === i ? ' is-on' : ''}">${UI.esc(Dialogue.poleLabel(pole))}</span>`;
+        const line = side >= 0 ? I18n.t('cd.imp.revealed', { pole: Dialogue.poleLabel(pe.primary) }) : (Dialogue.hintText(p) || '');
+        return `<div class="pot-card">
+            <div class="pot-card__head"><span class="pot-card__t"><i class="ti ti-eye"></i>${I18n.t(side >= 0 ? 'cd.imp.character' : 'cd.imp.first')}</span></div>
+            <div class="pot-axis">${chip(poles[0], 0)}<span class="pot-axis__track"><span class="pot-axis__knob pot-axis__knob--${side < 0 ? 'mid' : side === 0 ? 'left' : 'right'}">${side >= 0 ? '<i class="ti ti-check"></i>' : '?'}</span></span>${chip(poles[1], 1)}</div>
+            <p class="pot-card__line">${UI.esc(line)}</p>
+            <p class="pot-card__cap">${UI.esc(I18n.t(side >= 0 ? 'cd.imp.pole.' + pe.primary : 'cd.imp.caption'))}</p>
+        </div>`;
     },
 
     // ---------------- Morale ----------------

@@ -485,8 +485,9 @@ for (const [n, p] of [[5, p5], [20, p20], [65, p65]]) {
     check(`${n} clients: there are weeks with no talk at all, never more than 3 in one, never more than 3 tokens stored`, p.zero > 0 && p.max <= 3 && p.tokMax <= 3.0001, p);
     check(`${n} clients: the run logged no errors`, p.errors.length === 0, p.errors);
 }
-// (about 0.5 a week since December 2026: real derbies only, and a 9.0 or a hat-trick for the spotlight)
-check('a big agency (65 clients) has a new talk about every other week, never more than the token rate', p65.perWeek >= 0.33 && p65.perWeek <= p65.cap + 0.02, p65.perWeek);
+// (about 0.3-0.5 a week since December 2026: real derbies only, a 9.0 or a hat-trick for the spotlight, rotation
+// players complaining less about big games. Ten runs on 20 December measured 0.29-0.47, hence the floor.)
+check('a big agency (65 clients) has a new talk about every other to every third week, never more than the token rate', p65.perWeek >= 0.25 && p65.perWeek <= p65.cap + 0.02, p65.perWeek);
 // Since 19 December 2026 there are fewer talks (no call-up talk for every summer tournament, and a giant's visit
 // only counts for a home side in the top 4). Measured over 6-14 runs: a mid-sized agency 0.14-0.23 a week before,
 // 0.07-0.20 since; a small one 4-9 talks in three seasons before, 1-10 since.

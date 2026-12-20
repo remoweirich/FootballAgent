@@ -1002,6 +1002,8 @@ I18n.register('nl', {
     'dlg2.scene.moment': "Carrièremoment",
     'dlg2.scene.comeback': "Rentree",
     'dlg2.scene.playson': "Nog een seizoen",
+    'dlg2.scene.postcard': "Ansichtkaart",
+    'dlg2.scene.coaching': "Trainersdiploma",
     'dlg2.scene.thanks': "Zijn cadeau",
     'dlg2.scene.freeagent': "Zonder club",
     'dlg2.scene.parting': "Afscheid",

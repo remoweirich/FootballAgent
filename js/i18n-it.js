@@ -1001,6 +1001,8 @@ I18n.register('it', {
     'dlg2.scene.moment': "Momento di carriera",
     'dlg2.scene.comeback': "Rientro",
     'dlg2.scene.playson': "Un’altra stagione",
+    'dlg2.scene.postcard': "Cartolina",
+    'dlg2.scene.coaching': "Patentino da allenatore",
     'dlg2.scene.thanks': "Il suo regalo",
     'dlg2.scene.freeagent': "Senza squadra",
     'dlg2.scene.parting': "Separazione",

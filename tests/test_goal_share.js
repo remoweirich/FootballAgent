@@ -59,7 +59,7 @@ check('a man filling a gap plays a place of the shape, and the goals go by that 
 const s = J(`var club = Clubs.allClubs.filter(function (c) { return c.country === 'England' && c.tier === 1; }).sort(function (a, b) { return Math.abs(a.reputation - 82) - Math.abs(b.reputation - 82); })[0];
     var opp = Clubs.allClubs.filter(function (c) { return c.division === club.division && c.id !== club.id; }).sort(function (a, b) { return Math.abs(a.reputation - (club.reputation - 6)) - Math.abs(b.reputation - (club.reputation - 6)); })[0];
     var p = GameState.players.filter(function (x) { return x.clubId === club.id && /ST|LW|RW|CAM/.test(x.position) && !x.agentId; }).sort(function (a, b) { return b.ability - a.ability; })[0];
-    Agency.signPlayer(p, 8, 8, 4); p.squadRole = 'key'; p.styleRole = null;
+    Agency.signPlayer(p, 8, 8, 4); p.squadRole = 'key'; p.styleRole = null; p.formTrait = 0; p._formVal = 0; p._formSeason = GameState.seasonStartYear;   // (ordinary form: this is about his rating)
     var per = function (ab) { p.ability = ab; __sqCacheWeek = -1; var g = 0, apps = 0;
         for (var i = 0; i < 2000; i++) { p.injury = null; p._suspended = 0; var r = League.playMatch(club.id, opp.id, club.division); var me = (r.homeAppear || []).find(function (x) { return x.p === p; }); if (me) { apps++; g += me.g; } }
         return g / Math.max(1, apps) * 38; };
@@ -69,6 +69,60 @@ check('same club, same role: a 95 now clearly outscores an 80 (at least 1.4 time
 
 // a national team the same way: the share is against the team's level (its reputation)
 check('national teams use it too', /goalShare\(p\.ability, rep\)/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js/intl-callups.js'), 'utf8')));
+
+// ---------------- form ----------------
+// his form class nudges his share: e^(GOAL_FORM x form); before form a dominant share above GOAL_SHARE.knee is
+// squeezed (not cut, so a 95 still outscores a 90), and form is what lifts the elite past it, up to GOAL_SHARE.ceiling.
+const f = J(`var mk = function (t) { return { formTrait: t, _formVal: 0, _formSeason: GameState.seasonStartYear }; };
+    var gen = mk(1.62), exc = mk(0.98), avg = mk(0), poor = mk(-0.3);
+    var share = function (w, a) { var s = 0; w.forEach(function (v) { s += v; }); return w.get(a) / (s + 2); };
+    var A = { p: gen }, B = { p: avg }, C = { p: avg }, base = function (x) { return x === A ? 10 : 1; };
+    var held = cappedWeights([A, B, C], base, 2), lifted = cappedWeights([A, B, C], base, 2, formShare), roof = cappedWeights([A, B, C], base, 2, function (q) { return q === gen ? 3 : 1; });
+    var even = cappedWeights([A, B, C], function () { return 1; }, 2);
+    return JSON.stringify({ gen: formShare(gen), exc: formShare(exc), avg: formShare(avg), poor: formShare(poor), knee: GOAL_SHARE.knee, squeeze: GOAL_SHARE.squeeze, ceiling: GOAL_SHARE.ceiling,
+        held: share(held, A), lifted: share(lifted, A), roof: share(roof, A), even: [even.get(A), even.get(B)] });`);
+check('form share: a generational player (+1.62) about 1.76, a consistently excellent one (+0.98) about 1.41, an average one 1, a poor season under 1',
+    Math.abs(f.gen - Math.exp(0.35 * 1.62)) < 1e-9 && Math.abs(f.exc - Math.exp(0.35 * 0.98)) < 1e-9 && f.avg === 1 && f.poor < 1, f);
+// (A weighs 10 against 4: 71% of the goals unsqueezed)
+check('before form a share above ' + Math.round(f.knee * 100) + '% is squeezed, not cut; nobody standing out is left as he is', Math.abs(f.held - (f.knee + (10 / 14 - f.knee) * f.squeeze)) < 1e-9 && f.even[0] === 1 && f.even[1] === 1, f);
+check('...form lifts the elite past it, never past ' + Math.round(f.ceiling * 100) + '%', f.lifted > f.held && f.lifted <= f.ceiling + 1e-9 && Math.abs(f.roof - f.ceiling) < 1e-9, f);
+check('the league, extra time and national teams all count it', (() => { const L = require('fs').readFileSync(require('path').join(__dirname, '..', 'js/league.js'), 'utf8'), I = require('fs').readFileSync(require('path').join(__dirname, '..', 'js/intl-callups.js'), 'utf8');
+    return /cappedWeights\(appear, wG, ghostG, formShare\)/.test(L) && (L.match(/formShare\(a\.p\)/g) || []).length >= 3 && /cappedWeights\(appear, wG, ghosts \* 0\.45 \* ghostAb, formOf\)/.test(I); })());
+
+// the same striker at the same club, only his form class changed
+const g = J(`var club = Clubs.getClubById('Aston Villa'), opp = Clubs.getClubById('Fulham'); club.seasonDelta = 0; opp.seasonDelta = 0;
+    var p = GameState.players.filter(function (x) { return x.clubId === club.id && /ST|LW|RW|CAM/.test(x.position) && !x.agentId; }).sort(function (a, b) { return (b.position === 'ST') - (a.position === 'ST') || b.ability - a.ability; })[0];
+    if (!p.agentId) Agency.signPlayer(p, 8, 8, 4); p.position = 'ST'; p.squadRole = 'key'; p.styleRole = null; p.ability = 90;
+    var per = function (t) { p.formTrait = t; p._formVal = 0; p._formSeason = GameState.seasonStartYear; __sqCacheWeek = -1; var g = 0, apps = 0;
+        for (var i = 0; i < 1500; i++) { p.injury = null; p._suspended = 0; var r = League.playMatch(club.id, opp.id, club.division); var me = (r.homeAppear || []).find(function (x) { return x.p === p; }); if (me) { apps++; g += me.g; } }
+        return g / Math.max(1, apps) * 38; };
+    return JSON.stringify({ normal: per(0), excellent: per(0.98), generational: per(1.62) });`);
+// (measured about 1.2 and 1.35 times over a season)
+check('a generational striker clearly outscores the same man in ordinary form, a consistently excellent one sits between', g.generational >= 1.2 * g.normal && g.excellent > g.normal && g.generational > g.excellent, g);
+
+// ---------------- what the elite do for their team ----------------
+// a generational or consistently excellent client in the starting XI lifts his team's goals or cuts what it
+// concedes, by the place he plays (League.FORM_IMPACT); two of them multiply
+const e = J(`var mk = function (t, pos) { return { formTrait: t, _formVal: 0, _formSeason: GameState.seasonStartYear, position: pos, ability: 70, agentId: 'me' }; };
+    var F = League.FORM_IMPACT, imp = function (list) { return League.formImpact(list); };
+    var gk = mk(1.62, 'GK'), cb = mk(1.62, 'CB'), cm = mk(0.98, 'CM'), st = mk(1.62, 'ST'), lw = mk(0.98, 'LW'), avg = mk(0.05, 'ST');
+    var near = function (a, b) { return Math.abs(a - b) < 1e-9; };
+    var cls = [PlayerGen.formClass(mk(1.62)), PlayerGen.formClass(mk(0.98)), PlayerGen.formClass(mk(0.09)), PlayerGen.formClass(mk(-0.09))];
+    var byPlace = near(imp([['ST', st]]).score, 1 + F.att.gen[0]) && imp([['ST', st]]).concede === 1 && near(imp([['LW', lw]]).score, 1 + F.att.exc[0])
+        && near(imp([['CM', cm]]).score, 1 + F.mid.exc[0]) && near(imp([['CM', cm]]).concede, 1 - F.mid.exc[1])
+        && near(imp([['CB', cb]]).concede, 1 - F.def.gen[1]) && imp([['CB', cb]]).score === 1 && near(imp([['GK', gk]]).concede, 1 - F.gk.gen[1]);
+    var both = near(imp([['GK', gk], ['CB', cb]]).concede, (1 - F.gk.gen[1]) * (1 - F.def.gen[1])), none = imp([['ST', avg]]);
+    Clubs.getClubById('Fulham').seasonDelta = 0; Clubs.getClubById('Arsenal').seasonDelta = 0;
+    var U = League.units('Fulham', [{ p: gk, full: true, pos: 'GK' }], 0), Usub = League.units('Fulham', [{ p: gk, full: false, pos: 'GK' }], 0);
+    var Unpc = League.units('Fulham', [{ p: { formTrait: 1.62, _formVal: 0, _formSeason: GameState.seasonStartYear, position: 'GK', ability: 70, agentId: null }, full: true, pos: 'GK' }], 0);
+    var V = League.units('Arsenal', null, 0), plain = Math.max(0.2, 1.3 + League.unitGap(V, U) / 22);
+    return JSON.stringify({ cls: cls, byPlace: byPlace, both: both, none: none, U: [U.score, U.concede], sub: Usub.concede, npc: Unpc.concede, against: near(League.lambda(V, U), plain * (1 - F.gk.gen[1])), own: near(League.lambda(U, V), Math.max(0.2, 1.3 + League.unitGap(U, V) / 22)) });`);
+check('the game tells the classes apart: generational, consistently excellent, everyone else', e.cls.join() === 'gen,exc,,' , e.cls);
+check('by the place he plays: striker and wingers score, midfielders both, defenders and the keeper defend', e.byPlace, e);
+check('two of them multiply; an ordinary player changes nothing', e.both && e.none.score === 1 && e.none.concede === 1, e);
+check('in a match: only a client in the starting XI counts, and it cuts what the other side scores, not his own side\'s goals', e.U[1] < 1 && e.sub === 1 && e.npc === 1 && e.against && e.own, e);
+check('national teams count their elite stars and starters the same way', (() => { const I = require('fs').readFileSync(require('path').join(__dirname, '..', 'js/intl-callups.js'), 'utf8'), N = require('fs').readFileSync(require('path').join(__dirname, '..', 'js/internationals.js'), 'utf8');
+    return /League\.formImpact\(list\.filter/.test(I) && /\* \(dx\.score \|\| 1\) \* \(dy\.concede \|\| 1\)/.test(N); })());
 
 console.log(failed ? '\nFAILED' : '\nAll goal-share checks passed.');
 process.exit(failed ? 1 : 0);

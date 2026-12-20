@@ -194,8 +194,9 @@ const PlayerGen = {
     // Temperament. Almost everyone sits near zero and swings season to season; a rare few simply
     // turn up, every year, and are remembered for it.
     //
-    //   ~1 in 100 of the very highest-potential players  a generational one: 8.0+ every season
-    //   ~1 in 40  of everyone                            consistently excellent: 7.5+ every season
+    //   ~1 in 200 of the very highest-potential players  a generational one: 8.0+ every season
+    //   ~1 in 65  of everyone                            consistently excellent: 7.5+ every season
+    //   (1 in 100 and 1 in 40 until December 2026: they also lift their team now, see League.FORM_IMPACT)
     //   the rest                                         a small bias either way
     //
     // The lifts look large next to a 7.00 average because the bar is "every season", not "on
@@ -206,12 +207,49 @@ const PlayerGen = {
     // also reads the trait: anything above 0.2 gets a quarter of the normal season-to-season
     // swing, so these players do not have off years — that IS the trait.
     GOAT_POTENTIAL: 85,        // only the top of the potential range can produce one
-    GOAT_CHANCE: 1 / 100,
-    WONDERBOY_CHANCE: 1 / 40,
+    GOAT_CHANCE: 1 / 200,
+    WONDERBOY_CHANCE: 1 / 65,
+    // Draw parity (makePlayer is re-dealt from the seed on every load): a generational roll takes one draw fewer
+    // than the others, and so did every draw under the old 1 in 100. Those that no longer make one are not
+    // given a fresh draw for the next question: the same draw, stretched back to 0..1, answers it.
+    GOAT_CHANCE_WAS: 1 / 100,
+    WONDERBOY_CHANCE_WAS: 1 / 40,
+    // Players who already exist keep what they were dealt: a save begun before the rarer odds (GameState.formOdds 1)
+    // deals its anonymous squads again on every load (regenerateBackgroundSquads), and does so with the old odds.
+    // Only players made from now on (new games, youth, regens) get the new ones.
+    _oddsV1: false,
     formTraitRoll(potential) {
-        if ((potential || 0) >= this.GOAT_POTENTIAL && Rng.next() < this.GOAT_CHANCE) return this.gauss(1.62, 0.05);
-        if (Rng.next() < this.WONDERBOY_CHANCE) return this.gauss(0.98, 0.05);
+        const goat = this._oddsV1 ? this.GOAT_CHANCE_WAS : this.GOAT_CHANCE, wonder = this._oddsV1 ? this.WONDERBOY_CHANCE_WAS : this.WONDERBOY_CHANCE;
+        if ((potential || 0) >= this.GOAT_POTENTIAL) {
+            const r = Rng.next();
+            if (r < goat) return this.gauss(1.62, 0.05);
+            if (r < this.GOAT_CHANCE_WAS) {
+                const u = (r - goat) / (this.GOAT_CHANCE_WAS - goat);
+                return u < wonder ? this.gauss(0.98, 0.05) : this.gauss(0, 0.09);
+            }
+        }
+        if (Rng.next() < wonder) return this.gauss(0.98, 0.05);
         return this.gauss(0, 0.09);
+    },
+    // A talent a scout finds (makeProspect) gets his class from his REAL potential, rolled once it is set: before,
+    // makePlayer rolled it against a throwaway youth potential, so a scout below about 75 never found a generational
+    // one and those found could have a real potential as low as 66. Generational: 1 in 65 of the finds with
+    // potential 85+; consistently excellent: 1 in 40 of every find (Jens, December 2026). The anonymous squads keep
+    // the per-world odds above.
+    PROSPECT_GOAT_CHANCE: 1 / 65,
+    PROSPECT_WONDER_CHANCE: 1 / 40,
+    prospectFormRoll(potential) {
+        if ((potential || 0) >= this.GOAT_POTENTIAL && Rng.next() < this.PROSPECT_GOAT_CHANCE) return this.gauss(1.62, 0.05);
+        if (Rng.next() < this.PROSPECT_WONDER_CHANCE) return this.gauss(0.98, 0.05);
+        return this.gauss(0, 0.09);
+    },
+    // the class his trait makes: 'gen' (generational, about +1.62), 'exc' (consistently excellent, about +0.98)
+    // or null (everyone else, within about 0.1 of zero)
+    formClass(p) {
+        if (!p) return null;
+        if (p.formTrait == null && typeof formBiasOf === 'function') formBiasOf(p);
+        const t = p.formTrait || 0;
+        return t >= 1.3 ? 'gen' : t >= 0.5 ? 'exc' : null;
     },
 
     makePlayer(club, { ability, age, position }) {
@@ -314,6 +352,7 @@ const PlayerGen = {
         if (opts.potential != null) pot = opts.potential;
         else pot = ability + 3 + Math.floor(Math.abs(this.gauss(0, 13)));
         p.potential = Math.max(ability, Math.min(99, pot));   // potential never below current ability
+        p.formTrait = this.prospectFormRoll(p.potential);    // (his real potential, see prospectFormRoll)
         p.squadRole = 'youth';
         p.sponsorIncome = 0;
         // a youth contract: well below a senior wage for his level, so a renewal or a promotion to the

@@ -725,6 +725,54 @@ button { font-family: inherit; }
 .dry__pole { padding: 1px 9px; border-radius: 999px; background: var(--accent-fill); color: var(--accent); font-weight: var(--weight-semibold); }
 .dry__line .ti { font-size: 13px; vertical-align: -2px; margin-right: 5px; color: var(--text-dim); }
 .dry__line--empty { color: var(--text-muted); }
+/* the potential tab (December 2026): byline, the scout's call, the ladder, the first impression */
+.pot-by { display: flex; align-items: center; gap: 12px; margin-bottom: var(--space-3); }
+.pot-by__av { width: 40px; height: 40px; flex: none; border-radius: 20px; background: var(--surface-raised); border: 1px solid var(--line-strong); display: flex; align-items: center; justify-content: center; font-size: var(--fs-md); font-weight: 600; color: var(--accent-text); }
+.pot-by__t { margin: 0; font-size: var(--fs-xl); font-weight: 700; }
+.pot-by__s { font-size: var(--fs-sm); color: var(--text-secondary); line-height: 1.4; margin-top: 2px; }
+.pot-call { border-radius: var(--radius-lg); padding: 14px; display: flex; flex-direction: column; gap: 8px; margin-bottom: var(--space-3); }
+.pot-call--gen { background: var(--gold-tint); border: 1px solid var(--gold-border); --call-ink: var(--gold); }
+.pot-call--exc { background: var(--accent-fill); border: 1px solid var(--accent-border); --call-ink: var(--accent-text-2); }
+.pot-call__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pot-call__kicker { font-size: var(--fs-xs); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--call-ink); display: flex; align-items: center; gap: 6px; }
+.pot-call__kicker .ti { font-size: 15px; }
+.pot-call__title { font-size: var(--fs-3xl); font-weight: 700; color: var(--call-ink); }
+.pot-call__quote { font-size: var(--fs-lg); line-height: 1.45; font-style: italic; color: var(--text); }
+.pot-call__foot { display: flex; align-items: flex-start; gap: 6px; font-size: var(--fs-sm); line-height: 1.4; color: var(--text-muted); }
+.pot-call__foot .ti { font-size: 14px; margin-top: 1px; flex: none; }
+.pot-call__foot--good { color: var(--state-good); } .pot-call__foot--mid { color: var(--state-mid); } .pot-call__foot--bad { color: var(--danger-text); }
+.pot-pill { font-size: var(--fs-sm); font-weight: 600; padding: 4px 10px; border-radius: var(--radius-pill); white-space: nowrap; border: 1px solid transparent; }
+.pot-pill--sure { background: var(--call-ink); color: var(--accent-ink); }
+.pot-pill--hunch { color: var(--call-ink); border-color: var(--call-ink); }
+.pot-pill--good { color: var(--state-good); border-color: var(--state-good); }
+.pot-pill--mid { color: var(--state-mid); border-color: var(--state-mid); }
+.pot-pill--bad { color: var(--danger-text); border-color: var(--danger-border); }
+.pot-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; margin-bottom: var(--space-3); }
+.pot-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pot-card__t { font-size: var(--fs-lg); font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.pot-card__t .ti { font-size: 16px; color: var(--text-secondary); }
+.pot-card__p { margin: 0; font-size: var(--fs-md); line-height: 1.5; color: var(--text-secondary); }
+.pot-card__line { margin: 0; font-size: var(--fs-lg); line-height: 1.45; color: var(--text); }
+.pot-card__cap { margin: 0; font-size: var(--fs-sm); color: var(--text-faint); }
+.pot-chip { font-size: var(--fs-sm); padding: 4px 10px; border-radius: var(--radius-pill); background: var(--accent-tint); border: 1px solid var(--accent-border); color: var(--accent-text); white-space: nowrap; }
+.pot-ladder { display: flex; flex-direction: column; gap: 3px; }
+.pot-rung { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 4px 8px; box-sizing: border-box; border-radius: var(--radius-sm); font-size: var(--fs-md); color: var(--text-faint); }
+.pot-rung__rail { width: 4px; height: 18px; flex: none; border-radius: 2px; background: var(--line-strong); }
+.pot-rung__t { flex: 1; min-width: 0; }
+.pot-rung__tag { font-size: var(--fs-xs); white-space: nowrap; }
+.pot-rung__tag .ceil { color: var(--state-good); } .pot-rung__tag .floor { color: var(--danger-text); }
+.pot-rung.is-in { background: var(--accent-fill); color: var(--text); }
+.pot-rung.is-in .pot-rung__rail { background: var(--accent-border); }
+.pot-rung.is-ceil .pot-rung__rail { background: var(--state-good); }
+.pot-rung.is-floor .pot-rung__rail { background: var(--danger); }
+.pot-axis { display: flex; align-items: center; gap: 10px; }
+.pot-pole { font-size: var(--fs-md); font-weight: 600; padding: 6px 12px; border-radius: var(--radius-pill); background: var(--surface-raised); border: 1px solid var(--line-strong); color: var(--text-secondary); white-space: nowrap; }
+.pot-pole.is-on { color: var(--state-good); border-color: var(--state-good); }
+.pot-axis__track { flex: 1; position: relative; height: 24px; }
+.pot-axis__track::before { content: ''; position: absolute; left: 0; right: 0; top: 11px; border-top: 2px dashed var(--line-strong); }
+.pot-axis__knob { position: absolute; top: 0; width: 24px; height: 24px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-size: var(--fs-md); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.pot-axis__knob--mid { left: calc(50% - 12px); } .pot-axis__knob--left { left: 0; background: var(--state-good); } .pot-axis__knob--right { right: 0; background: var(--state-good); }
+.pot-axis__knob .ti { font-size: 14px; }
 .dry__note { color: var(--text-muted); padding-left: 10px; border-left: 2px solid var(--line-strong); margin-top: 3px; }
 .keen-ask { margin-left: auto; padding: 3px 10px; font-size: var(--fs-sm); gap: 5px; }
 .keen-ask .ti { font-size: 14px; }

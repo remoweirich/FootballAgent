@@ -6910,6 +6910,638 @@ const DIALOGUE_DATA = {
    "choice": "modest",
    "personality": "any",
    "text": "Fair enough. I'll listen to my body. It talks louder than it used to."
+  },
+  {
+   "id": "M468",
+   "kind": "housewarming",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I've finally got the keys to a place of my own, {agent}. Housewarming this summer. You're coming, no excuses."
+  },
+  {
+   "id": "M469",
+   "kind": "housewarming",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "New house, still full of boxes. I'm having people over before the season starts. Will you come?"
+  },
+  {
+   "id": "M470",
+   "kind": "housewarming",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "Wait till you see the new place. Cinema room, pool, the lot. The housewarming will be a night to remember, and your name is on the list."
+  },
+  {
+   "id": "M471",
+   "kind": "housewarming",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "We've found a house that feels like home, {agent}. Just a small get-together to warm it up. It would mean a lot if you came."
+  },
+  {
+   "id": "M472",
+   "kind": "housewarming",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "The new place is ten minutes from the training ground. Best decision I've made. Come by for the housewarming."
+  },
+  {
+   "id": "M473",
+   "kind": "housewarming",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "The new contract bought me a house, so you're partly to thank. Come and see what your negotiating paid for."
+  },
+  {
+   "id": "M474",
+   "kind": "housewarming",
+   "beat": "reply",
+   "choice": "attend",
+   "personality": "any",
+   "text": "Great! Bring your appetite. My mum is doing the cooking."
+  },
+  {
+   "id": "M475",
+   "kind": "housewarming",
+   "beat": "reply",
+   "choice": "attend",
+   "personality": "showman",
+   "text": "Perfect. Dress nicely, there will be photographers."
+  },
+  {
+   "id": "M476",
+   "kind": "housewarming",
+   "beat": "reply",
+   "choice": "gift",
+   "personality": "any",
+   "text": "That's kind of you. It will get a place in the new house."
+  },
+  {
+   "id": "M477",
+   "kind": "housewarming",
+   "beat": "reply",
+   "choice": "decline",
+   "personality": "any",
+   "text": "Oh. Fine. Another time, once the boxes are gone."
+  },
+  {
+   "id": "M478",
+   "kind": "birthday30",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I turn thirty this year, {agent}. Thirty! I'm throwing a party this summer while everyone is off. Say you'll come."
+  },
+  {
+   "id": "M479",
+   "kind": "birthday30",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "The big three-oh is coming. I don't feel old, but my knees disagree. Party this summer, and I want you there."
+  },
+  {
+   "id": "M480",
+   "kind": "birthday30",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "Thirty years of me. That needs a party people will talk about. DJ, fireworks, the works. Your name is on the guest list."
+  },
+  {
+   "id": "M481",
+   "kind": "birthday30",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "For my thirtieth I just want a dinner at home. Family, a few old friends, and you, {agent}."
+  },
+  {
+   "id": "M482",
+   "kind": "birthday30",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "Thirty! Everybody keeps joking about it. Well, I'll have the last laugh at my party. You'd better be there."
+  },
+  {
+   "id": "M483",
+   "kind": "birthday30",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I wasn't going to make a fuss about turning thirty, but my family insisted. A small party. Would you come?"
+  },
+  {
+   "id": "M484",
+   "kind": "birthday30",
+   "beat": "reply",
+   "choice": "attend",
+   "personality": "any",
+   "text": "Brilliant! Just don't mention my age in your speech."
+  },
+  {
+   "id": "M485",
+   "kind": "birthday30",
+   "beat": "reply",
+   "choice": "attend",
+   "personality": "homebody",
+   "text": "Good. My mum has already set a place for you."
+  },
+  {
+   "id": "M486",
+   "kind": "birthday30",
+   "beat": "reply",
+   "choice": "gift",
+   "personality": "any",
+   "text": "A present? You didn't have to. Thank you, {agent}."
+  },
+  {
+   "id": "M487",
+   "kind": "birthday30",
+   "beat": "reply",
+   "choice": "decline",
+   "personality": "any",
+   "text": "Right. You only turn thirty once, but okay."
+  },
+  {
+   "id": "M488",
+   "kind": "charity",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I'm organising a charity match this summer. Old team-mates, a few legends, all for a good cause. Will you come?"
+  },
+  {
+   "id": "M489",
+   "kind": "charity",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "We're playing a charity match for the children's hospital back home. It would be good to have you there."
+  },
+  {
+   "id": "M490",
+   "kind": "charity",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "Charity match, my team against the world. Full stadium, TV, the lot. And all for a good cause. Be there."
+  },
+  {
+   "id": "M491",
+   "kind": "charity",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I'm putting on a small charity match for a cause close to my heart. No cameras, I hope. Will you come?"
+  },
+  {
+   "id": "M492",
+   "kind": "charity",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "Some of the lads from my old clubs are playing a charity match with me. It feels right to have you there too."
+  },
+  {
+   "id": "M493",
+   "kind": "charity",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "The charity match is planned down to the minute. Kick-off, auction, dinner. All that's missing is you."
+  },
+  {
+   "id": "M494",
+   "kind": "charity",
+   "beat": "reply",
+   "choice": "attend",
+   "personality": "any",
+   "text": "Brilliant. Bring your wallet for the auction!"
+  },
+  {
+   "id": "M495",
+   "kind": "charity",
+   "beat": "reply",
+   "choice": "attend",
+   "personality": "humble",
+   "text": "Thank you. It means more than you know."
+  },
+  {
+   "id": "M496",
+   "kind": "charity",
+   "beat": "reply",
+   "choice": "gift",
+   "personality": "any",
+   "text": "A donation? That's very generous. It goes straight to the cause."
+  },
+  {
+   "id": "M497",
+   "kind": "charity",
+   "beat": "reply",
+   "choice": "decline",
+   "personality": "any",
+   "text": "Okay. The cause would have liked you there. So would I."
+  },
+  {
+   "id": "M498",
+   "kind": "camp",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I'm running a football camp for kids in my hometown this summer. Come and say hello. They'd love it."
+  },
+  {
+   "id": "M499",
+   "kind": "camp",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "A week of football with a hundred kids back home. My own camp, {agent}! Come and see it."
+  },
+  {
+   "id": "M500",
+   "kind": "camp",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "Back home, on the pitch where I started, I'm holding a camp for the kids. Will you come down for a day?"
+  },
+  {
+   "id": "M501",
+   "kind": "camp",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "Somebody gave me a chance when I was small. Now I'm running a camp for the kids back home. Will you come by?"
+  },
+  {
+   "id": "M502",
+   "kind": "camp",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "Drills, food, rest. At my camp I'm teaching the kids everything I wish I'd known at their age. Come and see."
+  },
+  {
+   "id": "M503",
+   "kind": "camp",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "My own football camp, with my name on the shirts. The kids go crazy for it. You have to see this."
+  },
+  {
+   "id": "M504",
+   "kind": "camp",
+   "beat": "reply",
+   "choice": "attend",
+   "personality": "any",
+   "text": "Great! Fair warning: they'll put you in goal."
+  },
+  {
+   "id": "M505",
+   "kind": "camp",
+   "beat": "reply",
+   "choice": "attend",
+   "personality": "homebody",
+   "text": "My first coach will be there too. You two will get on."
+  },
+  {
+   "id": "M506",
+   "kind": "camp",
+   "beat": "reply",
+   "choice": "gift",
+   "personality": "any",
+   "text": "That's kind. It will buy balls and shirts for the kids."
+  },
+  {
+   "id": "M507",
+   "kind": "camp",
+   "beat": "reply",
+   "choice": "decline",
+   "personality": "any",
+   "text": "Shame. The kids would have liked to meet you."
+  },
+  {
+   "id": "M508",
+   "kind": "restaurant",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I've opened a restaurant, {agent}! Opening night is this summer. The first table is yours."
+  },
+  {
+   "id": "M509",
+   "kind": "restaurant",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "My own restaurant. Good food, nothing fancy. We open this summer, and I want you at the opening."
+  },
+  {
+   "id": "M510",
+   "kind": "restaurant",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "Opening night at my restaurant. Famous faces, cameras, and my name on every menu. Of course your name is on the list."
+  },
+  {
+   "id": "M511",
+   "kind": "restaurant",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "I've put money into a restaurant. Good location, good chef, good margins. Come to the opening and taste the investment."
+  },
+  {
+   "id": "M512",
+   "kind": "restaurant",
+   "beat": "open",
+   "choice": "",
+   "personality": "homebody",
+   "text": "I've opened a little restaurant with my family's recipes. Like eating at my mum's. Come to the opening."
+  },
+  {
+   "id": "M513",
+   "kind": "restaurant",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "Everything I ate on my travels is on the menu of my new restaurant. Opening night is this summer. Come hungry."
+  },
+  {
+   "id": "M514",
+   "kind": "restaurant",
+   "beat": "reply",
+   "choice": "attend",
+   "personality": "any",
+   "text": "Great! The chef knows you're a VIP."
+  },
+  {
+   "id": "M515",
+   "kind": "restaurant",
+   "beat": "reply",
+   "choice": "attend",
+   "personality": "mercenary",
+   "text": "Good. And tell your friends. Word of mouth pays the bills."
+  },
+  {
+   "id": "M516",
+   "kind": "restaurant",
+   "beat": "reply",
+   "choice": "gift",
+   "personality": "any",
+   "text": "Thank you. It's going on the wall behind the bar."
+  },
+  {
+   "id": "M517",
+   "kind": "restaurant",
+   "beat": "reply",
+   "choice": "decline",
+   "personality": "any",
+   "text": "Okay. Your table stays empty, then."
+  },
+  {
+   "id": "M518",
+   "kind": "business",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I'm starting my own business this summer, {agent}. There's a launch party, and I want you there."
+  },
+  {
+   "id": "M519",
+   "kind": "business",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "It's official: I've started a company. Small for now. Come to the launch and tell me what you think."
+  },
+  {
+   "id": "M520",
+   "kind": "business",
+   "beat": "open",
+   "choice": "",
+   "personality": "mercenary",
+   "text": "My company launches this summer. Football doesn't last forever, the money has to keep coming. Come to the launch."
+  },
+  {
+   "id": "M521",
+   "kind": "business",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "I've been planning this business for two years. The launch is this summer. Your opinion matters to me, so come."
+  },
+  {
+   "id": "M522",
+   "kind": "business",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "My own brand, {agent}! Clothes, a logo, a launch party with a red carpet. You can't miss this."
+  },
+  {
+   "id": "M523",
+   "kind": "business",
+   "beat": "open",
+   "choice": "",
+   "personality": "adventurer",
+   "text": "I've put my money into something completely new. No idea if it works, and that's the fun. Come to the launch!"
+  },
+  {
+   "id": "M524",
+   "kind": "business",
+   "beat": "reply",
+   "choice": "attend",
+   "personality": "any",
+   "text": "Great. I'll introduce you to my business partners."
+  },
+  {
+   "id": "M525",
+   "kind": "business",
+   "beat": "reply",
+   "choice": "attend",
+   "personality": "mercenary",
+   "text": "Good. Maybe there's a deal in it for you too."
+  },
+  {
+   "id": "M526",
+   "kind": "business",
+   "beat": "reply",
+   "choice": "gift",
+   "personality": "any",
+   "text": "Kind of you. It will go in the new office."
+  },
+  {
+   "id": "M527",
+   "kind": "business",
+   "beat": "reply",
+   "choice": "decline",
+   "personality": "any",
+   "text": "Okay. Business before pleasure, I suppose."
+  },
+  {
+   "id": "M528",
+   "kind": "postcard",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "Greetings from the other side of the world! Mountains, no phone signal, and food I can't pronounce. I thought of you, {agent}."
+  },
+  {
+   "id": "M529",
+   "kind": "postcard",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "A postcard, the old-fashioned way. I'm on a beach nobody has heard of. Back for pre-season, I promise."
+  },
+  {
+   "id": "M530",
+   "kind": "postcard",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "Three weeks, four countries, one backpack. Just so you know I'm alive and happy. Speak soon."
+  },
+  {
+   "id": "M531",
+   "kind": "postcard",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I slept under the stars in the desert last night. Best summer of my life. Wish you were here, {agent}!"
+  },
+  {
+   "id": "M532",
+   "kind": "postcard",
+   "beat": "reply",
+   "choice": "cherish",
+   "personality": "any",
+   "text": "My postcard on your wall! Now you have to come along next time."
+  },
+  {
+   "id": "M533",
+   "kind": "postcard",
+   "beat": "reply",
+   "choice": "cherish",
+   "personality": "any",
+   "text": "Good. When I retire, I'll come and see the whole collection."
+  },
+  {
+   "id": "M534",
+   "kind": "postcard",
+   "beat": "reply",
+   "choice": "banter",
+   "personality": "any",
+   "text": "Ha! Somebody has to pay for my trips. Keep negotiating!"
+  },
+  {
+   "id": "M535",
+   "kind": "postcard",
+   "beat": "reply",
+   "choice": "banter",
+   "personality": "any",
+   "text": "Work? Come with me next summer and switch your phone off for once."
+  },
+  {
+   "id": "M536",
+   "kind": "coaching",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "Guess who just passed his first coaching badge? Me, {agent}. Back at school at my age!"
+  },
+  {
+   "id": "M537",
+   "kind": "coaching",
+   "beat": "open",
+   "choice": "",
+   "personality": "any",
+   "text": "I spent part of the summer on a coaching course. Badge passed! I'll need a job after football one day, right?"
+  },
+  {
+   "id": "M538",
+   "kind": "coaching",
+   "beat": "open",
+   "choice": "",
+   "personality": "professional",
+   "text": "First coaching badge, done. I've been planning my life after football for a while. This is step one."
+  },
+  {
+   "id": "M539",
+   "kind": "coaching",
+   "beat": "open",
+   "choice": "",
+   "personality": "loyal",
+   "text": "I've got my first coaching badge. My dream is to coach the youth team at {club} one day."
+  },
+  {
+   "id": "M540",
+   "kind": "coaching",
+   "beat": "open",
+   "choice": "",
+   "personality": "hothead",
+   "text": "I passed my coaching badge! The instructor said I talk too much on the touchline. Can you believe it?"
+  },
+  {
+   "id": "M541",
+   "kind": "coaching",
+   "beat": "open",
+   "choice": "",
+   "personality": "humble",
+   "text": "I passed my first coaching badge. I don't know if I'll be any good, but I'd like to give something back one day."
+  },
+  {
+   "id": "M542",
+   "kind": "coaching",
+   "beat": "open",
+   "choice": "",
+   "personality": "showman",
+   "text": "Coaching badge, passed with flying colours. Picture it: me on the touchline in a long coat. Iconic."
+  },
+  {
+   "id": "M543",
+   "kind": "coaching",
+   "beat": "reply",
+   "choice": "praise",
+   "personality": "any",
+   "text": "Ha! Maybe one day you'll negotiate my contract as a manager."
+  },
+  {
+   "id": "M544",
+   "kind": "coaching",
+   "beat": "reply",
+   "choice": "praise",
+   "personality": "any",
+   "text": "That's the plan. First the playing, then the dugout."
+  },
+  {
+   "id": "M545",
+   "kind": "coaching",
+   "beat": "reply",
+   "choice": "modest",
+   "personality": "any",
+   "text": "True. The badge can wait in a drawer for a few more years."
+  },
+  {
+   "id": "M546",
+   "kind": "coaching",
+   "beat": "reply",
+   "choice": "modest",
+   "personality": "any",
+   "text": "Agreed. I'm not hanging up my boots yet."
   }
  ],
  "opinion": [
@@ -7588,7 +8220,8 @@ const DIALOGUE_DATA = {
    "scene": "invite",
    "choice": "gift",
    "label": "Send a generous gift",
-   "hint": "You can't make it, but the thought arrives."
+   "hint": "You can't make it, but the thought arrives. Costs {cost}.",
+   "cost": "small"
   },
   {
    "id": "CH31",
@@ -8243,6 +8876,57 @@ const DIALOGUE_DATA = {
    "fit": {
     "professional": 1,
     "showman": -1,
+    "humble": 1,
+    "homebody": 1
+   }
+  },
+  {
+   "id": "CH87",
+   "scene": "postcard",
+   "choice": "cherish",
+   "label": "Pin it on the office wall",
+   "hint": "",
+   "fit": {
+    "humble": 1,
+    "homebody": 1,
+    "loyal": 1
+   }
+  },
+  {
+   "id": "CH88",
+   "scene": "postcard",
+   "choice": "banter",
+   "label": "Some of us have to work, you know",
+   "hint": "",
+   "fit": {
+    "hothead": 1,
+    "showman": 1,
+    "humble": -1,
+    "mercenary": 1
+   }
+  },
+  {
+   "id": "CH89",
+   "scene": "coaching",
+   "choice": "praise",
+   "label": "A manager in the making",
+   "hint": "Celebrate it with him.",
+   "fit": {
+    "professional": 1,
+    "showman": 1,
+    "humble": -1,
+    "loyal": 1
+   }
+  },
+  {
+   "id": "CH90",
+   "scene": "coaching",
+   "choice": "modest",
+   "label": "Plenty of playing left first",
+   "hint": "Good for him, but the boots stay on.",
+   "fit": {
+    "hothead": 1,
+    "professional": -1,
     "humble": 1,
     "homebody": 1
    }
@@ -9576,6 +10260,314 @@ const DIALOGUE_DATA = {
    "choice": "modest",
    "variant": 2,
    "text": "Good. No heroics. Look after yourself and enjoy every game."
+  },
+  {
+   "id": "S189",
+   "scene": "housewarming",
+   "choice": "attend",
+   "variant": 1,
+   "text": "A new home deserves a proper welcome. I'll be there, and I'm bringing a bottle."
+  },
+  {
+   "id": "S190",
+   "scene": "housewarming",
+   "choice": "gift",
+   "variant": 1,
+   "text": "I can't make it, but something for the new place is on its way."
+  },
+  {
+   "id": "S191",
+   "scene": "housewarming",
+   "choice": "decline",
+   "variant": 1,
+   "text": "I can't make it, I'm afraid. Enjoy the new place."
+  },
+  {
+   "id": "S192",
+   "scene": "birthday30",
+   "choice": "attend",
+   "variant": 1,
+   "text": "You only turn thirty once. I wouldn't miss it."
+  },
+  {
+   "id": "S193",
+   "scene": "birthday30",
+   "choice": "gift",
+   "variant": 1,
+   "text": "I can't be there, but a birthday present is on its way."
+  },
+  {
+   "id": "S194",
+   "scene": "birthday30",
+   "choice": "decline",
+   "variant": 1,
+   "text": "I'm sorry, I can't make it. Have a great birthday."
+  },
+  {
+   "id": "S195",
+   "scene": "charity",
+   "choice": "attend",
+   "variant": 1,
+   "text": "Count me in. A good cause and you on the pitch, I wouldn't miss it."
+  },
+  {
+   "id": "S196",
+   "scene": "charity",
+   "choice": "gift",
+   "variant": 1,
+   "text": "I can't make it, but let me send a donation for the cause."
+  },
+  {
+   "id": "S197",
+   "scene": "charity",
+   "choice": "decline",
+   "variant": 1,
+   "text": "I can't be there this time. I hope you raise a fortune."
+  },
+  {
+   "id": "S198",
+   "scene": "camp",
+   "choice": "attend",
+   "variant": 1,
+   "text": "A camp for the kids back home? I'll be there. I'll even go in goal."
+  },
+  {
+   "id": "S199",
+   "scene": "camp",
+   "choice": "gift",
+   "variant": 1,
+   "text": "I can't come, but let me pay for some kit for the kids."
+  },
+  {
+   "id": "S200",
+   "scene": "camp",
+   "choice": "decline",
+   "variant": 1,
+   "text": "I can't come down this time, I'm sorry. Have a great week with them."
+  },
+  {
+   "id": "S201",
+   "scene": "restaurant",
+   "choice": "attend",
+   "variant": 1,
+   "text": "Opening night? Save me a table. I'll be there."
+  },
+  {
+   "id": "S202",
+   "scene": "restaurant",
+   "choice": "gift",
+   "variant": 1,
+   "text": "I can't make the opening, but something for the restaurant is on its way."
+  },
+  {
+   "id": "S203",
+   "scene": "restaurant",
+   "choice": "decline",
+   "variant": 1,
+   "text": "I can't make it, I'm afraid. I hope it's full every night."
+  },
+  {
+   "id": "S204",
+   "scene": "business",
+   "choice": "attend",
+   "variant": 1,
+   "text": "Your own business? Congratulations. I'll be at the launch."
+  },
+  {
+   "id": "S205",
+   "scene": "business",
+   "choice": "gift",
+   "variant": 1,
+   "text": "I can't make the launch, but something for the new office is on its way."
+  },
+  {
+   "id": "S206",
+   "scene": "business",
+   "choice": "decline",
+   "variant": 1,
+   "text": "I can't make the launch, I'm sorry. Good luck with it."
+  },
+  {
+   "id": "S207",
+   "scene": "postcard",
+   "choice": "cherish",
+   "variant": 1,
+   "text": "It's going straight on the office wall. Enjoy every minute."
+  },
+  {
+   "id": "S208",
+   "scene": "postcard",
+   "choice": "banter",
+   "variant": 1,
+   "text": "Some of us have to work, you know! Send me another one from the next stop."
+  },
+  {
+   "id": "S209",
+   "scene": "coaching",
+   "choice": "praise",
+   "variant": 1,
+   "text": "A manager in the making! One day I'll negotiate your first contract in the dugout."
+  },
+  {
+   "id": "S210",
+   "scene": "coaching",
+   "choice": "modest",
+   "variant": 1,
+   "text": "Congratulations. Now put it in a drawer. You've got plenty of playing left first."
+  },
+  {
+   "id": "S211",
+   "scene": "housewarming",
+   "choice": "attend",
+   "variant": 2,
+   "text": "Count me in. I want the full tour of the new place."
+  },
+  {
+   "id": "S212",
+   "scene": "housewarming",
+   "choice": "gift",
+   "variant": 2,
+   "text": "I'm away that weekend, I'm sorry. A little present for the new place will find its way to you."
+  },
+  {
+   "id": "S213",
+   "scene": "housewarming",
+   "choice": "decline",
+   "variant": 2,
+   "text": "I'm sorry, I can't come. I'll see the house another time."
+  },
+  {
+   "id": "S214",
+   "scene": "birthday30",
+   "choice": "attend",
+   "variant": 2,
+   "text": "Thirty! I'll be there, and I'll try not to tell the old stories."
+  },
+  {
+   "id": "S215",
+   "scene": "birthday30",
+   "choice": "gift",
+   "variant": 2,
+   "text": "I'm sorry I'll miss it. Look out for a parcel on the day."
+  },
+  {
+   "id": "S216",
+   "scene": "birthday30",
+   "choice": "decline",
+   "variant": 2,
+   "text": "I can't be there, I'm afraid. Enjoy the party, all of you."
+  },
+  {
+   "id": "S217",
+   "scene": "charity",
+   "choice": "attend",
+   "variant": 2,
+   "text": "I'll be there. And I'll bid at the auction, I promise."
+  },
+  {
+   "id": "S218",
+   "scene": "charity",
+   "choice": "gift",
+   "variant": 2,
+   "text": "I can't come that day, but the cause gets a donation from the agency."
+  },
+  {
+   "id": "S219",
+   "scene": "charity",
+   "choice": "decline",
+   "variant": 2,
+   "text": "I can't make it, sorry. Good luck on the day."
+  },
+  {
+   "id": "S220",
+   "scene": "camp",
+   "choice": "attend",
+   "variant": 2,
+   "text": "I'll come down for a day. The kids can show me their tricks."
+  },
+  {
+   "id": "S221",
+   "scene": "camp",
+   "choice": "gift",
+   "variant": 2,
+   "text": "I can't come, but let me buy the balls for the week."
+  },
+  {
+   "id": "S222",
+   "scene": "camp",
+   "choice": "decline",
+   "variant": 2,
+   "text": "Not this time, I'm afraid. Tell the kids I said hello."
+  },
+  {
+   "id": "S223",
+   "scene": "restaurant",
+   "choice": "attend",
+   "variant": 2,
+   "text": "I'll be there, and I'm ordering the most expensive thing on the menu."
+  },
+  {
+   "id": "S224",
+   "scene": "restaurant",
+   "choice": "gift",
+   "variant": 2,
+   "text": "I'll miss the opening, I'm sorry. Something for the bar is on its way."
+  },
+  {
+   "id": "S225",
+   "scene": "restaurant",
+   "choice": "decline",
+   "variant": 2,
+   "text": "I can't make the opening. I'll come and eat there another time."
+  },
+  {
+   "id": "S226",
+   "scene": "business",
+   "choice": "attend",
+   "variant": 2,
+   "text": "I'll be at the launch. Show me the business plan."
+  },
+  {
+   "id": "S227",
+   "scene": "business",
+   "choice": "gift",
+   "variant": 2,
+   "text": "I can't be at the launch, I'm sorry. Something for the office will find its way to you."
+  },
+  {
+   "id": "S228",
+   "scene": "business",
+   "choice": "decline",
+   "variant": 2,
+   "text": "Not this time. I hope the launch goes well."
+  },
+  {
+   "id": "S229",
+   "scene": "postcard",
+   "choice": "cherish",
+   "variant": 2,
+   "text": "Got it. It's on my desk, where I can see it every day."
+  },
+  {
+   "id": "S230",
+   "scene": "postcard",
+   "choice": "banter",
+   "variant": 2,
+   "text": "Lucky you. I've got a pile of contracts here. Enjoy it for both of us."
+  },
+  {
+   "id": "S231",
+   "scene": "coaching",
+   "choice": "praise",
+   "variant": 2,
+   "text": "Brilliant. The touchline will suit you one day."
+  },
+  {
+   "id": "S232",
+   "scene": "coaching",
+   "choice": "modest",
+   "variant": 2,
+   "text": "Well done. But the pitch needs you a while longer."
   }
  ],
  "talkKinds": [

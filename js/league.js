@@ -288,8 +288,36 @@ const RATING_STANDOUT = 0.5;
 // his team's level he weighs twice an average team-mate, as far below half (December 2026). It was
 // 0.5 + ability / 100 whatever the team, so a 95 at an 82 club scored barely more than an 80 there. The
 // team-mates the save does not model play exactly at the team's level (weight 1).
-const GOAL_SHARE = { doubling: 15, min: 0.4, max: 1.8 };
+// knee / squeeze: before form, a share of his team's goals above `knee` (in expectation, in a game) is squeezed:
+// knee + (share - knee) x squeeze. The most dominant strikers in real football top out around 40-45%, and a star
+// in a weak side otherwise took two thirds of them. Squeezed, not cut: a hard 40% cut made a 90 and a 95 score
+// alike again. His form (formShare) then comes on top, so the elite go past it, up to `ceiling` for anyone.
+const GOAL_SHARE = { doubling: 15, min: 0.4, max: 1.8, knee: 0.35, squeeze: 0.5, ceiling: 0.55 };
+// one match's goal weights: `base` (everything but form), the dominant one squeezed, then his form on top, then
+// GOAL_SHARE.ceiling for anyone. `rest0`: the weight of the team-mates the save does not model.
+function cappedWeights(list, base, rest0, form) {
+    const w = new Map(list.map(a => [a, base(a)]));
+    const total = () => [...w.values()].reduce((s, v) => s + v, rest0 || 0);
+    let sum = total();
+    list.forEach(a => {
+        const v = w.get(a), rest = sum - v, s = v / (v + rest || 1);
+        if (s > GOAL_SHARE.knee) { const t = GOAL_SHARE.knee + (s - GOAL_SHARE.knee) * GOAL_SHARE.squeeze; w.set(a, rest * t / (1 - t)); }
+    });
+    if (form) {
+        list.forEach(a => w.set(a, w.get(a) * form(a.p)));
+        sum = total();
+        const k = GOAL_SHARE.ceiling / (1 - GOAL_SHARE.ceiling);
+        list.forEach(a => { const v = w.get(a), rest = sum - v; if (v > rest * k) w.set(a, rest * k); });
+    }
+    return w;
+}
 function goalShare(ability, level) { return Math.max(GOAL_SHARE.min, Math.min(GOAL_SHARE.max, Math.pow(2, ((ability || 50) - (level || 50)) / GOAL_SHARE.doubling))); }
+// His form nudges it too (December 2026): the temperament and this season's swing (formBiasOf) that already move
+// his ratings, e^(GOAL_FORM x form). A generational player (+1.62) takes about 1.76 times the share, a
+// consistently excellent one (+0.98) about 1.41, an ordinary season (+-0.3) +-10%. On top of goalShare's cap:
+// the elite are allowed past it.
+const GOAL_FORM = 0.35;
+function formShare(p) { return typeof formBiasOf === 'function' ? Math.exp(GOAL_FORM * formBiasOf(p)) : 1; }
 function teamLevel(clubId) {
     const c = typeof Clubs !== 'undefined' ? Clubs.getClubById(clubId) : null;
     if (c) return c.reputation + (c.seasonDelta || 0);
@@ -389,7 +417,11 @@ function regenerateBackgroundSquads() {
     // afterwards: the same background squads come back every load, and rebuilding them never shifts the
     // simulation's own sequence (a client's own matches roll the same whether or not you reloaded first).
     const seed = (typeof GameState !== 'undefined' && GameState.rngSeed) || 0x9E3779B9;
-    if (typeof Rng !== 'undefined' && Rng.withSeed) Rng.withSeed(seed, buildAll); else buildAll();
+    // a save begun before the rarer form classes deals them as it always did (PlayerGen._oddsV1)
+    const v1 = typeof GameState !== 'undefined' && GameState.formOdds === 1;
+    if (v1) PlayerGen._oddsV1 = true;
+    try { if (typeof Rng !== 'undefined' && Rng.withSeed) Rng.withSeed(seed, buildAll); else buildAll(); }
+    finally { PlayerGen._oddsV1 = false; }
     if (fresh.length) GameState.players.push(...fresh);
 }
 let __sqCache = null, __sqCacheWeek = -1;
@@ -793,8 +825,8 @@ const League = {
         const sBias = p => (typeof Scouting !== 'undefined' ? Scouting.styleBias(p) : { goal: 1, assist: 1 });
         const mult = p => p.agentId === 'me' ? 1.9 : 1;   // a final: the same nudge as the 90 minutes had
         let lvl = 50;   // the team's level (goalShare), set per side below
-        const wG = a => (posW[a.pos || a.p.position] ?? 0.3) * goalShare(a.p.ability, lvl) * sBias(a.p).goal * mult(a.p);
-        const wA = a => (posWA[a.pos || a.p.position] ?? 0.3) * goalShare(a.p.ability, lvl) * sBias(a.p).assist * mult(a.p);
+        const wG = a => (posW[a.pos || a.p.position] ?? 0.3) * goalShare(a.p.ability, lvl) * formShare(a.p) * sBias(a.p).goal * mult(a.p);
+        const wA = a => (posWA[a.pos || a.p.position] ?? 0.3) * goalShare(a.p.ability, lvl) * formShare(a.p) * sBias(a.p).assist * mult(a.p);
         const bucket = (a, clubId) => statBucket(a.p, year, clubId, a.p.onLoanAt === clubId, false, compId);
         const side = (clubId, appear, n, conceded90, concededEt) => {
             appear = appear || [];
@@ -2897,8 +2929,7 @@ const League = {
         // the line-ups first, then the units they make, then the goals (December 2026)
         const homeXI = this.pickLineup(homeId, compId, big), awayXI = this.pickLineup(awayId, compId, big);
         const UH = this.units(homeId, homeXI, homeAdv ? advSize : 0), UA = this.units(awayId, awayXI, 0);
-        const hg = this.goalsFrom(Math.max(0.2, 1.3 + this.unitGap(UH, UA) / 22));
-        const ag = this.goalsFrom(Math.max(0.2, 1.3 + this.unitGap(UA, UH) / 22));
+        const hg = this.goalsFrom(this.lambda(UH, UA)), ag = this.goalsFrom(this.lambda(UA, UH));
         const sh = UH.all, sa = UA.all;
         const homeAppear = this.assignStats(homeId, compId, hg, ag, big, homeXI || null);
         const awayAppear = this.assignStats(awayId, compId, ag, hg, big, awayXI || null);
@@ -2983,6 +3014,30 @@ const League = {
     // plays safe and scores less. SHEAR keeps that a mild effect (Jens's "shear" idea, toned down).
     UNIT_W: { att: 0.6, mid: 0.4 },
     SHEAR: 0.15,
+    // A generational or a consistently excellent client in the starting XI (PlayerGen.formClass) lifts his team
+    // beyond what his rating does (Jens, December 2026), by the place he plays: [goals scored up, goals conceded
+    // down]. Striker and wingers score, midfielders both, full-backs and centre-backs defend, the keeper most.
+    // Two of them multiply. Clients only, like the units: a club's own stars are in its reputation already.
+    FORM_IMPACT: {
+        att: { gen: [0.15, 0], exc: [0.06, 0] },
+        mid: { gen: [0.07, 0.07], exc: [0.03, 0.03] },
+        def: { gen: [0, 0.12], exc: [0, 0.05] },
+        gk:  { gen: [0, 0.20], exc: [0, 0.08] },
+    },
+    // what such players make of a team's goals: { score, concede } multipliers from [[place, player], ...]
+    formImpact(list) {
+        const out = { score: 1, concede: 1 };
+        if (typeof PlayerGen === 'undefined' || !PlayerGen.formClass) return out;
+        (list || []).forEach(([pos, p]) => {
+            const cls = PlayerGen.formClass(p), u = this.UNIT_OF[pos];
+            if (!cls || !u) return;
+            const f = this.FORM_IMPACT[pos === 'GK' ? 'gk' : u[0]][cls];
+            out.score *= 1 + f[0]; out.concede *= 1 - f[1];
+        });
+        return out;
+    },
+    // a team's expected goals against another: the units, then what the elite in either XI make of it
+    lambda(U, V) { return Math.max(0.2, 1.3 + this.unitGap(U, V) / 22) * (U.score || 1) * (V.concede || 1); },
     units(clubId, xi, adv) {
         const c = Clubs.getClubById(clubId), v = c ? null : findVirtualClub(clubId);
         const base = c ? c.reputation + (c.seasonDelta || 0) : (v ? v.reputation : 50);
@@ -2995,6 +3050,8 @@ const League = {
         const unit = k => Math.max(base, anchor + boost[k] / this.UNIT_SLOTS[k]) + (adv || 0);
         const U = { att: unit('att'), mid: unit('mid'), def: unit('def') };
         U.all = (U.att * 3 + U.mid * 3 + U.def * 6) / 12;   // one number for a tie-break
+        const fx = this.formImpact((xi || []).filter(a => a.full && a.p.agentId === 'me').map(a => [a.pos || a.p.position, a.p]));
+        U.score = fx.score; U.concede = fx.concede;
         return U;
     },
     // the expected goals of U against V (before the floor): see UNIT_W and SHEAR
@@ -3142,8 +3199,8 @@ const League = {
         // the team's goal/assist totals are unchanged.
         const clientMult = p => p.agentId === 'me' ? (bigMatch ? 1.9 : 1.35) : 1;
         const level = teamLevel(clubId);   // what he is measured against (goalShare)
-        const wG = a => (posW[a.pos || a.p.position] ?? 0.3) * goalShare(a.p.ability, level) * sBias(a.p).goal * clientMult(a.p);
-        const wA = a => (posWA[a.pos || a.p.position] ?? 0.3) * goalShare(a.p.ability, level) * sBias(a.p).assist * clientMult(a.p);
+        const wG = a => (posW[a.pos || a.p.position] ?? 0.3) * goalShare(a.p.ability, level) * sBias(a.p).goal * clientMult(a.p);   // (form: cappedWeights)
+        const wA = a => (posWA[a.pos || a.p.position] ?? 0.3) * goalShare(a.p.ability, level) * formShare(a.p) * sBias(a.p).assist * clientMult(a.p);
         // A club always fields eleven, but only the players this save actually models turn up in
         // `appear`. Whatever is missing from the XI still scores its share, so give the unmodelled
         // remainder its own weight in the draw. Without this, a club whose background squad has
@@ -3155,10 +3212,11 @@ const League = {
         const ghosts = Math.max(0, 11 - appear.length);
         const ghostG = ghosts * 0.45 * ghostAb;   // ~ the average outfielder's goal weight
         const ghostA = ghosts * 0.50 * ghostAb;   // ~ the average outfielder's assist weight
+        const gw = cappedWeights(appear, wG, ghostG, formShare);   // (once a match: the dominant one capped, then form on top)
         for (let i = 0; i < scored; i++) {
-            const total = appear.reduce((s, a) => s + wG(a), 0) + ghostG || 1;
+            const total = appear.reduce((s, a) => s + gw.get(a), 0) + ghostG || 1;
             let r = Rng.next() * total, pick = null;
-            for (const a of appear) { r -= wG(a); if (r <= 0) { pick = a; break; } }
+            for (const a of appear) { r -= gw.get(a); if (r <= 0) { pick = a; break; } }
             if (!pick) continue;   // an unmodelled team-mate scored — nothing to record
             pick.g += 1;
             if (Rng.next() < 0.7) {

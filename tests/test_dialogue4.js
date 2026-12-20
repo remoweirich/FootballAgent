@@ -127,7 +127,9 @@ check('invite: never queued while the family fact is undiscovered', runv(`
   GameState.agency.pendingScenes = [];
   P.facts.family.discovered = false; delete P._evWedding;
   for (let i = 0; i < 40; i++) Dialogue.onSeasonRollover();
-  const none = GameState.agency.pendingScenes.length === 0;
+  // (he may have other summer events: a birthday, a postcard... only the wedding must not come)
+  const queued = GameState.agency.pendingScenes.concat((GameState.agency.summerQueue || []).map(e => e.entry));
+  const none = !queued.some(e => e.type === 'invite');
   P.facts.family.discovered = true;
   return none;
 `));

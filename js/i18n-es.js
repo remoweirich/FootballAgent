@@ -995,6 +995,8 @@ I18n.register('es', {
     'dlg2.scene.moment': "Momento de carrera",
     'dlg2.scene.comeback': "Regreso",
     'dlg2.scene.playson': "Una temporada más",
+    'dlg2.scene.postcard': "Postal",
+    'dlg2.scene.coaching': "Título de entrenador",
     'dlg2.scene.thanks': "Su regalo",
     'dlg2.scene.freeagent': "Sin club",
     'dlg2.scene.parting': "Despedida",

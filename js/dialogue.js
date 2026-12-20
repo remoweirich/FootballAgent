@@ -1466,6 +1466,7 @@ const Dialogue = {
     weeklyMoments() {
         if (!GameState.agency) return;
         const year = GameState.seasonStartYear;
+        this._summerTick();               // the summer's events, one a week
         Agency.clients().forEach(p => {
             this._settleTick(p);          // settling-in abroad ticks down (Phase 4)
             this._moneyTick(p, year);     // rare off-field money trouble (Phase 4)
@@ -1689,8 +1690,8 @@ const Dialogue = {
             if (lbl) notes.push(this._t('dlg2.note.reveal', { pole: lbl }, 'That tells you something about him: {pole}.'));
         }
         let keys = entry.type === 'injury' ? ['there', 'flowers']
-            : entry.type === 'thanks' ? ['cherish', 'banter']
-            : entry.type === 'invite' ? ['attend', 'gift', 'decline']
+            : (entry.type === 'thanks' || entry.type === 'postcard') ? ['cherish', 'banter']
+            : this.isInvite(entry.type) ? ['attend', 'gift', 'decline']
             : parting ? ['wishwell', 'reconsider']
             : free ? ['reassure', 'honest']
             : request ? ['agree', 'decline']
@@ -1699,6 +1700,10 @@ const Dialogue = {
         const scene = this.momentScene(entry.type);
         if (scene === 'moment' || scene === 'spotlight') keys = keys.concat(this.extraChoices(p, scene, keys.length));   // a big day may be worth a cover
         const choices = keys.map(k => ({ key: k, ...this.choiceLabel(scene, k, p, this._choiceExtra(p, scene, k)) }));
+        // the summer invitations share the invitation's buttons, but what you say fits the occasion
+        // (Say sheet, scene = the kind: "housewarming:attend"); without such a line the invitation's own stays
+        if (entry.type !== 'invite' && this.isInvite(entry.type))
+            choices.forEach(c => { if (this._sayRows(entry.type + ':' + c.key).length) c.say = this.sayFor(entry.type + ':' + c.key, p, extra); });
         if (this.isTalk(entry.type) || entry.type === 'hattrick') { const ctx = this._talkContext(entry, p, extra); if (ctx) notes.unshift(ctx); }
         return { kind: 'moment', momentType: entry.type, playerId: p.id, extra, notes, open, choices };
     },
@@ -1771,7 +1776,7 @@ const Dialogue = {
     // which Choices-sheet scene a moment's buttons (and their fit) belong to
     momentScene(type) {
         return type === 'injury' || type === 'injuryagain' ? 'injury'
-            : type === 'thanks' ? 'thanks' : type === 'invite' ? 'invite' : (type === 'comeback' || type === 'playson') ? type
+            : type === 'thanks' ? 'thanks' : this.isInvite(type) ? 'invite' : (type === 'comeback' || type === 'playson' || type === 'postcard' || type === 'coaching') ? type
             : (type === 'parting' || type === 'partingother') ? 'parting'
             : (type === 'freeagent' || type === 'freeagentglad') ? 'freeagent'
             : (this.REQUESTS[type] || this.isTalk(type)) ? type : 'moment';
@@ -1801,8 +1806,13 @@ const Dialogue = {
     REPLY_KIND: { partingother: 'parting' },
     resolveMoment(p, scene, key, arg) {
         const kind = this.REPLY_KIND[scene.momentType] || scene.momentType;
-        const rows = DIALOGUE_DATA.moments.filter(r => r.beat === 'reply' && r.choice === key
+        let rows = DIALOGUE_DATA.moments.filter(r => r.beat === 'reply' && r.choice === key
             && (r.kind === kind || r.kind === 'any'));
+        // a summer event answers with its own replies (the shared career-moment ones talk of highlights and
+        // big days); an invitation without its own reply to this choice answers like any invitation
+        if (this.SUMMER.kinds[kind]) { const own = rows.filter(r => r.kind === kind); if (own.length) rows = own; }
+        if (!rows.length && this.isInvite(kind))
+            rows = DIALOGUE_DATA.moments.filter(r => r.beat === 'reply' && r.choice === key && r.kind === 'invite');
         let note = null, rx = null;
         const sceneKey = this.momentScene(scene.momentType);
         if (this.isTalk(sceneKey) && key !== 'cover') return this.resolveTalk(p, scene, key, arg);
@@ -1852,7 +1862,10 @@ const Dialogue = {
             p.morale.agent = Math.min(100, p.morale.agent + 3);
             note = this._t('dlg.note.weekend', { amt: UI.money(cost) }, 'A weekend well spent (−€{amt}).');
         } else if (key === 'gift') {
-            const cost = Agency.giftCost('small', p);
+            // the price is on the button (Choices sheet: cost = small, 1.5 x his weekly wage), and like the
+            // weekend it has to be affordable
+            const cost = this.choiceCost(p, 'invite', 'gift') || Agency.giftCost('small', p);
+            if (GameState.agency.balance < cost) return { ok: false, message: I18n.t('dlg.notEnough', { amt: UI.money(cost) }) };
             GameState.agency.balance -= cost;
             GameState.addFinance('Gifts & relationships', -cost);
             this.addBond(p, 1);
@@ -2446,12 +2459,82 @@ const Dialogue = {
         GameState.addLog(I18n.t('dlg.tip.log', { name: p.name }), 'morale');
         return true;
     },
-    // Season-rollover social calendar: wedding/christening invitations (Confidant+).
+    // ---- the summer calendar (December 2026) ----
+    // Each kind of summer event at most once a summer and at most SUMMER.max in all, one per client: five
+    // christenings in one summer read as one long repeat. They arrive one a week from the first week of the
+    // season (summerQueue). Whoever is not picked can come up in a later summer: nothing is marked for him.
+    // Per kind: bond = the closeness he needs (50 Confidant, 25 Trusted); chance = per eligible client and
+    // summer, or the highest of `poles` he has (primary or secondary). Wedding and christening keep their
+    // own rule (a discovered partner or kids, 25%). Once in a career unless said otherwise.
+    SUMMER: {
+        max: 4,
+        kinds: {
+            housewarming: { bond: 50, chance: 0.4, withinWeeks: 56, raise: 1.3 },   // a move or a 30% raise in the last year; once per club
+            birthday30: { bond: 50, chance: 0.6, age: 29 },                         // he turns thirty this season
+            charity: { bond: 25, minAge: 24, chance: 0.03, poles: { showman: 0.10, humble: 0.10 } },
+            camp: { bond: 25, minAge: 24, chance: 0.04, poles: { homebody: 0.08, humble: 0.08, loyal: 0.08 } },
+            restaurant: { bond: 25, minAge: 26, chance: 0.02, poles: { showman: 0.07, mercenary: 0.07, adventurer: 0.05 } },
+            business: { bond: 25, minAge: 26, chance: 0.02, poles: { mercenary: 0.07, professional: 0.07, showman: 0.05 } },
+            postcard: { bond: 50, chance: 0.35, only: 'adventurer', gap: 2 },       // from his holiday; not two summers running
+            coaching: { bond: 25, minAge: 30, chance: 0.10, poles: { professional: 0.25 } },
+        },
+    },
+    // the moments that are invitations (attend / gift / decline); 'invite' itself is the wedding or christening
+    INVITE_KINDS: ['invite', 'housewarming', 'birthday30', 'charity', 'camp', 'restaurant', 'business'],
+    isInvite(type) { return this.INVITE_KINDS.includes(type); },
+    _summerOk(p, kind, year, bond) {
+        const S = this.SUMMER.kinds[kind], ev = p._ev || {};
+        if (bond < S.bond) return false;
+        if (kind === 'housewarming') return !!p.clubId && ev.housewarming !== p.clubId && this._newHome(p, S);
+        if (kind === 'birthday30') return p.age === S.age && !ev.birthday30;
+        if (kind === 'postcard') return this.hasTrait(p, S.only) && !(ev.postcard != null && year - ev.postcard < S.gap);
+        return !ev[kind] && (p.age || 0) >= (S.minAge || 0);
+    },
+    // a reason to buy a house: he joined his club, or his wage rose by S.raise or more, in the last S.withinWeeks
+    _newHome(p, S) {
+        const now = GameState.absWeek(), h = p.history || {}, fees = h.fees || [], last = fees[fees.length - 1];
+        if (last && last.toId === p.clubId && now - last.t <= S.withinWeeks) return true;
+        const w = h.wage || [];
+        for (let i = w.length - 1; i > 0 && now - w[i].t <= S.withinWeeks; i--)
+            if (w[i - 1].value > 0 && w[i].value >= w[i - 1].value * S.raise) return true;
+        return false;
+    },
+    _summerChance(p, S) {
+        let c = S.chance || 0;
+        for (const pole of Object.keys(S.poles || {})) if (this.hasTrait(p, pole)) c = Math.max(c, S.poles[pole]);
+        return c;
+    },
+    // cands: kind -> eligible clients. Picks the kinds at random, one client each, no client twice.
+    _planSummer(cands, year) {
+        const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Rng.next() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+        const used = new Set(), plan = [];
+        for (const k of shuffle(Object.keys(cands))) {
+            if (plan.length >= this.SUMMER.max) break;
+            const p = shuffle(cands[k].slice()).find(c => !used.has(c.id));
+            if (p) { used.add(p.id); plan.push([k, p]); }
+        }
+        const now = GameState.absWeek(), q = GameState.agency.summerQueue = [];
+        plan.forEach(([k, p], i) => {
+            let entry;
+            if (k === 'wedding') { p._evWedding = true; entry = { type: 'invite', playerId: p.id, occasion: 'my wedding' }; }
+            else if (k === 'christening') { p._evChristening = true; entry = { type: 'invite', playerId: p.id, occasion: "the little one's christening" }; }
+            else { (p._ev = p._ev || {})[k] = k === 'housewarming' ? p.clubId : year; entry = { type: k, playerId: p.id }; }
+            if (i === 0) this.queueMoment(entry); else q.push({ due: now + i, entry });
+        });
+    },
+    // one a week (weeklyMoments): the next summer event that is due, if he is still your client
+    _summerTick() {
+        const q = GameState.agency && GameState.agency.summerQueue;
+        if (!q || !q.length) return;
+        const i = q.findIndex(e => e.due <= GameState.absWeek());
+        if (i < 0) return;
+        const e = q.splice(i, 1)[0], p = GameState.getPlayer(e.entry.playerId);
+        if (p && p.agentId === 'me' && !p.archived) this.queueMoment(e.entry);
+    },
+    // Season-rollover social calendar: the summer events above, and the restless talk.
     onSeasonRollover() {
         const year = GameState.seasonStartYear;   // already the NEW season by this point
-        // Each kind of summer event at most once a summer (December 2026): five christenings in one summer read
-        // as one long repeat. The ones not picked can come up in a later summer (nothing is marked for them).
-        const itchy = [], weddings = [], christenings = [];
+        const itchy = [], cands = {}, add = (k, p) => (cands[k] = cands[k] || []).push(p);
         Agency.clients().forEach(p => {
             const bond = this.bondOf(p);
             const f = this.ensureFacts(p);
@@ -2464,9 +2547,11 @@ const Dialogue = {
                 GameState.addMail({ playerId: p.id, kind: 'news', cat: 'general', subject: I18n.t('dlg.adv.expiredSubj', { name: p.name }), body: I18n.t('dlg.adv.expiredBody', { name: p.name }), ttl: 6 });
             }
             if (bond >= 50 && f.family.discovered) {
-                if (f.family.status === 'partner' && !p._evWedding && Rng.next() < 0.25) weddings.push(p);
-                else if (f.family.status === 'kids' && !p._evChristening && Rng.next() < 0.25) christenings.push(p);
+                if (f.family.status === 'partner' && !p._evWedding && Rng.next() < 0.25) add('wedding', p);
+                else if (f.family.status === 'kids' && !p._evChristening && Rng.next() < 0.25) add('christening', p);
             }
+            for (const k of Object.keys(this.SUMMER.kinds))
+                if (this._summerOk(p, k, year, bond) && Rng.next() < this._summerChance(p, this.SUMMER.kinds[k])) add(k, p);
             // family life moves on over the years: single → partner → kids. A change re-opens the topic
             // (discovered reset), so a yearly check-in can catch it (D6). Rolled AFTER this year's social
             // events so it only affects future seasons — this year's status is what triggers them.
@@ -2475,11 +2560,7 @@ const Dialogue = {
                 else if (f.family.status === 'partner' && Rng.next() < 0.14) { f.family.status = 'kids'; f.family.discovered = false; }
             }
         });
-        const pick = list => list.length ? list[Math.floor(Rng.next() * list.length)] : null;
-        const w = pick(weddings);
-        if (w) { w._evWedding = true; this.queueMoment({ type: 'invite', playerId: w.id, occasion: 'my wedding' }); }
-        const c = pick(christenings);
-        if (c) { c._evChristening = true; this.queueMoment({ type: 'invite', playerId: c.id, occasion: "the little one's christening" }); }
+        this._planSummer(cands, year);
         // restless after three seasons at one club: one such talk a summer, not one per long-serving client
         for (let i = itchy.length - 1; i > 0; i--) { const j = Math.floor(Rng.next() * (i + 1)); [itchy[i], itchy[j]] = [itchy[j], itchy[i]]; }
         for (const p of itchy) if (this.proposeTalk(p, 'itchy')) break;

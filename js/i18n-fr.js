@@ -998,6 +998,8 @@ I18n.register('fr', {
     'dlg2.scene.moment': "Moment de carrière",
     'dlg2.scene.comeback': "Retour",
     'dlg2.scene.playson': "Encore une saison",
+    'dlg2.scene.postcard': "Carte postale",
+    'dlg2.scene.coaching': "Diplôme d'entraîneur",
     'dlg2.scene.thanks': "Son cadeau",
     'dlg2.scene.freeagent': "Sans club",
     'dlg2.scene.parting': "Séparation",

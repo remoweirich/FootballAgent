@@ -265,8 +265,8 @@ seed-noise band so a real change can be told from luck.
 
 | | chance | lift | result |
 |---|---|---|---|
-| generational | 1 in 100 of players with potential >= 85 (~1 in 1,100 overall) | +1.62 | mean 8.59, **99% of careers 8.0+ every season** |
-| consistently excellent | 1 in 40 of anyone | +0.98 | mean 7.94, **92% of careers 7.5+ every season** |
+| generational | 1 in 200 of players with potential >= 85 (~1 in 2,200 overall; 1 in 100 until December 2026) | +1.62 | mean 8.59, **99% of careers 8.0+ every season** |
+| consistently excellent | 1 in 65 of anyone (1 in 40 until December 2026) | +0.98 | mean 7.94, **92% of careers 7.5+ every season** |
 | everyone else | — | ~0 | mean 7.04, 11% of seasons reach 7.5, never a whole career |
 
 The lifts look large against a 7.00 average because the bar is "every season", not "on average":

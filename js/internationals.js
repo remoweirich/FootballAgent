@@ -243,7 +243,7 @@ const Internationals = {
         const gap = Math.max(-C.STRENGTH_GAP_CAP, Math.min(C.STRENGTH_GAP_CAP, (sh - sa) * (C.STRENGTH_SPREAD || 1)));
         sh = mid + gap / 2; sa = mid - gap / 2;
         const DH = units ? this._unitsOf(h) : null, DA = units ? this._unitsOf(a) : null;
-        const goals = (x, y, dx, dy) => dx ? League.goalsFrom(Math.max(0.2, 1.3 + ((x - y) + League.unitGap(dx, dy)) / 22)) : League.scoreGoals(x, y);
+        const goals = (x, y, dx, dy) => dx ? League.goalsFrom(Math.max(0.2, 1.3 + ((x - y) + League.unitGap(dx, dy)) / 22) * (dx.score || 1) * (dy.concede || 1)) : League.scoreGoals(x, y);
         const fx = { h, a, hg: goals(sh, sa, DH, DA), ag: goals(sa, sh, DA, DH), w: o.week, s: o.slot || 'A' };
         if (o.neutral) {
             // a tournament host is at home in its own tournament: the venue is neutral only for the others

@@ -149,6 +149,7 @@ const GameState = {
         // it rides along in every save (see save/load) and also anchors background-squad regen.
         this.rngSeed = (Date.now() >>> 0) || 1;
         Rng.seed(this.rngSeed);
+        this.formOdds = 2;   // the rarer generational / consistently excellent odds (PlayerGen.formTraitRoll)
         // A new game is a new game: no prior save may bleed into it. Rebuild the club pyramid to its
         // day-one static layout (reputation/anchorRep/division/form all reset), and clear every
         // per-save trace — competition & club history, European best-runs, last-season report,
@@ -267,6 +268,7 @@ const GameState = {
             namedClean: !!this.namedClean,    // true = this exact state is backed up to a named slot
             savedAt: Date.now(),              // when this snapshot was taken (shown in the Load list)
             rngSeed: this.rngSeed,            // this game's fixed seed (anchors background-squad regen)
+            formOdds: this.formOdds || 1,     // 1 = begun before the rarer form classes: its squads are dealt with the old odds
             rngState: Rng.getState(),         // live stream position, so a reload keeps rolling from here
             databaseId: this.databaseId || null, // customization database to re-overlay on load (see _hydrateDatabase)
             clubLogos: this.clubLogos || null,   // mid-save logo additions (Settings > Import logos)
@@ -412,6 +414,7 @@ const GameState = {
             // position) is preferred; without it we reseed from rngSeed.
             this.rngSeed = (d.rngSeed != null ? d.rngSeed : ((d.seasonStartYear || 2025) * 52 + (d.week || 1))) >>> 0 || 1;
             Rng.setState(d.rngState != null ? d.rngState : this.rngSeed);
+            this.formOdds = d.formOdds || 1;   // (no field: a save from before the rarer odds)
             this._runMigrations(d);
             this._applyClubNames();   // overlay mid-save name additions (Settings > Import names — e.g. real-names pack)
             this._applyCompNames();   // overlay mid-save competition-name additions (real-names pack), on top of any db overlay

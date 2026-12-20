@@ -103,19 +103,41 @@ check('3: signing a new contract auto-rejects open transfer offers', run(`
 check('4: morale can add at most +0.1 to a rating (penalty side untouched)', run(`
   return moraleRatingMod(100) <= 0.1001 && moraleRatingMod(85) <= 0.1001 && moraleRatingMod(0) <= -0.29;
 `));
-// Two rarities now, not one. ~1 in 40 of ANY player is consistently excellent (7.5+ every
-// season); ~1 in 100 of the very highest-potential players is generational (8.0+ every season).
-// Both share the low-swing branch of formBiasOf, which is what makes "every season" true.
-check('4: ~1 player in 40 is consistently excellent', run(`
+// Two rarities now, not one. ~1 in 65 of ANY player is consistently excellent (7.5+ every
+// season); ~1 in 200 of the very highest-potential players is generational (8.0+ every season).
+// (1 in 40 and 1 in 100 until December 2026.) Both share the low-swing branch of formBiasOf,
+// which is what makes "every season" true.
+check('4: ~1 player in 65 is consistently excellent', run(`
   let n=0; for (let i=0;i<40000;i++) if (PlayerGen.formTraitRoll(50) > 0.2) n++;
   const rate = n/40000;
-  return rate > 1/60 && rate < 1/28;
+  return rate > 1/85 && rate < 1/50;
+`));
+check('4: ...the same among the highest potentials who are not generational', run(`
+  let n=0, m=0; for (let i=0;i<60000;i++) { const t = PlayerGen.formTraitRoll(95); if (t > 1.3) continue; m++; if (t > 0.2) n++; }
+  const rate = n/m;
+  return rate > 1/85 && rate < 1/50;
 `));
 check('4: the generational one needs the very highest potential, and is far rarer', run(`
   let low=0, high=0;
   for (let i=0;i<40000;i++) { if (PlayerGen.formTraitRoll(50) > 1.3) low++; if (PlayerGen.formTraitRoll(95) > 1.3) high++; }
-  // impossible below the potential gate, and ~1 in 100 above it
-  return low === 0 && high > 40000/160 && high < 40000/60;
+  // impossible below the potential gate, and ~1 in 200 above it
+  return low === 0 && high > 40000/300 && high < 40000/140;
+`));
+// the background squads are dealt from the seed on every load: each roll must take as many draws as the old
+// one did (1 in 100 / 1 in 40), whatever it now comes out as, or every club's squad changes after the update
+check('4: the form roll takes as many draws as before the rarer odds', run(`
+  const seq = []; for (let i = 0; i < 400; i++) seq.push(i < 4 ? [0.001, 0.004, 0.0099, 0.5][i] : ((i * 7919) % 1000) / 1000);
+  const old = (pot, next) => { if (pot >= 85 && next() < 1/100) { next(); next(); next(); return; } next(); next(); next(); next(); };
+  const real = Rng.next; let ok = true;
+  try {
+    [50, 85, 95].forEach(pot => seq.forEach((first, k) => {
+      const feed = [first, ((k * 31) % 100) / 100, 0.3, 0.6, 0.9, 0.2, 0.4];
+      let a = 0; Rng.next = () => feed[a++ % feed.length]; PlayerGen.formTraitRoll(pot);
+      let b = 0; const next = () => feed[b++ % feed.length]; old(pot, next);
+      if (a !== b) ok = false;
+    }));
+  } finally { Rng.next = real; }
+  return ok;
 `));
 check('4: form is drawn once per season, not per match', run(`
   const p = GameState.players.find(x=>x.agentId==="me");
