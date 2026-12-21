@@ -19,7 +19,7 @@ sb.window = sb;
 sb.Router = { register() {}, link: (a, b) => `#${a}/${encodeURIComponent(b).replace(/'/g, '%27')}`, refresh() {}, go() {}, sheet() {}, result() {}, closeSheet() {}, isFreshNav: false, isBackNav: false };
 vm.createContext(sb);
 for (const f of ENGINE) { const p = root + 'js/' + f; if (fs.existsSync(p)) vm.runInContext(fs.readFileSync(p, 'utf8'), sb, { filename: f }); }
-for (const f of ['i18n-en.js', 'shim.js', 'prefs.js', 'screen-leagues.js', 'screen-home.js', 'screen-clients.js', 'screen-club.js', 'screen-client-detail.js', 'screen-scout.js'])
+for (const f of ['i18n-en.js', 'shim.js', 'prefs.js', 'screen-leagues.js', 'screen-home.js', 'screen-clients.js', 'screen-club.js', 'screen-client-detail.js', 'screen-scout.js', 'screen-scouting.js'])
     vm.runInContext(fs.readFileSync(root + 'ui/js/' + f, 'utf8'), sb, { filename: f });
 const run = c => vm.runInContext('(function(){' + c + '})()', sb);
 let failed = false;
@@ -224,6 +224,34 @@ const roleGaps = (() => {
 })();
 check('every scouting role has its name and both descriptions in all 7 languages (the Raumdeuter showed its key)', roleGaps.length === 0, roleGaps.join(', '));
 check('...and the Raumdeuter reads as a name', run(`var p = { position: 'CAM', styleRole: 'Raumdeuter', report: { role: 'Raumdeuter', descIdx: 0 }, name: 'X' }; return Scouting.roleLabelFor(p);`) === 'Raumdeuter');
+
+// ---------------- 7. Scouting > Finds: the New filter, a 5-week tag, Clear all ----------------
+console.log('-- finds --');
+const fd = JSON.parse(run(`var aw = GameState.absWeek(), club = Clubs.allClubs[4], out = {};
+    GameState.players.forEach(function (p) { p.knownToAgent = false; });
+    var mk = function (ago, ab) { var p = PlayerGen.makeProspect(club, { ability: ab, age: 17 }); p.knownToAgent = true; p.discoveredVia = 'contact'; p.discoveredWeek = aw - ago; GameState.players.push(p); return p; };
+    var a = mk(0, 40), b = mk(4, 35), c = mk(5, 30);
+    out.isNew = [a, b, c].map(function (p) { return ScoutingScreen.isNewFind(p); });
+    ScoutingScreen.findsFilter = 'all'; var h = ScoutingScreen.finds();
+    out.tags = (h.match(new RegExp('>' + I18n.t('scouting.new') + '<', 'g')) || []).length;
+    out.chips = [h.indexOf(I18n.t('common.all') + ' <span class="cl-ct">3</span>') >= 0, h.indexOf(I18n.t('scouting.filter.new') + ' <span class="cl-ct">2</span>') >= 0];
+    out.allNames = [a, b, c].every(function (p) { return h.indexOf(UI.esc(p.name)) >= 0; });
+    ScoutingScreen.setFindsFilter('new'); h = ScoutingScreen.finds();
+    out.newOnly = h.indexOf(UI.esc(a.name)) >= 0 && h.indexOf(UI.esc(b.name)) >= 0 && h.indexOf(UI.esc(c.name)) < 0;
+    a.discoveredWeek = b.discoveredWeek = aw - 9; h = ScoutingScreen.finds();
+    out.emptyNew = h.indexOf(I18n.t('scouting.noNewSub', { n: 5 })) >= 0 && h.indexOf(I18n.t('scouting.clearAll')) >= 0;
+    var modal = ''; Router.modal = function (x) { modal = x; }; Router.closeModal = function () {};
+    ScoutingScreen.confirmClear(); out.confirm = modal.indexOf(I18n.t('scouting.clearBody', { n: 3 })) >= 0;
+    out.stillThere = ScoutingScreen.findsList().length;
+    ScoutingScreen.clearAll();
+    out.after = [ScoutingScreen.findsList().length, [a, b, c].every(function (p) { return p.dismissedTalent && !p.knownToAgent; }), ScoutingScreen.findsFilter];
+    out.emptyAll = ScoutingScreen.finds().indexOf(I18n.t('scouting.noFinds')) >= 0;
+    return JSON.stringify(out);`));
+check('a find is new for 5 weeks (0 and 4 weeks ago: new; 5: not), and the NEW tag follows', fd.isNew.join() === 'true,true,false' && fd.tags === 2, fd);
+check('Finds has All and New filters with counts; New shows only the last 5 weeks', fd.chips.join() === 'true,true' && fd.allNames && fd.newOnly, fd);
+check('...with nothing new it says so, and Clear all stays at hand', fd.emptyNew, fd);
+check('Clear all asks first (naming how many), and nothing goes until you confirm', fd.confirm && fd.stillThere === 3, fd);
+check('...then every find is cleared (the same as its x), back to All, and the empty list shows', fd.after.join() === '0,true,all' && fd.emptyAll, fd);
 
 check('no engine errors', errors.length === 0, JSON.stringify(errors.slice(0, 3)));
 process.exitCode = failed ? 1 : 0;

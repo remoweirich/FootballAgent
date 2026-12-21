@@ -37,13 +37,28 @@ const ScoutingScreen = {
     openLicence() { this.tab = 'licence'; Router.go('scouting'); },
 
     // ---------------- Finds (unsigned talent) ----------------
+    // Everyone you know of and have not signed or cleared, best first. A find is NEW for NEW_WEEKS
+    // weeks (it was 3): it carries the tag, and the New filter shows only those. Clear all empties the
+    // list after a confirmation; each card's x clears one, as before.
+    NEW_WEEKS: 5,
+    findsFilter: 'all',
+    findsList() { return GameState.players.filter(p => p.knownToAgent && p.agentId == null && !p.dismissedTalent && !p.archived && p.age <= 22).sort((a, b) => b.ability - a.ability); },
+    isNewFind(p) { return p.discoveredWeek != null && GameState.absWeek() - p.discoveredWeek < this.NEW_WEEKS; },
+    setFindsFilter(f) { this.findsFilter = f; this.renderSection(); },
     finds() {
-        const list = GameState.players.filter(p => p.knownToAgent && p.agentId == null && !p.dismissedTalent && !p.archived && p.age <= 22).sort((a, b) => b.ability - a.ability);
-        if (!list.length) return `<div class="empty"><div class="empty__icon"><i class="ti ti-file-text"></i></div><div class="empty__title">${I18n.t('scouting.noFinds')}</div><div class="empty__hint">${I18n.t('scouting.noFindsSub')}</div><button class="btn btn--accent-outline btn--sm empty__cta" onclick="ScoutingScreen.setTab('market')"><i class="ti ti-user-plus"></i>${I18n.t('scouting.hireScout')}</button></div>`;
-        return `<p class="hint" style="margin-bottom:var(--space-4)">${I18n.t('scouting.findsIntro')}</p>` +
-            list.map(p => {
+        const all = this.findsList();
+        if (!all.length) return `<div class="empty"><div class="empty__icon"><i class="ti ti-file-text"></i></div><div class="empty__title">${I18n.t('scouting.noFinds')}</div><div class="empty__hint">${I18n.t('scouting.noFindsSub')}</div><button class="btn btn--accent-outline btn--sm empty__cta" onclick="ScoutingScreen.setTab('market')"><i class="ti ti-user-plus"></i>${I18n.t('scouting.hireScout')}</button></div>`;
+        const fresh = all.filter(p => this.isNewFind(p));
+        if (this.findsFilter !== 'new') this.findsFilter = 'all';
+        const list = this.findsFilter === 'new' ? fresh : all;
+        const chip = (id, icon, label, n) => `<button class="cl-chip ${this.findsFilter === id ? 'cl-on' : ''}" onclick="ScoutingScreen.setFindsFilter('${id}')"><i class="ti ${icon}" style="font-size:13px"></i>${label} <span class="cl-ct">${n}</span></button>`;
+        const bar = `<div class="flex-row" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:var(--space-4)">
+                <div class="chip-row" style="margin:0">${chip('all', 'ti-users', I18n.t('common.all'), all.length)}${chip('new', 'ti-sparkles', I18n.t('scouting.filter.new'), fresh.length)}</div>
+                <button class="gbtn" style="flex:none" onclick="ScoutingScreen.confirmClear()"><i class="ti ti-trash"></i>${I18n.t('scouting.clearAll')}</button>
+            </div>`;
+        const rows = list.length ? list.map(p => {
                 const club = Clubs.getClubById(p.clubId);
-                const isNew = p.discoveredWeek != null && (GameState.absWeek() - p.discoveredWeek) < 3;
+                const isNew = this.isNewFind(p);
                 return `<a href="${Router.link('client', p.id)}" class="cl-card" style="display:block;position:relative">
                     <button onclick="event.preventDefault();event.stopPropagation();ScoutingScreen.remove('${p.id}')" style="position:absolute;top:8px;right:8px;background:none;border:0;color:var(--text-dim);font-size:var(--fs-xl);cursor:pointer;z-index:1" aria-label="${I18n.t('common.remove')}"><i class="ti ti-x"></i></button>
                     <div class="flex-row">
@@ -54,9 +69,28 @@ const ScoutingScreen = {
                         ${UI.abilityBadge(p.ability)}
                     </div>
                 </a>`;
-            }).join('');
+            }).join('')
+            : `<div class="empty"><div class="empty__icon"><i class="ti ti-sparkles"></i></div><div class="empty__title">${I18n.t('scouting.noNew')}</div><div class="empty__hint">${I18n.t('scouting.noNewSub', { n: this.NEW_WEEKS })}</div></div>`;
+        return `<p class="hint" style="margin-bottom:var(--space-4)">${I18n.t('scouting.findsIntro')}</p>` + bar + rows;
     },
     remove(id) { const p = GameState.getPlayer(id); if (p && p.agentId == null) { p.dismissedTalent = true; p.knownToAgent = false; GameState.save(); Router.refresh(); } },
+    // every find at once, whichever filter is on (the confirmation says how many)
+    confirmClear() {
+        const n = this.findsList().length; if (!n) return;
+        Router.modal(`<div data-back="close">
+            <h2 style="margin:0 0 var(--space-3);font-size:var(--fs-xl)">${I18n.t('scouting.clearTitle')}</h2>
+            <p style="color:var(--text-secondary);line-height:1.5;margin:0 0 var(--space-4)">${I18n.t('scouting.clearBody', { n })}</p>
+            <div style="display:flex;gap:var(--space-3)">
+                <button class="btn btn--ghost" style="flex:1" onclick="Router.closeModal()">${I18n.t('common.cancel')}</button>
+                <button class="btn btn--danger" style="flex:1" onclick="ScoutingScreen.clearAll()">${I18n.t('scouting.clearAll')}</button>
+            </div></div>`);
+    },
+    clearAll() {
+        Router.closeModal();
+        this.findsList().forEach(p => { p.dismissedTalent = true; p.knownToAgent = false; });
+        this.findsFilter = 'all';
+        GameState.save(); Router.refresh();
+    },
 
     // ---------------- Your scouts ----------------
     // One glanceable row per scout, tapping through to his card — the same shape as a client

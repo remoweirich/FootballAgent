@@ -240,6 +240,9 @@ check('the history button is the first thing on every competition, same place an
 // ---------------- 10. claiming at the limit ----------------
 console.log('-- 10. claiming at the limit --');
 const cl = J(`var LR = LeagueRecords, a = GameState.agency, lim = Agency.repLimit(), out = {}, s = LR.state(), p = Agency.clients()[0];
+    // a clean record book: the weeks played above can hand a client a real record in this league, which
+    // would still wait to be claimed and throw the counts below (this check failed now and then on that)
+    Object.keys(s.broken).forEach(function (id) { if (id.indexOf('PREM:') === 0) { delete s.broken[id]; delete s.collected[id]; } });
     var put = function (k) { s.broken['PREM:' + k] = { pid: p.id, name: p.name, v: 999, year: GameState.seasonStartYear }; delete s.collected['PREM:' + k]; };
     var go = function (rep, pre, keys) { keys.forEach(put); a.reputation = rep; a.prestige = pre; __sheet = ''; if (keys.length > 1) LeaguesScreen.collectAllRecords('PREM'); else LeaguesScreen.collectRecord('PREM', keys[0]); return [Math.round(a.reputation * 100) / 100 - lim, a.prestige, LR.claimable('PREM').length, __sheet ? 1 : 0].join(); };
     out.room = go(lim - 3, 5, ['goals']); out.top = go(lim, 4.3, ['goals']);
