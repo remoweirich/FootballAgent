@@ -43,16 +43,17 @@ check('below the limit nothing is blocked, so nothing turns into Prestige', fill
 // ---------------- shop ----------------
 const md = JSON.parse(run(`var a = GameState.agency; a.prestige = 5;
     var cl = [90, 80, 70, 60, 50, 40, 30, 20].map(function (ab) { return __client(ab); });
-    var weeks = cl.map(function (p) { return Agency.mediaDayWeeks(p); });
-    var rent = Upgrades.office().weekly, bal = a.balance;
+    cl.forEach(function (p, i) { p.wage = 20000 - i * 2000; p.sponsorIncome = i === 0 ? 3000 : 0; p.freeAgent = false; });
+    var vals = cl.map(function (p) { return Agency.mediaDayValue(p); });
+    var bal = a.balance;
     var bad = Agency.holdMediaDay([cl[0].id, cl[1].id]).ok;
+    var quote = Agency.mediaDayQuote([cl[0].id, cl[1].id, cl[2].id]).amount;
     var top = Agency.holdMediaDay([cl[0].id, cl[1].id, cl[2].id]);
-    var low = Agency.mediaDayQuote([cl[5].id, cl[6].id, cl[7].id]);
-    return JSON.stringify({ weeks: weeks, rent: rent, got: a.balance - bal, top: top, bad: bad, low: low, prestige: a.prestige, morale: cl[0].morale.agent, untouched: cl[3].morale.agent });`));
-check('media day: top 25% of your clients bring 2 weeks, top half 1, the rest 0.5', md.weeks.join() === '2,2,1,1,0.5,0.5,0.5,0.5', JSON.stringify(md.weeks));
-check('three top clients: capped at 4 weeks of rent, paid as media income; costs 2 prestige; needs exactly three',
-    md.top.ok && md.top.weeks === 4 && md.got === md.top.amount && md.top.amount === Math.round(4 * md.rent / 10) * 10 && md.prestige === 3 && md.bad === false, JSON.stringify(md));
-check('three bottom-half clients bring 1.5 weeks', md.low.weeks === 1.5, JSON.stringify(md.low));
+    return JSON.stringify({ vals: vals, quote: quote, got: a.balance - bal, top: top, bad: bad, prestige: a.prestige, morale: cl[0].morale.agent, untouched: cl[3].morale.agent });`));
+check('media day: each client brings 1.5 weeks of what he earns a week (wage + sponsor deals)',
+    md.vals.join() === [34500, 27000, 24000, 21000, 18000, 15000, 12000, 9000].join(), JSON.stringify(md.vals));
+check('three clients: the sum of their amounts, paid at once; costs 2 prestige; needs exactly three',
+    md.top.ok && md.top.amount === 85500 && md.quote === 85500 && md.got === 85500 && md.prestige === 3 && md.bad === false, JSON.stringify(md));
 check('each media-day client thinks 15 less of you; others are untouched', md.morale === 55 && md.untouched === 70, JSON.stringify(md));
 check('the media income is booked as its own finance line ("Media day")', run(`return (GameState.agency.ledger['Media day'] || 0) > 0;`));
 
@@ -89,16 +90,19 @@ check('instant report: 1 prestige; an assigned scout reports now (mail), his own
 
 // ---------------- kit sale ----------------
 const kit = JSON.parse(run(`var a = GameState.agency; a.prestige = 1; Agency.clients().forEach(function (q) { q.agentId = null; });
-    var cl = [90, 80, 70, 60, 50, 40, 30, 20].map(function (ab) { return __client(ab); });
-    var rent = Upgrades.office().weekly, vals = cl.map(function (p) { return Agency.kitSaleValue(p); });
+    var cl = [90, 80, 70].map(function (ab) { return __client(ab); });
+    cl[0].wage = 40000; cl[0].sponsorIncome = 5000; cl[1].wage = 12345; cl[1].sponsorIncome = 0;
+    cl[2].freeAgent = true; cl[2].clubId = null; cl[2].wage = 0; cl[2].sponsorIncome = 0;
+    var vals = cl.map(function (p) { return Agency.kitSaleValue(p); });
+    var nothing = Agency.holdKitSale(cl[2].id).ok, keptPrestige = a.prestige;
     var bal = a.balance, before = Agency.interestWeights(cl[0]).boost;
     var r = Agency.holdKitSale(cl[0].id);
     var after = Agency.interestWeights(cl[0]).boost, other = Agency.interestWeights(cl[1]).boost;
     var w0 = GameState.week, y0 = GameState.seasonStartYear; GameState.seasonStartYear += 1; GameState.week = w0 + 1; var expired = Agency.interestWeights(cl[0]).boost; GameState.seasonStartYear = y0; GameState.week = w0;
-    return JSON.stringify({ rent: rent, vals: vals, ok: r.ok, got: a.balance - bal, prestige: a.prestige, before: before, after: after, other: other, expired: expired, ledger: a.ledger['Kit sale'] || 0 });`));
-const wk = w => Math.round(w * kit.rent / 10) * 10;
-check('kit sale: top 25% of your clients bring 3 weeks of rent, top half 2, the rest 0.5 (paid as an amount)', kit.vals.join() === [3, 3, 2, 2, 0.5, 0.5, 0.5, 0.5].map(wk).join(), JSON.stringify(kit.vals));
-check('kit sale costs 1 prestige, pays at once and books a "Kit sale" line', kit.ok && kit.prestige === 0 && kit.got === wk(3) && kit.ledger === wk(3), JSON.stringify(kit));
+    return JSON.stringify({ vals: vals, nothing: nothing, keptPrestige: keptPrestige, ok: r.ok, got: a.balance - bal, prestige: a.prestige, before: before, after: after, other: other, expired: expired, ledger: a.ledger['Kit sale'] || 0 });`));
+check('kit sale: 2 weeks of what he earns a week (wage + sponsor deals), to the nearest 10', kit.vals.join() === '90000,24690,0', JSON.stringify(kit.vals));
+check('a free agent without sponsors has nothing to sell: refused, no prestige spent', kit.nothing === false && kit.keptPrestige === 1, JSON.stringify(kit));
+check('kit sale costs 1 prestige, pays at once and books a "Kit sale" line', kit.ok && kit.prestige === 0 && kit.got === 90000 && kit.ledger === 90000, JSON.stringify(kit));
 check('...and halves the bids for that player for 52 weeks (others untouched)', kit.after === kit.before * 0.5 && kit.other === kit.before && kit.expired === kit.before, JSON.stringify(kit));
 
 // ---------------- trophies give reputation ----------------

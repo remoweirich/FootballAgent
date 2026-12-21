@@ -576,20 +576,34 @@ const Dialogue = {
     // ---- pledges: a promise made in conversation, outside a formal complaint promise ----
     // 'raise': his wage 10% up within 26 weeks (a renewal or a move does it). Checked weekly.
     // 'move': a new club within a year (itchy feet). 'home': a club in his own country within a year (homesick).
+    // 'moveSoon': a new club right away (itchy feet, December 2026): by the end of the transfer window, the
+    // open one if it has SOON_MIN_WEEKS or more to run, else the next. Bolder, so a broken one costs more.
     PLEDGE: {
         raise: { rise: 0.10, weeks: 26, keptBond: 4, keptAgent: 6, brokenBond: -4, brokenAgent: -10 },
         move: { weeks: 52, keptBond: 4, keptAgent: 6, brokenBond: -4, brokenAgent: -10 },
+        moveSoon: { window: true, keptBond: 5, keptAgent: 8, brokenBond: -5, brokenAgent: -12 },
         home: { weeks: 52, keptBond: 5, keptAgent: 6, brokenBond: -4, brokenAgent: -10 },
+    },
+    SOON_MIN_WEEKS: 3,
+    // the last week of the window a 'moveSoon' pledge runs to (windows: weeks 1-6 and 28-33)
+    _soonDue() {
+        const y = GameState.seasonStartYear, w = GameState.week, aw = GameState.absWeek();
+        const ends = [y * 52 + 6, y * 52 + 33, (y + 1) * 52 + 6, (y + 1) * 52 + 33];
+        const open = typeof GameState.isTransferWindowOpen === 'function' ? GameState.isTransferWindowOpen(w) : ((w >= 1 && w <= 6) || (w >= 28 && w <= 33));
+        return ends.find(e => e >= aw && (!open || e - aw >= this.SOON_MIN_WEEKS)) || aw + 26;
     },
     makePledge(p, type) {
         if (p.pledge || !this.PLEDGE[type]) return false;
-        p.pledge = { type, wage: p.wage || 0, clubId: p.clubId || null, dueAbs: GameState.absWeek() + this.PLEDGE[type].weeks };
+        const P = this.PLEDGE[type];
+        p.pledge = { type, wage: p.wage || 0, clubId: p.clubId || null, dueAbs: P.window ? this._soonDue() : GameState.absWeek() + P.weeks };
         return true;
     },
+    // the chat's note on a pledge, and where to find it again (the notebook: Agency.openPromises)
+    _pledgeNote(text) { return text + ' ' + this._t('dlg2.note.pledgeWhere', null, 'It is listed under Clients › Promises.'); },
     _pledgeKept(p, g) {
         const P = this.PLEDGE[g.type], club = Clubs.getClubById(p.clubId);
         if (g.type === 'raise') return g.wage > 0 && (p.wage || 0) >= g.wage * (1 + P.rise) - 0.5;
-        if (g.type === 'move') return !!p.clubId && p.clubId !== g.clubId;
+        if (g.type === 'move' || g.type === 'moveSoon') return !!p.clubId && p.clubId !== g.clubId;
         if (g.type === 'home') return !!club && p.clubId !== g.clubId && club.country === ((p.facts && p.facts.home) || this._homeCountryOf(p));
         return false;
     },
@@ -711,7 +725,7 @@ const Dialogue = {
             this._usedProposal(p, choiceKey);
             if (choiceKey === 'trust') c.trustUsed = true;
             if (choiceKey === 'cover') { p._coverBoost = true; note = this._t('dlg2.note.cover', { amt: UI.money(cost) }, 'A cover story is booked (−€{amt}). His next sponsor offer will be worth more.'); }
-            if (choiceKey === 'numbers' && this.makePledge(p, 'raise')) note = this._t('dlg2.note.pledge', null, 'You have pledged him a 10% better wage within 26 weeks.');
+            if (choiceKey === 'numbers' && this.makePledge(p, 'raise')) note = this._pledgeNote(this._t('dlg2.note.pledge', null, 'You have pledged him a 10% better wage within 26 weeks.'));
         } else {
             return { ok: false, message: I18n.t('dlg.talk.unknownChoice') };
         }
@@ -1638,6 +1652,7 @@ const Dialogue = {
     buildMomentScene(entry) {
         const p = GameState.getPlayer(entry.playerId);
         if (!p || p.archived) return null;
+        if (entry.talk && !this._talkStillFits(p, entry)) return null;   // e.g. a money request after his pay was sorted
         const extra = {}, notes = [];
         if (entry.milestone) extra.milestone = entry.milestone;
         if (entry.clubId) extra.newclub = (Clubs.getClubById(entry.clubId) || {}).name || 'his new club';
@@ -1790,8 +1805,17 @@ const Dialogue = {
     _requestOk(p, kind) {
         if (!this.hasTrait(p, this.REQUESTS[kind].pole)) return false;
         if (kind === 'reqcover') { const u = p._propAbs && p._propAbs.cover; return !(u != null && GameState.absWeek() - u < this.PROPOSAL_COOLDOWN.cover); }
-        if (kind === 'reqmoney') return !p.pledge && !!p.clubId && !p.pendingTransfer && !(typeof Agency !== 'undefined' && Agency.isFreeAgent(p));
+        // asking for more money only when he is not happy with his pay: a wage bar in the good band (60+)
+        // never asks (Jens, Dec 2026: one came asking at 87/100)
+        if (kind === 'reqmoney') return !p.pledge && !!p.clubId && !p.pendingTransfer && !(typeof Agency !== 'undefined' && Agency.isFreeAgent(p))
+            && !!p.morale && p.morale.wage < (typeof MORALE !== 'undefined' ? MORALE.BAND_GOOD : 60);
         return true;
+    },
+    // A talk waits in the queue for up to TALKS.expireWeeks. One whose reason has gone in the meantime
+    // (his wage bar has recovered, say after a renewal) is dropped quietly: no chat, and no penalty
+    // for not having had it. Only the requests have a reason that can go.
+    _talkStillFits(p, e) {
+        return !(e && this.REQUESTS[e.type]) || (!!p && this._requestOk(p, e.type));
     },
     _requestTick(p) {
         const aw = GameState.absWeek();
@@ -1838,7 +1862,7 @@ const Dialogue = {
                 p._coverBoost = true; this._usedProposal(p, 'cover');
                 note = this._t('dlg2.note.cover', { amt: UI.money(cost) }, 'A cover story is booked (−€{amt}). His next sponsor offer will be worth more.');
             } else if (key === 'agree' && this.makePledge(p, 'raise')) {
-                note = this._t('dlg2.note.pledge', null, 'You have pledged him a 10% better wage within 26 weeks.');
+                note = this._pledgeNote(this._t('dlg2.note.pledge', null, 'You have pledged him a 10% better wage within 26 weeks.'));
             }
             rx = this.react(p, sceneKey, key);
             this._applyReaction(p, rx.reaction);
@@ -2038,6 +2062,7 @@ const Dialogue = {
         const q = a.pendingScenes = a.pendingScenes || [];
         for (let i = q.length - 1; i >= 0; i--) {
             const e = q[i];
+            if (e.talk && !this._talkStillFits(GameState.getPlayer(e.playerId), e)) { q.splice(i, 1); continue; }   // its reason has gone
             if (e.talk && e.expiresAbs != null && aw >= e.expiresAbs) { q.splice(i, 1); this._talkLapsed(e); }
         }
         const props = (a.talkProposals || []).map((e, i) => [e, i]).sort((x, y) => (y[0].pri - x[0].pri) || (x[1] - y[1])).map(x => x[0]);
@@ -2047,6 +2072,7 @@ const Dialogue = {
         for (const e of props) {
             const p = GameState.getPlayer(e.playerId);
             if (!p || p.agentId !== 'me') continue;
+            if (!this._talkStillFits(p, e)) continue;
             if (a.talkTokens < 1 || p.moraleCase) { instead(e); continue; }   // (a complaint may have opened later in the same week)
             if (e.type === 'rival' && a._rivalSeason === year) continue;   // one rival approach a season across the agency
             a.talkTokens -= 1;
@@ -2283,7 +2309,7 @@ const Dialogue = {
         this._applyReaction(p, rx.reaction);
         const good = rx.reaction === 'good' || rx.reaction === 'great', bad = rx.reaction === 'bad' || rx.reaction === 'awful';
         const bump = (dim, d) => { if (d && p.morale) p.morale[dim] = Math.max(0, Math.min(100, p.morale[dim] + d)); };
-        const pledge = type => { if (this.makePledge(p, type)) note = this._t('dlg2.note.pledge.' + type, null, 'You have given him your word.'); };
+        const pledge = type => { if (this.makePledge(p, type)) note = this._pledgeNote(this._t('dlg2.note.pledge.' + type, { w: p.pledge.dueAbs - GameState.absWeek() }, 'You have given him your word.')); };
         const s = p.settling;
         switch (kind + ':' + key) {
             // homesick: the family and the course really shorten the settling-in
@@ -2292,6 +2318,7 @@ const Dialogue = {
             case 'homesick:home': pledge('home'); break;
             // itchy feet
             case 'itchy:move': pledge('move'); break;
+            case 'itchy:soon': pledge('moveSoon'); break;
             case 'itchy:stay': bump('club', good ? 6 : bad ? -4 : 0); break;
             case 'itchy:role': if (good) bump('time', 5); break;
             // contract-year nerves: "push the club" really asks the club for talks

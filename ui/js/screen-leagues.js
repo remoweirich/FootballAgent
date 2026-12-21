@@ -1195,9 +1195,14 @@ const MatchView = {
     },
     open(i, side) {
         const m = this._reg[i]; if (!m) return;
-        this._cur = { m, side };
+        this._show({ m, side });
+    },
+    // `cur` is the object setSide() changes, so coming back from a player tapped in the sheet reopens it on
+    // the side that was showing
+    _show(cur) {
+        this._cur = cur;
         Router.sheet(`<div class="sheet__handle"></div><div id="mvBody">${this.sheetHTML()}</div>
-            <button class="btn btn--ghost" style="width:100%;margin-top:var(--space-3)" onclick="Router.closeSheet()">${I18n.t('common.done')}</button>`);
+            <button class="btn btn--ghost" style="width:100%;margin-top:var(--space-3)" onclick="Router.closeSheet()">${I18n.t('common.done')}</button>`, () => this._show(cur));
     },
     name(m, side) {
         const id = side === 'home' ? m.h : m.a;
@@ -1209,8 +1214,9 @@ const MatchView = {
         const id = side === 'home' ? m.h : m.a, text = MatchView.esc(this.name(m, side));
         const has = m.intl ? (typeof NATIONS_BY_ID !== 'undefined' && NATIONS_BY_ID[id]) : Clubs.getClubById(id);
         if (!has) return text;
-        // closing the sheet first: on the page it links to (a club's own fixtures), the address does not change
-        return `<a class="mv-link" href="${Router.link(m.intl ? 'nation' : 'clubs', id)}" onclick="Router.closeSheet()">${text}</a>`;
+        // on the page it links to (a club's own fixtures) the address does not change, so the sheet closes
+        // itself; to another page it stays open for route() to remember, and back brings it back
+        return `<a class="mv-link" href="${Router.link(m.intl ? 'nation' : 'clubs', id)}" onclick="Router.leaveSheet(this)">${text}</a>`;
     },
     sheetHTML() {
         const { m, side } = this._cur, e = m.entry;
@@ -1249,7 +1255,7 @@ const MatchView = {
             const gk = p.position === 'GK';
             const line = [gk ? (conceded === 0 ? I18n.t('nat.cleanSheet') : '') : c.g + ' ' + I18n.t('common.goalsShort'), c.a + ' ' + I18n.t('common.assistsShort')].filter(Boolean).join(' · ');
             // two lines: who he is, then his position and whether he started; his numbers on the right
-            return `<a href="${Router.link('client', p.id)}" class="frow" style="cursor:pointer;align-items:center" onclick="Router.closeSheet && Router.closeSheet()"><span class="frow__k" style="min-width:0;display:flex;flex-direction:column;gap:3px">
+            return `<a href="${Router.link('client', p.id)}" class="frow" style="cursor:pointer;align-items:center" onclick="Router.leaveSheet(this)"><span class="frow__k" style="min-width:0;display:flex;flex-direction:column;gap:3px">
                     <span style="color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${UI.flag(p.nationality)} ${MatchView.esc(p.name)}</span>
                     <span class="muted" style="font-size:var(--fs-xs);display:flex;align-items:center;gap:5px">${UI.posChip(p.position)} ${c.full ? I18n.t('nat.started') : I18n.t('nat.sub')}</span></span>
                 <span class="frow__v" style="white-space:nowrap">${line} · ${UI.ratingText(c.rating)}${card(c)}</span></a>`;

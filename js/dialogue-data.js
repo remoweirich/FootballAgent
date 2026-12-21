@@ -7542,6 +7542,69 @@ const DIALOGUE_DATA = {
    "choice": "modest",
    "personality": "any",
    "text": "Agreed. I'm not hanging up my boots yet."
+  },
+  {
+   "id": "M547",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "soon",
+   "personality": "any",
+   "text": "Now you're talking. The sooner the better.",
+   "outcome": "good"
+  },
+  {
+   "id": "M548",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "soon",
+   "personality": "hothead",
+   "text": "Finally, someone who gets it. Make the calls.",
+   "outcome": "good"
+  },
+  {
+   "id": "M549",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "soon",
+   "personality": "adventurer",
+   "text": "Yes. Pack the bags, I'm ready when you are.",
+   "outcome": "good"
+  },
+  {
+   "id": "M550",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "soon",
+   "personality": "any",
+   "text": "Quick is good. Just don't throw me at the first club that calls.",
+   "outcome": "neutral"
+  },
+  {
+   "id": "M551",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "soon",
+   "personality": "any",
+   "text": "Right away? I'm restless, not desperate.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M552",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "soon",
+   "personality": "loyal",
+   "text": "Whoa. I'm not walking out on them in the middle of everything.",
+   "outcome": "bad"
+  },
+  {
+   "id": "M553",
+   "kind": "itchy",
+   "beat": "reply",
+   "choice": "soon",
+   "personality": "homebody",
+   "text": "That's too fast. My family needs more warning than that.",
+   "outcome": "bad"
   }
  ],
  "opinion": [
@@ -8929,6 +8992,21 @@ const DIALOGUE_DATA = {
     "professional": -1,
     "humble": 1,
     "homebody": 1
+   }
+  },
+  {
+   "id": "CH91",
+   "scene": "itchy",
+   "choice": "soon",
+   "label": "Find him a move right away",
+   "hint": "A pledge: a new club before the next transfer window closes.",
+   "fit": {
+    "hothead": 2,
+    "humble": -1,
+    "homebody": -2,
+    "adventurer": 1,
+    "loyal": -2,
+    "mercenary": 1
    }
   }
  ],
@@ -10568,6 +10646,20 @@ const DIALOGUE_DATA = {
    "choice": "modest",
    "variant": 2,
    "text": "Well done. But the pitch needs you a while longer."
+  },
+  {
+   "id": "S233",
+   "scene": "itchy",
+   "choice": "soon",
+   "variant": 1,
+   "text": "Then we don't wait. I'll get you a new club as soon as the market allows. That's a pledge."
+  },
+  {
+   "id": "S234",
+   "scene": "itchy",
+   "choice": "soon",
+   "variant": 2,
+   "text": "Say no more. I'll start making calls today and get you out at the first chance."
   }
  ],
  "talkKinds": [
@@ -10590,6 +10682,7 @@ const DIALOGUE_DATA = {
   ],
   "itchy": [
    "move",
+   "soon",
    "stay",
    "role"
   ],

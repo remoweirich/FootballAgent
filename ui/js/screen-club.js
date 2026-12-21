@@ -4,7 +4,7 @@
 //  and Clients (the history table, this season or all time).
 // ============================================================
 const ClubScreen = {
-    state: { tab: 'overview', sort: 'apps', col: 'apps', dir: 'desc', pos: 'all', mode: 'season' },
+    state: { tab: 'overview', tabOf: {}, sort: 'apps', col: 'apps', dir: 'desc', pos: 'all', mode: 'season' },
     VIEWS: {
         apps: [['apps', 'gcs', 'assists', 'seasons', 'avg'], 'apps'],
         goals: [['apps', 'goals', 'gpg', 'gapg', 'avg'], 'goals'],
@@ -15,7 +15,10 @@ const ClubScreen = {
         discipline: [['apps', 'yellow', 'red', 'disc'], 'disc'],
     },
     render(el, clubId) {
-        if (Router.isFreshNav) this.state.tab = 'overview';
+        // forward: Overview; back (from an opponent, a player): the tab THIS club was left on (tabOf, as
+        // the open tab is shared by every club)
+        if (Router.isFreshNav) this.state.tab = Router.isBackNav ? (this.state.tabOf[clubId] || 'overview') : 'overview';
+        this.state.tabOf[clubId] = this.state.tab;
         const c = Clubs.getClubById(clubId);
         if (!c) {
             // European guest clubs (pooled associations 10-55) exist only in the UEFA competitions,
@@ -139,7 +142,7 @@ const ClubScreen = {
             if (target && short && target.textContent !== short) target.textContent = short;
         });
     },
-    setTab(clubId, t) { this.state.tab = t; Router.refresh(); },
+    setTab(clubId, t) { this.state.tab = t; this.state.tabOf[clubId] = t; Router.refresh(); },
 
     // ---------------- Fixtures: this season, every competition ----------------
     // [{ week, comp, label, h, a, hg, ag (null = to come), scoreText, hidden, group }] in calendar order

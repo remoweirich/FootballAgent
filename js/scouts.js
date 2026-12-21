@@ -319,6 +319,7 @@ const Scouts = {
             age: offer.age != null ? offer.age : this._offerAge(offer.quality),
             birthWeek: offer.birthWeek != null ? offer.birthWeek : (1 + Math.floor(Rng.next() * 52)),
             history: { ability: [{ t: GameState.absWeek(), value: offer.quality }] },
+            finds: [],   // every player he finds for you (noteFind)
             contractWeeks: term, contractUntil: GameState.absWeek() + term,
             region: null, weeksUntilFind: this.nextFindDelay(offer.quality)
         });
@@ -579,6 +580,7 @@ const Scouts = {
                     pr.knownToAgent = true; pr.discoveredVia = 'scout:' + s.name; pr.discoveredWeek = GameState.absWeek(); pr.scoutQuality = s.quality;
                     Scouting.generateReport(pr, s.quality);
                     GameState.players.push(pr);
+                    this.noteFind(s, pr);
                     found.push({ scout: s.name, region: null, players: [pr], cost: 0, idle: true });
                 }
                 return;
@@ -626,6 +628,7 @@ const Scouts = {
             prospect.scoutQuality = s.quality;
             Scouting.generateReport(prospect, s.quality);
             GameState.players.push(prospect);
+            this.noteFind(s, prospect);
             batch.push(prospect);
         }
         if (batch.length) {
@@ -635,6 +638,36 @@ const Scouts = {
         } else {
             return { scout: s.name, region: s.region || null, league: s.league || null, country: s.country || null, players: [], cost: 0, none: true };   // report a blank trip
         }
+    },
+    // ---- Every player this scout has found for you (Scout card > History, under his rating). It lives
+    // on the scout, so it goes when he does: released or retired, the list is gone. Each entry is a
+    // snapshot of the find (id, name, position, nationality, age, rating, week), because the player can
+    // later drop off your radar (cleared from your finds, or aged out unsigned) and leave the world.
+    // At most FINDS_MAX, the oldest dropping off: about 15 seasons of a busy scout.
+    FINDS_MAX: 300,
+    noteFind(s, p) {
+        if (!s || !p) return;
+        const list = this.finds(s);   // (an older save's first find may already be in it from the backfill)
+        if (list.some(f => f.i === p.id)) return;
+        list.push({ i: p.id, n: p.name, p: p.position, c: p.nationality, a: p.age, r: p.ability, t: GameState.absWeek() });
+        if (list.length > this.FINDS_MAX) list.splice(0, list.length - this.FINDS_MAX);
+    },
+    // A save from before the list: what is still in the world under his name since he was hired. Only
+    // ever filled once, so his rating and age at the find are what they were in that first look.
+    finds(s) {
+        if (!s) return [];
+        if (!s.finds) {
+            const from = s.history && s.history.ability && s.history.ability[0] ? s.history.ability[0].t : null, now = GameState.absWeek();
+            s.finds = GameState.players
+                .filter(p => p.discoveredVia === 'scout:' + s.name && p.discoveredWeek != null && (from == null || p.discoveredWeek >= from))
+                .sort((a, b) => a.discoveredWeek - b.discoveredWeek)
+                .map(p => {
+                    const h = p.history && p.history.ability && p.history.ability[0];
+                    return { i: p.id, n: p.name, p: p.position, c: p.nationality, a: Math.max(14, p.age - Math.floor((now - p.discoveredWeek) / 52)), r: h ? h.value : p.ability, t: p.discoveredWeek };
+                })
+                .slice(-this.FINDS_MAX);
+        }
+        return s.finds;
     },
     // An instant report: an assigned scout delivers a report NOW (an extra one; his schedule is
     // untouched). Same pool, same odds, same price as any report: it may turn up nobody.

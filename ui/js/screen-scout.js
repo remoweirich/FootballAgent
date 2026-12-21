@@ -55,7 +55,7 @@ const ScoutCard = {
         const ctx = this.ctx(id);
         // A genuine (re-)entry lands on Overview; Router.refresh() after an in-screen action is
         // not a re-entry and leaves the open tab alone. Same rule as the client card.
-        if (Router.isFreshNav) { ctx.tab = 'overview'; ctx.scope = null; }
+        if (Router.isFreshNav && !Router.isBackNav) { ctx.tab = 'overview'; ctx.scope = null; }   // back keeps the tab it was left on
         if (ctx.scope == null) ctx.scope = s.league ? 'international' : 'domestic';
         const tabs = ['overview', 'assignment', 'history'];
         if (!tabs.includes(ctx.tab)) ctx.tab = 'overview';
@@ -120,7 +120,8 @@ const ScoutCard = {
     // His rating over his career, drawn the way a client's development is drawn (UI.xyChart, age
     // along the bottom). A scout hired on an existing save has only the anchor point the migration
     // seeded, so the line starts the moment he first has a birthday under this build.
-    tabHistory(s) {
+    tabHistory(s) { return this.ratingChart(s) + this.findsList(s); },
+    ratingChart(s) {
         const pts = ((s.history || {}).ability || []).slice();
         const now = GameState.absWeek();
         if (!pts.length || pts[pts.length - 1].value !== s.quality) pts.push({ t: now, value: s.quality });
@@ -155,6 +156,36 @@ const ScoutCard = {
                 <div class="info"><span>${I18n.t('sc.hiredAt')}</span><b>${hired}</b></div>
                 <div class="info"><span>${I18n.t('sc.peak')}</span><b>${peak}</b></div>
             </div>`;
+    },
+    // Everyone he has found for you, newest first (Scouts.finds). A player still in the world links to
+    // his page and shows his rating now; one who has dropped off your radar stays listed, greyed, with
+    // what he was when found. Released or retired, the scout takes the list with him.
+    findsList(s) {
+        const finds = Scouts.finds(s).slice().reverse();
+        const head = `<div class="section-label" style="margin-top:var(--space-5)">${I18n.t('sc.foundTitle', { n: finds.length })}</div>`;
+        if (!finds.length) return head + `<p class="muted">${I18n.t('sc.foundNone')}</p>`;
+        const want = new Set(finds.map(f => f.i)), byId = {};
+        GameState.players.forEach(p => { if (want.has(p.id)) byId[p.id] = p; });
+        const sep = `<span style="color:var(--text-chevron)">·</span>`;
+        const rows = finds.map(f => {
+            const p = byId[f.i];
+            const status = !p ? I18n.t('sc.found.gone')
+                : p.agentId === 'me' ? I18n.t('sc.found.client')
+                    : p.retired ? I18n.t('clienthist.status.retired')
+                        : p.everClient ? I18n.t('clienthist.status.exClient') : '';
+            const pill = status ? `<span class="pill ${p && p.agentId === 'me' ? 'pill--accent' : ''}" style="padding:1px 7px;font-size:10px">${status}</span>` : '';
+            const when = I18n.t('sc.foundWhen', { season: GameState.seasonLabelFor(Math.floor((f.t - 1) / 52)), age: f.a, r: f.r });
+            const inner = `<div class="flex-row">
+                    <div style="flex:1;min-width:0">
+                        <div class="flex-row" style="gap:6px"><span class="cl-name">${UI.flag(f.c)} ${UI.esc(f.n)}</span>${pill}</div>
+                        <div class="cl-sub">${UI.posChip(f.p)} ${sep} ${when}</div>
+                    </div>
+                    ${p ? UI.abilityBadge(p.ability) : ''}
+                </div>`;
+            return p ? `<a href="${Router.link('client', p.id)}" class="cl-card" style="display:block">${inner}</a>`
+                : `<div class="cl-card" style="opacity:.6">${inner}</div>`;
+        }).join('');
+        return head + `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('sc.foundHint')}</p>` + rows;
     },
 
     // ---------------- Assignment ----------------
@@ -293,12 +324,12 @@ const ScoutCard = {
     showLeagueClubs(div) {
         const clubs = Clubs.getClubsByDivision(div).slice().sort((a, b) => b.reputation - a.reputation);
         const rows = clubs.length
-            ? clubs.map(c => `<a href="${Router.link('clubs', c.id)}" class="frow" style="cursor:pointer" onclick="Router.closeSheet()"><span class="frow__k flex-row" style="gap:8px">${UI.crest(c)}${UI.esc(c.name)}</span><span class="frow__v muted">${I18n.t('agency.eff.rep')} ${c.reputation}</span></a>`).join('')
+            ? clubs.map(c => `<a href="${Router.link('clubs', c.id)}" class="frow" style="cursor:pointer" onclick="Router.leaveSheet(this)"><span class="frow__k flex-row" style="gap:8px">${UI.crest(c)}${UI.esc(c.name)}</span><span class="frow__v muted">${I18n.t('agency.eff.rep')} ${c.reputation}</span></a>`).join('')
             : `<p class="muted">${I18n.t('sc.noLeagueClubs')}</p>`;
         Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${UI.esc(this.leagueName(div))}</div>
             <p class="hint">${I18n.t('scouting.clubsN', { n: clubs.length })} · ${UI.euro(Scouts.intlLeagueCost(div))} ${I18n.t('scouting.perScoutingReport')}</p>
             <div style="max-height:60vh;overflow-y:auto">${rows}</div>
-            <button class="btn btn--ghost" style="width:100%;margin-top:var(--space-3)" onclick="Router.closeSheet()">${I18n.t('common.close')}</button>`);
+            <button class="btn btn--ghost" style="width:100%;margin-top:var(--space-3)" onclick="Router.closeSheet()">${I18n.t('common.close')}</button>`, () => this.showLeagueClubs(div));
     },
 
     // data-back="close" so the hardware back button cancels the release instead of confirming it.

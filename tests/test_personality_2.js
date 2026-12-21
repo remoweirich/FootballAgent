@@ -304,8 +304,11 @@ const pl = J(`var out = {};
         GameState.week = w; GameState.agency.talkProposals = [];
         p.agentId = null; return got / n;
     }
-    out.rates = [asks('showman', 'loyal', null, 3000), asks('loyal', 'mercenary', null, 3000), asks('loyal', 'homebody', null, 600), asks('showman', 'loyal', function (p) { cmp(p); }, 600)];
-    var c = mk('showman', 'mercenary'), kinds = {}; var w = GameState.week; GameState.week = 4 - (GameState.seasonStartYear * 52 % 4);
+    // (the money request only comes from a man unhappy with his pay: below 60 wage morale, since December 2026)
+    var underpaid = function (p) { p.morale.wage = 50; };
+    out.rates = [asks('showman', 'loyal', null, 3000), asks('loyal', 'mercenary', underpaid, 3000), asks('loyal', 'homebody', null, 600), asks('showman', 'loyal', function (p) { cmp(p); }, 600),
+        asks('loyal', 'mercenary', function (p) { p.morale.wage = 87; }, 600), asks('mercenary', 'loyal', function (p) { p.morale.wage = 60; }, 600)];
+    var c = mk('showman', 'mercenary'), kinds = {}; underpaid(c); var w = GameState.week; GameState.week = 4 - (GameState.seasonStartYear * 52 % 4);
     Rng.seed(9); for (var i = 0; i < 4000; i++) { c._reqAbs = null; GameState.agency.talkProposals = []; Dialogue._requestTick(c); (GameState.agency.talkProposals[0] || {}).type && (kinds[GameState.agency.talkProposals[0].type] = 1); }
     out.both = Object.keys(kinds).sort();
     c._reqAbs = GameState.absWeek() - 25; GameState.agency.talkProposals = []; var blocked = true;
@@ -332,6 +335,7 @@ check('a pledge kept (wage up 10%): +4 bond, +6 agent morale, remembered, and a 
 check('a pledge broken (26 weeks gone, 9% is not 10%): -4 bond, -10 agent morale, remembered', pl.broken.join() === 'true,true,-4,-10,1,true', pl.broken);
 check('only a client with the pole asks, about 3% a month (as primary or secondary); never during a complaint',
     near(pl.rates[0], 0.03, 0.012) && near(pl.rates[1], 0.03, 0.012) && pl.rates[2] === 0 && pl.rates[3] === 0, pl.rates);
+check('...and a mercenary asks for more money only while unhappy with his pay: never at 87 or at 60 wage morale', pl.rates[4] === 0 && pl.rates[5] === 0, pl.rates);
 check('a showman-mercenary can ask for either; one request per 26 weeks, rolled once every four weeks', pl.both.join() === 'reqcover,reqmoney' && pl.cooldown.join() === 'true,true', pl);
 check('a request gives him away: the pole behind it is revealed as the chat opens', pl.reveal.join() === 'true,false,1,agree,decline,true', pl.reveal);
 check('agreeing to the cover: great, paid for, and his next sponsor offer is worth more', pl.agree.join() === 'great,4,true,true,true', pl.agree);

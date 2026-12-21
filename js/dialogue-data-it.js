@@ -934,6 +934,14 @@ const DIALOGUE_IT = {
         M544: "È questo il piano. Prima giocare, poi la panchina.",
         M545: "Vero. Il patentino può aspettare qualche anno in un cassetto.",
         M546: "D'accordo. Non appendo ancora gli scarpini al chiodo.",
+        // Itchy feet: a move right away (Dec 2026)
+        M547: "Ora sì che ci capiamo. Prima è, meglio è.",
+        M548: "Finalmente qualcuno che capisce. Fai quelle telefonate.",
+        M549: "Sì. Faccio le valigie, sono pronto quando vuoi tu.",
+        M550: "Presto va bene. Solo non mollarmi al primo club che chiama.",
+        M551: "Subito? Sono irrequieto, non disperato.",
+        M552: "Ehi, calma. Non li pianto in asso nel bel mezzo di tutto.",
+        M553: "È troppo presto. La mia famiglia ha bisogno di più preavviso.",
     },
 
     // --- what the AGENT says when you pick a choice (Dialogue.SAY, keyed "scene:choice") ---
@@ -1171,6 +1179,8 @@ const DIALOGUE_IT = {
         'postcard:banter#2': "Beato te. Io qui ho una pila di contratti. Goditela per tutti e due.",
         'coaching:praise#2': "Grande. Un giorno la panchina ti starà a pennello.",
         'coaching:modest#2': "Bravo. Ma il campo ha ancora bisogno di te per un po'.",
+        'itchy:soon': "Allora non aspettiamo. Ti trovo una nuova squadra appena il mercato lo permette. È un impegno.",
+        'itchy:soon#2': "Non dire altro. Comincio a telefonare oggi e ti porto via alla prima occasione.",
     },
 
     // --- choice buttons (keyed "scene|choice") ---
@@ -1266,6 +1276,7 @@ const DIALOGUE_IT = {
         'postcard|banter': { label: "Qualcuno qui deve lavorare, sai", hint: "" },
         'coaching|praise': { label: "Un allenatore in erba", hint: "Festeggia con lui." },
         'coaching|modest': { label: "Prima c'è ancora da giocare", hint: "Bravo lui, ma gli scarpini restano ai piedi." },
+        'itchy|soon': { label: "Trovargli subito una squadra", hint: "Un impegno: una nuova squadra prima che chiuda il prossimo mercato." },
     },
 
     // --- discovered "vocabulary": hobbies, keepsakes and occasions, keyed by the English value ---

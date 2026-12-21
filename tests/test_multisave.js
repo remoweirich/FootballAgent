@@ -59,8 +59,15 @@ const runa = (g, c) => vm.runInContext('(async function(){' + c + '})()', g);
     // saving to a slot marks the live game (and its autosave) clean; advancing dirties it again
     check('game is clean right after a named save', runv(A, `return GameState.namedClean;`) === true);
     check('autosave reads clean right after a named save', (JSON.parse(await runa(A, `return JSON.stringify(await GameState.autosaveMeta());`))).namedClean === true);
+    // leaving to the main menu saves the game too (SettingsScreen.toStart): unchanged, it stays saved
+    runv(A, `GameState.save(); GameState.save();`);
+    check('an autosave of the unchanged game keeps it clean (back to the menu right after saving)', runv(A, `return GameState.namedClean;`) === true
+        && (JSON.parse(await runa(A, `return JSON.stringify(await GameState.autosaveMeta());`))).namedClean === true);
     runv(A, `Sim.advanceWeek();`);
     check('advancing a week dirties it again', runv(A, `return GameState.namedClean;`) === false);
+    const small = JSON.parse(runv(A, `GameState.markClean(); GameState.save(); var kept = GameState.namedClean;
+        GameState.agency.balance += 1; GameState.save(); return JSON.stringify([kept, GameState.namedClean]);`));
+    check('...and so does the smallest change (one euro), once saved', small.join() === 'true,false', small);
 
     // advance further, then create "Beta" at a later week
     runv(A, `for (let i = 0; i < 6; i++) Sim.advanceWeek();`);

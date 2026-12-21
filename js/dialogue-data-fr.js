@@ -934,6 +934,14 @@ const DIALOGUE_FR = {
         M544: "C'est le plan. D'abord jouer, ensuite le banc.",
         M545: "C'est vrai. Le diplôme peut attendre quelques années dans un tiroir.",
         M546: "D'accord. Je ne raccroche pas encore les crampons.",
+        // Itchy feet: a move right away (Dec 2026)
+        M547: "Là, on parle. Le plus tôt sera le mieux.",
+        M548: "Enfin quelqu'un qui comprend. Passe tes coups de fil.",
+        M549: "Oui. Je fais mes valises, je suis prêt dès que tu l'es.",
+        M550: "Vite, c'est bien. Mais ne me refile pas au premier club qui appelle.",
+        M551: "Tout de suite ? Je suis agité, pas désespéré.",
+        M552: "Hé, doucement. Je ne vais pas les lâcher en plein milieu de tout.",
+        M553: "C'est trop rapide. Ma famille a besoin d'être prévenue plus tôt.",
     },
 
     // --- what the AGENT says when you pick a choice (Dialogue.SAY, keyed "scene:choice") ---
@@ -1171,6 +1179,8 @@ const DIALOGUE_FR = {
         'postcard:banter#2': "Veinard ! Moi, j'ai une pile de contrats ici. Profite pour nous deux.",
         'coaching:praise#2': "Génial. Le bord du terrain t'ira bien un jour.",
         'coaching:modest#2': "Bravo. Mais le terrain a encore besoin de toi un moment.",
+        'itchy:soon': "Alors on n'attend pas. Je te trouve un nouveau club dès que le marché le permet. C'est un engagement.",
+        'itchy:soon#2': "N'en dis pas plus. Je passe mes premiers appels aujourd'hui et je te sors de là à la première occasion.",
     },
 
     // --- choice buttons (keyed "scene|choice") ---
@@ -1266,6 +1276,7 @@ const DIALOGUE_FR = {
         'postcard|banter': { label: "Certains doivent travailler, tu sais", hint: "" },
         'coaching|praise': { label: "Un futur entraîneur", hint: "Fête ça avec lui." },
         'coaching|modest': { label: "Encore de belles années à jouer", hint: "Bravo à lui, mais les crampons restent aux pieds." },
+        'itchy|soon': { label: "Lui trouver un transfert tout de suite", hint: "Un engagement : un nouveau club avant la fin du prochain mercato." },
     },
 
     // --- discovered "vocabulary": hobbies, keepsakes and occasions, keyed by the English value ---

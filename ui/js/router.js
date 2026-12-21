@@ -18,21 +18,30 @@ const Router = {
     lastMain: 'home',
     lastWeekNet: null,   // set by Home.advance() after Sim.advanceWeek(); shown in the persistent header
 
-    // Explicit hierarchy stack for back(), independent of the browser's own session
-    // history. Raw history.back() also replays lateral taps between sibling detail
-    // screens (e.g. two different offers opened one after another from the same
-    // player) — hitting back would resurrect the first offer instead of popping up
-    // to the screen that led to them. Landing on a main tab clears it: main screens
-    // are hierarchy roots, so no stale breadcrumb from an earlier excursion should
-    // resurface later.
+    // The trail back() walks, kept apart from the browser's own session history. One press undoes
+    // one tap, with two exceptions that keep it from replaying everything you clicked through:
+    //  - TRANSIENT screens (mail: offers, news) are never kept. Clients, player, offer 1, player,
+    //    offer 2, 3, 4, player used to rewind every offer and every return to the player.
+    //  - Coming to a screen that is already in the trail cuts the trail back to it, so a loop
+    //    (player, his club, the player again) leaves no duplicates behind.
+    // Landing on a main tab clears it: main screens are the roots, so no stale breadcrumb from an
+    // earlier excursion should resurface later.
+    TRANSIENT: ['mail'],
+    NAV_STACK_MAX: 30,
     navStack: [],
     _lastHash: null,
     _backNavigating: false,
+    _replacing: false,
     _scrollMemory: {},        // hash -> scrollTop of the screen when the user navigated away
+    _sheetMemory: {},         // hash -> reopens the sheet a link on that screen was tapped in
+    _sheetReopen: null,       // how to reopen the sheet showing now (see sheet())
+    _flowReturn: null,        // the screen a pop-up of the week was left from (see _backTo)
 
     isFreshNav: false,   // true for a genuine navigation, false for Router.refresh() — lets a
                          // screen (e.g. ClientDetail) reset its own local state only when actually
                          // (re-)entered, not on every in-place refresh after an action
+    isBackNav: false,    // true when that navigation was a step back: a screen then keeps the tab
+                         // it was left on instead of opening on its first one
 
     register(name, def) { this.screens[name] = def; },
 
@@ -71,26 +80,38 @@ const Router = {
         this._afterRoute = after || null;
         location.hash = hash;
     },
-    // Replace the current (often now-dead) screen with a deliberate destination: clear the
-    // hierarchy stack AND mark this as a back-navigation so route() does NOT re-stack the screen
-    // we're leaving. Without the flag, route() pushes the just-resolved mail straight back onto
-    // navStack, so backing out lands on the dead mail, which redirects here, which re-stacks it…
-    // an inescapable loop (you could never leave the inbox). See back(fallback) and Nego.goPlayer.
-    replace(hash) { this.navStack.length = 0; this._backNavigating = true; this.go(hash); },
-    // An explicit fallback (e.g. Router.back('inbox') after resolving a mail item) is
-    // a deliberate destination the caller wants regardless of how this screen was
-    // reached — it takes priority over the hierarchy stack, not the other way round.
-    // Only the plain Router.back() used by the back arrow/hardware button (no
-    // fallback) walks the stack.
+    // Swap the current (often now-dead) screen for another: the one we're leaving is NOT kept, the
+    // rest of the trail is. A released scout's card must not come back on a back press; a resolved
+    // offer never could (mail is TRANSIENT). It used to wipe the whole trail, so back from the
+    // player an offer led to went to Clients instead of the inbox you came from.
+    replace(hash) { this._replacing = true; this.go(hash); },
+    // One step back along the trail. With nothing stacked (a deep link) it goes to `fallback`, then
+    // to this screen's declared parent, then to the last main tab. A mail's Close button passes
+    // 'inbox': closing a mail opened from a player's page returns to him, not to the inbox.
     back(fallback) {
-        if (fallback) { this.replace(fallback); return; }
         const prev = this.navStack.pop();
-        if (prev != null) { this._backNavigating = true; this.go(prev); return; }
-        // Nothing stacked (deep link, or siblings collapsed away): go UP to this screen's declared
-        // parent rather than dumping the user on the last main tab they happened to visit.
-        const up = this.parentHash();
-        if (up != null) { this._backNavigating = true; this.go(up); return; }
-        this.go(this.lastMain);
+        if (prev != null) { this._backTo(prev); return; }
+        const up = fallback || this.parentHash();
+        if (up != null) { this._backTo(up); return; }
+        this._backTo(this.lastMain);
+    },
+    // Going back onto the screen a pop-up of the week was left from (a link in a chat or a spotlight)
+    // brings that pop-up back too, as the "Back to your messages" bar would: the press undoes the tap
+    // that left it.
+    _backTo(hash) {
+        this._backNavigating = true;
+        if (hash === this._flowReturn && typeof Home !== 'undefined' && Home._flowStep) {
+            this._flowReturn = null;
+            this.go(hash, () => Home.resumeFlow());
+            return;
+        }
+        this.go(hash);
+    },
+    // a pop-up of the week's flow is showing (a chat, or a spotlight/invite modal)
+    _flowPopupOpen() {
+        if (typeof Home === 'undefined' || !Home._flowStep || typeof document === 'undefined' || !document.getElementById) return false;
+        const m = document.getElementById('modalLayer');
+        return this.overlayName() === 'dialogue' || !!(m && m.innerHTML);
     },
     // a screen's logical parent: def.parent is either a hash string or (params) => hash
     parentHash() {
@@ -182,7 +203,7 @@ const Router = {
         // 5. inside the Router shell: walk the hierarchy, then the main tabs
         const def = this.screens[this.current];
         if (this.navStack.length || (def && !def.isMain)) { this.back(); return; }
-        if (this.current !== 'home') { this.go('home'); return; }
+        if (this.current !== 'home') { this._backTo('home'); return; }
 
         // 6. Home is the top of the in-game hierarchy: go out to the Start screen, do NOT quit.
         // Routed through toStart() rather than StartScreen.show() so the save is flushed first,
@@ -211,32 +232,45 @@ const Router = {
         const { name, params } = this.parse();
         const def = this.screens[name];
         if (!def) { this.go('home'); return; }
-        let restoreScroll = null;
+        let restoreScroll = null, reopenSheet = null;
+        const wasBack = !!(isNav && this._backNavigating);
         if (isNav) {
             const newHash = location.hash.replace(/^#/, '');
             // remember how far the screen we're leaving was scrolled, so backing into it
             // later (back arrow / hardware back) lands exactly where the user left off -
             // e.g. cup view -> club -> back should not jump to the top of the bracket
             if (this._lastHash != null && this._lastHash !== newHash) {
+                const leaving = this._lastHash;
                 const scr = document.querySelector('.screen');
                 if (scr) {
                     if (Object.keys(this._scrollMemory).length > 50) this._scrollMemory = {};
-                    this._scrollMemory[this._lastHash] = scr.scrollTop;
+                    this._scrollMemory[leaving] = scr.scrollTop;
                 }
-                // Moving sideways between screens of the SAME kind (mail -> mail, club -> club) is
-                // browsing siblings, not going a level deeper — don't stack those. Otherwise clicking
-                // through a player's eight loan offers and pressing back rewinds all eight in reverse
-                // instead of returning to the player you opened them from.
-                if (!this._backNavigating && String(this._lastHash).split('/')[0] !== newHash.split('/')[0]) {
-                    this.navStack.push(this._lastHash);
+                if (!wasBack) {
+                    // left through a link in a sheet (a match's sheet): it comes back with the screen
+                    const sh = document.getElementById('sheetLayer');
+                    if (this._sheetReopen && sh && sh.innerHTML) this._sheetMemory[leaving] = this._sheetReopen;
+                    else delete this._sheetMemory[leaving];
+                    // left through a link in one of the week's pop-ups: back brings the pop-up back
+                    if (this._flowPopupOpen()) this._flowReturn = leaving;
+                    if (!this._replacing && !this.TRANSIENT.includes(String(leaving).split('/')[0])) {
+                        this.navStack.push(leaving);
+                        if (this.navStack.length > this.NAV_STACK_MAX) this.navStack.shift();
+                    }
                 }
             }
-            if (this._backNavigating && this._scrollMemory[newHash] != null) restoreScroll = this._scrollMemory[newHash];
+            // a screen already in the trail: cut the trail back to it (no loops, no duplicates)
+            const at = this.navStack.indexOf(newHash);
+            if (at >= 0) this.navStack.length = at;
+            if (wasBack && this._scrollMemory[newHash] != null) restoreScroll = this._scrollMemory[newHash];
+            if (wasBack) { reopenSheet = this._sheetMemory[newHash] || null; delete this._sheetMemory[newHash]; }
             this._backNavigating = false;
+            this._replacing = false;
             this._lastHash = newHash;
         }
         this.isFreshNav = !!isNav;
-        if (def.isMain) { this.lastMain = name; this.navStack.length = 0; }
+        this.isBackNav = wasBack;
+        if (def.isMain) { this.lastMain = name; this.navStack.length = 0; this._sheetMemory = {}; }
         this.current = name;
         this.closeSheet(); this.closeModal();
         // renderShell() tears down and rebuilds the whole .screen subtree on every call,
@@ -254,6 +288,7 @@ const Router = {
             } else {
                 window.scrollTo(0, 0);
             }
+            if (reopenSheet) { try { reopenSheet(); } catch (e) { /* the sheet's data is gone: stay on the screen */ } }
         } else {
             const newScreen = document.querySelector('.screen');
             if (newScreen) newScreen.scrollTop = prevScroll;
@@ -339,11 +374,20 @@ const Router = {
         host.appendChild(layer);
         return layer;
     },
-    sheet(html) {
+    // `reopen` (optional) draws the same sheet again: given, a link tapped inside it brings the sheet
+    // back when the player comes back to this screen (see route()).
+    sheet(html, reopen) {
         const layer = this._layer('sheetLayer'); if (!layer) return;
         layer.innerHTML = `<div class="sheet-backdrop" onclick="if(event.target===this)Router.closeSheet()"><div class="sheet">${html}</div></div>`;
+        this._sheetReopen = typeof reopen === 'function' ? reopen : null;
     },
-    closeSheet() { const layer = document.getElementById('sheetLayer'); if (layer) layer.innerHTML = ''; },
+    closeSheet() { const layer = document.getElementById('sheetLayer'); if (layer) layer.innerHTML = ''; this._sheetReopen = null; },
+    // for a link inside a sheet: a link to another screen leaves it open, so route() can remember it;
+    // a link to the screen already showing changes no address, so it just closes the sheet
+    leaveSheet(a) {
+        const href = a && a.getAttribute ? a.getAttribute('href') : null;
+        if (!href || href === (location.hash || '#home')) this.closeSheet();
+    },
 
     // ---- centred modal (used for the week summary + simple confirms) ----
     // Tapping the backdrop (the dead space around the card) forwards the tap to the

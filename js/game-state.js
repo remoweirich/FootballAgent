@@ -143,6 +143,7 @@ const GameState = {
         return Math.max(MIN_START_YEAR, Math.min(MAX_START_YEAR, Math.round(y)));
     },
     startNewGame(country, name, agentName, database, agentGender) {
+        this.markUnsaved();   // a new game is in no slot yet (whatever was loaded before it)
         this.startYear = this.startYearFor(database);
         this.week = 1; this.seasonStartYear = this.startYear;
         // Fix this game's RNG seed up front so the very first pool is drawn from the seeded stream;
@@ -284,15 +285,41 @@ const GameState = {
         // The tutorial swaps a demo state into GameState; save() is the single choke point every
         // one of its ~66 call sites goes through, so guarding here keeps the real save untouched.
         if (this.demoMode) return;
-        this.namedClean = false;   // any ordinary autosave = progress not yet captured in a named slot
-        try { Storage.saveGame(this._snapshot()); }
+        try {
+            const snap = this._snapshot();
+            // an autosave of a game that has moved on since its named save: progress not yet in a slot.
+            // One that is still exactly what went into the slot (leaving to the menu saves too) stays clean.
+            if (this.namedClean && (this._cleanPrint == null || this._printOf(snap) !== this._cleanPrint)) this.markUnsaved();
+            snap.namedClean = !!this.namedClean;
+            Storage.saveGame(snap);
+        }
         catch (e) { console.warn('Save failed', e); }
     },
+    // "Saved to a slot" is kept as a print of the exact state that went into the slot (_printOf: the save
+    // as text), taken at the named save or load and only compared while the game is still clean. Until
+    // December 2026 any autosave cleared it, and leaving to the main menu autosaves, so a new game always
+    // warned "isn't saved to a slot" even right after saving. The print leaves out the moment of saving,
+    // the flag itself and the random stream's position (a screen may draw from it without changing the
+    // game), and it ignores empty lists and objects: a screen may create one the first time it is opened
+    // (the Reputation screen's item list), and an empty container is never progress (a list that empties
+    // still reads as a change). About 10 ms a season into a game (1.1M characters); a hash of the text took
+    // 60 more, so it is kept whole.
+    _cleanPrint: null,
+    _printOf(snap) {
+        const o = Object.assign({}, snap);
+        delete o.savedAt; delete o.namedClean; delete o.rngState;
+        return JSON.stringify(o, (k, v) => (v && typeof v === 'object' && (Array.isArray(v) ? !v.length : !Object.keys(v).length)) ? undefined : v);
+    },
+    markClean(snap) { this.namedClean = true; this._cleanPrint = this._printOf(snap || this._snapshot()); },
+    markUnsaved() { this.namedClean = false; this._cleanPrint = null; },
     async load() {
         const d = await Storage.loadGame();
         if (!d) return false;
         await this._hydrateDatabase(d, false);   // boot path: Clubs was just init()'d fresh in Main.boot
-        return this._applySaved(d);
+        const ok = this._applySaved(d);
+        if (ok && this.namedClean) this.markClean();   // still the slot's state: fingerprint it as loaded
+        else this._cleanPrint = null;
+        return ok;
     },
     // Re-overlay the save's customization database onto Clubs BEFORE the save is applied, so club
     // identity (names/colours/logos) and day-one reputation/division come from the right db (the
@@ -460,8 +487,9 @@ const GameState = {
         this.saveName = nm;    // the live game adopts the name too, so the autosave/Continue shows it
         this.namedClean = true;   // this exact state is now backed up to a slot
         const state = this._snapshot();
+        this.markClean(state);
         const ok = await Storage.putSlot(id, state, this._metaOf(state, nm));
-        if (!ok) { this.namedClean = false; return { ok: false, message: this._t('save.err.failed', null, 'Save failed.') }; }
+        if (!ok) { this.markUnsaved(); return { ok: false, message: this._t('save.err.failed', null, 'Save failed.') }; }
         Storage.saveGame(state);   // refresh the autosave so Continue/Load sees it as clean too
         return { ok: true, id, overwritten: !!existing, message: existing ? `Overwrote “${nm}”.` : `Saved as “${nm}”.` };
     },
@@ -536,8 +564,9 @@ const GameState = {
         const ok = this._applySaved(d);
         if (ok) {
             this.namedClean = true;   // it came straight from a named slot — clean until you play on
-            Storage.saveGame(this._snapshot());   // becomes the rolling autosave (kept clean)
-        }
+            const snap = this._snapshot(); this.markClean(snap);
+            Storage.saveGame(snap);   // becomes the rolling autosave (kept clean)
+        } else this._cleanPrint = null;
         return ok;
     },
     deleteNamedSave(id) { return Storage.deleteSlot ? Storage.deleteSlot(id) : Promise.resolve(false); },

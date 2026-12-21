@@ -310,7 +310,7 @@ const SUMMER_INVITES = ['housewarming', 'birthday30', 'charity', 'camp', 'restau
 //   group  talks counted together for coverage         opposite pole never needs lines)
 const TALKS = {
     homesick: { choices: ['family', 'language', 'time', 'home'] },
-    itchy: { choices: ['move', 'stay', 'role'] },
+    itchy: { choices: ['move', 'soon', 'stay', 'role'] },   // soon: a move before the next window closes (Dec 2026)
     contractyear: { choices: ['reassure', 'market', 'renew'] },
     benched: { choices: ['sympathise', 'blame', 'earn'], slots: ['opponent'] },
     bustup: { choices: ['calm', 'back', 'apologise'], only: 'hothead' },

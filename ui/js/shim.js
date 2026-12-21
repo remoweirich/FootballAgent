@@ -62,7 +62,7 @@ const APP_LINKS = {
 const UI = {
     // the active currency symbol ('€' by default; '£' / 'CHF ' when the player picks another)
     cur() { return (typeof Currency !== 'undefined') ? Currency.sym() : '€'; },
-    // every amount is stored in euros; money() converts to the chosen currency (rounded to 10 for non-EUR)
+    // every amount is stored in euros; money() converts to the chosen currency (whole units)
     money(n) { return ((typeof Currency !== 'undefined') ? Currency.conv(n) : Math.round(n || 0)).toLocaleString('en-US'); },
     euro(n) { return UI.cur() + UI.money(n); },
     // compact form for tight spaces (the header finance strip): 1234567 -> "€1.2M"

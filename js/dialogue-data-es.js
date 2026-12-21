@@ -930,6 +930,14 @@ const DIALOGUE_ES = {
         M544: "Ese es el plan. Primero jugar, luego el banquillo.",
         M545: "Es verdad. El título puede esperar unos años en un cajón.",
         M546: "De acuerdo. Todavía no cuelgo las botas.",
+        // Itchy feet: a move right away (Dec 2026)
+        M547: "Ahora sí. Cuanto antes, mejor.",
+        M548: "Por fin alguien que lo entiende. Haz las llamadas.",
+        M549: "Sí. Hago las maletas, estoy listo cuando tú digas.",
+        M550: "Rápido está bien. Pero no me mandes al primer club que llame.",
+        M551: "¿Ya mismo? Estoy inquieto, no desesperado.",
+        M552: "Eh, para. No pienso dejarlos tirados a mitad de todo.",
+        M553: "Eso es demasiado rápido. Mi familia necesita más margen.",
     },
 
     // --- what the AGENT says when you pick a choice (Dialogue.SAY, keyed "scene:choice") ---
@@ -1167,6 +1175,8 @@ const DIALOGUE_ES = {
         'postcard:banter#2': "¡Qué suerte! Yo tengo aquí una pila de contratos. Disfruta por los dos.",
         'coaching:praise#2': "Genial. La banda te sentará bien algún día.",
         'coaching:modest#2': "Bien hecho. Pero el campo te necesita un tiempo más.",
+        'itchy:soon': "Entonces no esperamos. Te consigo un club nuevo en cuanto el mercado lo permita. Es un compromiso.",
+        'itchy:soon#2': "No digas más. Hoy empiezo a llamar y te saco de ahí en la primera ocasión.",
     },
 
     // --- choice buttons (keyed "scene|choice") ---
@@ -1262,6 +1272,7 @@ const DIALOGUE_ES = {
         'postcard|banter': { label: "Algunos tenemos que trabajar, ¿sabes?", hint: "" },
         'coaching|praise': { label: "Un entrenador en potencia", hint: "Celébralo con él." },
         'coaching|modest': { label: "Primero, a seguir jugando", hint: "Bien por él, pero las botas siguen puestas." },
+        'itchy|soon': { label: "Buscarle un traspaso ya", hint: "Un compromiso: un club nuevo antes de que cierre el próximo mercado." },
     },
 
     // --- discovered "vocabulary": hobbies, keepsakes and occasions, keyed by the English value ---

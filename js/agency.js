@@ -198,8 +198,8 @@ const Agency = {
     PRESTIGE_SOURCES: ['transfer', 'retirement', 'trophy', 'record'],   // 'record': a broken league record (js/league-records.js)
     PRESTIGE_ITEM_MAX: 2,   // stored items (everything with item: true below): at most 2 of each
     PRESTIGE_SHOP: {
-        mediaDay: { cost: 2 },          // used at once: 3 clients, 0.5-2 weeks of office rent each (max 4)
-        kitSale: { cost: 1 },           // used at once: 1 client, 0.5-3 weeks of office rent; fewer bids for a year
+        mediaDay: { cost: 2 },          // used at once: 3 clients, 1.5 weeks of each one's earnings
+        kitSale: { cost: 1 },           // used at once: 1 client, 2 weeks of his earnings; fewer bids for a year
         favour: { cost: 1 },            // used at once: +10 relationship with one club
         insider: { cost: 5, item: true },   // stored: reveals one player's potential and injury proneness
         network: { cost: 5, item: true },   // stored: a guaranteed offer from a club at 100 relationship
@@ -241,41 +241,32 @@ const Agency = {
     },
     _takeItem(key) { const it = this.prestigeItems(); if (!(it[key] > 0)) return false; it[key] -= 1; return true; },
 
-    // ---- Media day: three clients face the press; each brings in office-rent weeks by how he ranks
-    // among YOUR clients (top 25%: 2 weeks, top half: 1, the rest: 0.5), at most 4 weeks in all. They
-    // would rather not: each one's opinion of you drops by 15.
-    MEDIA_DAY_WEEKS: [[0.25, 2], [0.5, 1], [1, 0.5]],
-    MEDIA_DAY_MAX_WEEKS: 4,
+    // ---- Media day and kit sale pay out of the client's own pull: weeks of what he earns a week, his
+    // wage plus his sponsor deals (a free agent has no wage, so only his sponsors count). Until Dec 2026
+    // they paid weeks of the office's rent, which came to about a quarter of one week's income at every
+    // stage of a career: never worth a Prestige point. Now a kit sale is about 4-8 weeks of the agency's
+    // whole weekly income and a media day about 8-15 (figures from a sampled agency at each stage).
+    earnsWeekly(p) { return p ? (this.isFreeAgent(p) ? 0 : (p.wage || 0)) + (p.sponsorIncome || 0) : 0; },
+    _payWeeks(p, weeks) { return Math.round(weeks * this.earnsWeekly(p) / 10) * 10; },
+    // Media day: three clients face the press, each brings in 1.5 weeks of his earnings. They would
+    // rather not: each one's opinion of you drops by 15.
+    MEDIA_DAY_PAY_WEEKS: 1.5,
     MEDIA_DAY_MORALE: 15,
-    mediaDayWeeks(p) {
-        const list = this.clients().slice().sort((a, b) => b.ability - a.ability || (a.id < b.id ? -1 : 1));
-        const i = list.indexOf(p); if (i < 0) return 0;
-        const frac = i / list.length;
-        return (this.MEDIA_DAY_WEEKS.find(([f]) => frac < f) || [0, 0.5])[1];
-    },
-    // the money a share of the office's rent is worth (the player only ever sees the amount)
-    _rentWeeks(weeks) { return Math.round(weeks * Upgrades.office().weekly / 10) * 10; },
-    mediaDayValue(p) { return this._rentWeeks(this.mediaDayWeeks(p)); },
+    mediaDayValue(p) { return this._payWeeks(p, this.MEDIA_DAY_PAY_WEEKS); },
     mediaDayQuote(ids) {
         const ps = ids.map(id => GameState.getPlayer(id)).filter(p => p && p.agentId === 'me');
-        const weeks = Math.min(this.MEDIA_DAY_MAX_WEEKS, ps.reduce((s, p) => s + this.mediaDayWeeks(p), 0));
-        return { weeks, amount: this._rentWeeks(weeks) };
+        return { amount: ps.reduce((s, p) => s + this.mediaDayValue(p), 0) };
     },
-    // ---- Kit sale: one client's shirts sell; top 25% of your clients: 3 weeks of rent, top half 2,
-    // the rest 0.5. The flip side: clubs see him as the shirt-seller, and bid half as often for 52 weeks.
-    KIT_SALE_WEEKS: [[0.25, 3], [0.5, 2], [1, 0.5]],
+    // Kit sale: one client's shirts sell, 2 weeks of his earnings. The flip side: clubs see him as the
+    // shirt-seller, and bid half as often for 52 weeks.
+    KIT_SALE_PAY_WEEKS: 2,
     KIT_SALE_BID_MULT: 0.5,
     KIT_SALE_WEEKS_LEN: 52,
-    kitSaleValue(p) {
-        const list = this.clients().slice().sort((a, b) => b.ability - a.ability || (a.id < b.id ? -1 : 1));
-        const i = list.indexOf(p); if (i < 0) return 0;
-        const frac = i / list.length;
-        return this._rentWeeks((this.KIT_SALE_WEEKS.find(([f]) => frac < f) || [0, 0.5])[1]);
-    },
+    kitSaleValue(p) { return this._payWeeks(p, this.KIT_SALE_PAY_WEEKS); },
     kitSaleActive(p) { return !!(p && p._kitSaleUntil != null && GameState.absWeek() < p._kitSaleUntil); },
     holdKitSale(id) {
         const p = GameState.getPlayer(id);
-        if (!p || p.agentId !== 'me') return { ok: false, message: I18n.t('pr.kit.pick') };
+        if (!p || p.agentId !== 'me' || !(this.kitSaleValue(p) > 0)) return { ok: false, message: I18n.t('pr.kit.pick') };
         if (this.prestigeBlock('kitSale')) return { ok: false, message: I18n.t('pr.err.cost') };
         const amount = this.kitSaleValue(p);
         this._spendPrestige(this.PRESTIGE_SHOP.kitSale.cost);
@@ -292,10 +283,10 @@ const Agency = {
         const q = this.mediaDayQuote(uniq);
         this._spendPrestige(this.PRESTIGE_SHOP.mediaDay.cost);
         GameState.agency.balance += q.amount;
-        GameState.addFinance('Media day', q.amount, uniq.map(id => [GameState.getPlayer(id), 1 / uniq.length]));
+        GameState.addFinance('Media day', q.amount, uniq.map(id => { const p = GameState.getPlayer(id); return [p, q.amount ? this.mediaDayValue(p) / q.amount : 1 / uniq.length]; }));
         uniq.forEach(id => { const p = GameState.getPlayer(id); if (p.morale) p.morale.agent = Math.max(0, p.morale.agent - this.MEDIA_DAY_MORALE); });
         GameState.addLog(I18n.t('pr.media.log', { amt: UI.money(q.amount) }), 'money');
-        return { ok: true, amount: q.amount, weeks: q.weeks, message: I18n.t('pr.media.done', { amt: UI.money(q.amount) }) };
+        return { ok: true, amount: q.amount, message: I18n.t('pr.media.done', { amt: UI.money(q.amount) }) };
     },
     // ---- Call in a favour: +10 relationship with one club
     FAVOUR_REL: 10,
@@ -2391,6 +2382,26 @@ const Agency = {
     // (the "Talk to him" flow is now the Dialogue complaint scene — see js/dialogue.js /
     // ui/js/screen-dialogue.js; the old flat-bonus Agency.talkToClient it replaced is gone)
 
+    // ---- the promise notebook (Clients > Promises, and the client's Morale tab) ----
+    // Everything you have given a client your word on and not yet kept: the promise made over a
+    // complaint (moraleCase.promise; kept by the deal its type names, see _checkPromiseKept) and a
+    // pledge given in a chat (p.pledge; js/dialogue.js, kept the week it happens). Each falls due at
+    // dueAbs and is broken then. One made over a wage complaint on hold (Sim.wageCaseOnHold) waits with it.
+    promisesOf(p) {
+        const out = [];
+        if (!p || p.agentId !== 'me') return out;
+        const c = p.moraleCase;
+        if (c && c.promise) out.push({ p, src: 'case', type: c.promise.type, dueAbs: c.promise.deadlineAbsWeek, held: typeof Sim !== 'undefined' && !!Sim.wageCaseOnHold && Sim.wageCaseOnHold(p) });
+        const g = p.pledge, P = typeof Dialogue !== 'undefined' && g ? Dialogue.PLEDGE[g.type] : null;
+        if (P) {
+            const e = { p, src: 'pledge', type: g.type, dueAbs: g.dueAbs, held: false };
+            if (g.type === 'raise') { e.target = Math.ceil(g.wage * (1 + P.rise) - 0.5); e.now = p.wage || 0; }
+            if (g.type === 'home') e.country = (p.facts && p.facts.home) || Dialogue._homeCountryOf(p);
+            out.push(e);
+        }
+        return out;
+    },
+    openPromises() { return this.clients().reduce((all, p) => all.concat(this.promisesOf(p)), []).sort((a, b) => a.dueAbs - b.dueAbs); },
     // which promise types make sense for the player's currently open case
     validPromiseTypes(p) {
         if (!p.moraleCase || p.moraleCase.stage !== 1) return [];

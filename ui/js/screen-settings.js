@@ -161,6 +161,7 @@ const SettingsScreen = {
         this._closeOverlay();
         if (typeof GameState === 'undefined' || GameState.demoMode) return;
         GameState.clearImportedIdentity();
+        if (GameState.markUnsaved) GameState.markUnsaved();   // no longer the game that is in its slot
         try { Storage.saveGame(GameState._snapshot()); await Storage.flush(); } catch (e) { console.warn('Save failed', e); return; }   // on disk before the reload reads it
         if (typeof Clubs !== 'undefined' && Clubs.init) Clubs.init();   // a clean generic world; the reload re-applies the save on top
         await GameState.init();

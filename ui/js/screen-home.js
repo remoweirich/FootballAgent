@@ -26,9 +26,12 @@ Home.needsAttention = function () {
                 if (c.stage === 1) items.push({ icon: 'ti-flag', color: 'var(--info)', title: I18n.t('home.attn.newComplaint'), sub: I18n.t('home.attn.newComplaintSub', { name: p.name, dim: dimLabel }), go: `client/${p.id}` });
                 else items.push({ icon: 'ti-trending-down', color: 'var(--warning)', title: I18n.t('home.attn.escalated'), sub: I18n.t('home.attn.escalatedSub', { name: p.name, dim: dimLabel }), go: `client/${p.id}` });
             }
-            if (c.promise && c.promise.deadlineAbsWeek - aw <= 2) items.push({ icon: 'ti-calendar', color: 'var(--warning)', title: I18n.t('home.attn.promiseDeadline'), sub: I18n.t('home.attn.promiseSub', { name: p.name, w: Math.max(0, c.promise.deadlineAbsWeek - aw) }), go: `client/${p.id}` });
+            if (c.promise && c.promise.deadlineAbsWeek - aw <= 2 && !Sim.wageCaseOnHold(p)) items.push({ icon: 'ti-calendar', color: 'var(--warning)', title: I18n.t('home.attn.promiseDeadline'), sub: I18n.t('home.attn.promiseSub', { name: p.name, w: Math.max(0, c.promise.deadlineAbsWeek - aw) }), go: `client/${p.id}` });
             if (c.dim === 'agent' && c.stage === 3 && p.repExpired) items.push({ icon: 'ti-user-x', color: 'var(--danger)', title: I18n.t('home.attn.departure'), sub: I18n.t('home.attn.departureSub', { name: p.name }), go: `client/${p.id}` });
         }
+        // a pledge given in a chat: four weeks before it falls due (it runs 26-52 weeks, so a nudge in time to act)
+        const g = p.pledge, gw = g ? g.dueAbs - GameState.absWeek() : null;
+        if (g && gw <= 4) items.push({ icon: 'ti-signature', color: 'var(--warning)', title: I18n.t('home.attn.promiseDeadline'), sub: I18n.t('home.attn.promiseSub', { name: p.name, w: Math.max(0, gw) }), go: `client/${p.id}` });
     });
     // a client who reached out and has not had his answer yet (it lapses after a few weeks)
     if (typeof Dialogue !== 'undefined' && Dialogue.waitingTalks) Dialogue.waitingTalks().forEach(e => {

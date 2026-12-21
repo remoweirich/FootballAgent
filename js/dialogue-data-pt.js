@@ -934,6 +934,14 @@ const DIALOGUE_PT = {
         M544: "É esse o plano. Primeiro jogar, depois o banco.",
         M545: "É verdade. O curso pode esperar uns anos numa gaveta.",
         M546: "Concordo. Ainda não penduro as botas.",
+        // Itchy feet: a move right away (Dec 2026)
+        M547: "Agora sim. Quanto mais cedo, melhor.",
+        M548: "Finalmente alguém que percebe. Faz as chamadas.",
+        M549: "Sim. Faço as malas, estou pronto quando quiseres.",
+        M550: "Rápido é bom. Só não me atires para o primeiro clube que ligar.",
+        M551: "Já? Ando inquieto, não desesperado.",
+        M552: "Calma aí. Não os vou deixar pendurados a meio de tudo.",
+        M553: "Isso é demasiado rápido. A minha família precisa de mais aviso.",
     },
 
     // --- what the AGENT says when you pick a choice (Dialogue.SAY, keyed "scene:choice") ---
@@ -1171,6 +1179,8 @@ const DIALOGUE_PT = {
         'postcard:banter#2': "Que sorte! Eu tenho aqui uma pilha de contratos. Aproveita pelos dois.",
         'coaching:praise#2': "Ótimo. Um dia a linha lateral vai assentar-te bem.",
         'coaching:modest#2': "Muito bem. Mas o relvado ainda precisa de ti mais um tempo.",
+        'itchy:soon': "Então não esperamos. Arranjo-te um novo clube assim que o mercado deixar. É um compromisso.",
+        'itchy:soon#2': "Não digas mais nada. Começo hoje a fazer chamadas e tiro-te daí na primeira oportunidade.",
     },
 
     // --- choice buttons (keyed "scene|choice") ---
@@ -1266,6 +1276,7 @@ const DIALOGUE_PT = {
         'postcard|banter': { label: "Alguns de nós têm de trabalhar, sabes", hint: "" },
         'coaching|praise': { label: "Um treinador em formação", hint: "Celebra com ele." },
         'coaching|modest': { label: "Primeiro, há muito para jogar", hint: "Bom para ele, mas as botas ficam calçadas." },
+        'itchy|soon': { label: "Arranjar-lhe já uma transferência", hint: "Um compromisso: um novo clube antes de fechar o próximo mercado." },
     },
 
     // --- discovered "vocabulary": hobbies, keepsakes and occasions, keyed by the English value ---

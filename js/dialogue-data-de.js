@@ -925,6 +925,14 @@ const DIALOGUE_DE = {
         M544: "Das ist der Plan. Erst das Spielen, dann die Trainerbank.",
         M545: "Stimmt. Das Diplom kann noch ein paar Jahre in der Schublade warten.",
         M546: "Einverstanden. Die Schuhe hänge ich noch nicht an den Nagel.",
+        // Itchy feet: a move right away (Dec 2026)
+        M547: "Jetzt reden wir. Je früher, desto besser.",
+        M548: "Endlich jemand, der es kapiert. Ruf an, wen du anrufen musst.",
+        M549: "Ja. Koffer packen, ich bin bereit, wenn du es bist.",
+        M550: "Schnell ist gut. Wirf mich nur nicht dem ersten Klub hin, der anruft.",
+        M551: "Sofort? Ich bin unruhig, nicht verzweifelt.",
+        M552: "Moment. Ich lasse die doch nicht mitten in allem im Stich.",
+        M553: "Das geht zu schnell. Meine Familie braucht mehr Vorlauf.",
     },
     // --- what the AGENT says when you pick a choice (Dialogue.SAY, by "scene:choice") ---
     say: {
@@ -1161,6 +1169,8 @@ const DIALOGUE_DE = {
         'postcard:banter#2': "Du Glückspilz. Ich habe hier einen Stapel Verträge. Geniess es für uns beide.",
         'coaching:praise#2': "Grossartig. Die Seitenlinie wird eines Tages gut zu dir passen.",
         'coaching:modest#2': "Gut gemacht. Aber der Platz braucht dich noch eine Weile.",
+        'itchy:soon': "Dann warten wir nicht. Ich besorge dir einen neuen Klub, sobald der Markt es zulässt. Das ist eine Zusage.",
+        'itchy:soon#2': "Sag nichts mehr. Ich fange heute an zu telefonieren und hole dich bei der ersten Gelegenheit raus.",
     },
     // --- choice buttons (DIALOGUE_DATA.choices, by "scene|choice") ---
     choices: {
@@ -1255,6 +1265,7 @@ const DIALOGUE_DE = {
         'postcard|banter': { label: "Manche von uns müssen arbeiten, weisst du", hint: "" },
         'coaching|praise': { label: "Ein Trainer in spe", hint: "Feiere es mit ihm." },
         'coaching|modest': { label: "Erst wird noch gespielt", hint: "Schön für ihn, aber die Schuhe bleiben an." },
+        'itchy|soon': { label: "Ihm sofort einen Wechsel suchen", hint: "Eine Zusage: ein neuer Klub, bevor das nächste Transferfenster schliesst." },
     },
     // --- discovered "vocabulary" values (hobbies, keepsakes, occasions), localized at fill time by
     //     English value → German. Occasions are dative to fit "bei/zu {occasion}" (see M039–M041). ---

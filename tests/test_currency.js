@@ -1,5 +1,5 @@
-// Currency picker: EUR is the baseline; GBP/CHF are derived by a fixed rate and rounded to the nearest
-// 10. UI.money/UI.abbr convert the number, UI.cur()/euro/eabbr carry the symbol, and I18n.t swaps the
+// Currency picker: EUR is the baseline; GBP/CHF are derived by a fixed rate and rounded to whole units
+// (not to the nearest 10 any more: that showed a small sponsor cut as 0). UI.money/UI.abbr convert the number, UI.cur()/euro/eabbr carry the symbol, and I18n.t swaps the
 // literal '€' in translated strings.
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const root = require('path').join(__dirname, '..') + '/';
@@ -21,12 +21,13 @@ check('defaults to EUR', runv(`return Currency.get()==='EUR'`));
 check('EUR passes the euro amount through', runv(`Currency.set('EUR'); return Currency.conv(1234)===1234 && UI.money(1234)==='1,234'`));
 check('EUR symbol is €', runv(`Currency.set('EUR'); return UI.cur()==='€' && UI.euro(1000)==='€1,000'`));
 
-check('GBP converts + rounds to nearest 10', runv(`Currency.set('GBP'); return Currency.conv(1000)===860 && Currency.conv(15000)===12900`));
-check('GBP rounds a messy amount to the nearest 10', runv(`Currency.set('GBP'); return Currency.conv(1234)===1060`));   // 1234*0.86=1061.24 -> 1060
+check('GBP converts at its rate', runv(`Currency.set('GBP'); return Currency.conv(1000)===860 && Currency.conv(15000)===12900`));
+check('GBP rounds a messy amount to a whole pound', runv(`Currency.set('GBP'); return Currency.conv(1234)===1061`));   // 1234*0.86=1061.24 -> 1061
+check('a small amount survives the conversion (a €3/wk sponsor cut is not shown as 0)', runv(`Currency.set('GBP'); var g = Currency.conv(3); Currency.set('CHF'); var c = Currency.conv(1); return g===3 && c===1 && UI.money(5)==='5'`));   // 2.58 -> 3, 0.95 -> 1, 4.75 -> 5
 check('GBP symbol + formatting', runv(`Currency.set('GBP'); return UI.cur()==='£' && UI.money(1000)==='860' && UI.euro(1000)==='£860'`));
 check('GBP abbreviates converted millions', runv(`Currency.set('GBP'); return UI.eabbr(10000000)==='£8.6M'`));   // 10M*0.86=8.6M
 
-check('CHF converts + rounds to nearest 10', runv(`Currency.set('CHF'); return Currency.conv(1000)===950 && UI.cur()==='CHF '`));
+check('CHF converts at its rate', runv(`Currency.set('CHF'); return Currency.conv(1000)===950 && Currency.conv(1234)===1172 && UI.cur()==='CHF '`));   // 1172.3 -> 1172
 
 check('negative amounts convert symmetrically', runv(`Currency.set('GBP'); return Currency.conv(-1000)===-860`));
 

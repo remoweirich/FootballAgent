@@ -490,9 +490,12 @@ for (const [n, p] of [[5, p5], [20, p20], [65, p65]]) {
 check('a big agency (65 clients) has a new talk about every other to every third week, never more than the token rate', p65.perWeek >= 0.25 && p65.perWeek <= p65.cap + 0.02, p65.perWeek);
 // Since 19 December 2026 there are fewer talks (no call-up talk for every summer tournament, and a giant's visit
 // only counts for a home side in the top 4). Measured over 6-14 runs: a mid-sized agency 0.14-0.23 a week before,
-// 0.07-0.20 since; a small one 4-9 talks in three seasons before, 1-10 since.
+// 0.07-0.20 since; a small one 4-9 talks in three seasons before, 1-10 since. On 21 December 2026, 8 runs with the
+// money request only below 60 wage morale and 8 with the old rule both measured 0.04-0.15 for a mid-sized one and
+// failed the old floor (0.05, small strictly below mid) once each: the floor was noise, so it is 0.03 now and a
+// small agency may tie a mid-sized one.
 check('a mid-sized one (20) has fewer, a small one (5) only now and then, and never none at all in three seasons',
-    p20.perWeek < p65.perWeek && p20.perWeek >= 0.05 && p5.perWeek < p20.perWeek && p5.talks >= 1, [p5.perWeek, p20.perWeek, p65.perWeek]);
+    p20.perWeek < p65.perWeek && p20.perWeek >= 0.03 && p5.perWeek <= p20.perWeek && p5.talks >= 1, [p5.perWeek, p20.perWeek, p65.perWeek]);
 check('a big agency sees several kinds of talk, not one', Object.keys(p65.kinds).length >= 5, p65.kinds);
 
 check('no errors logged', errors.length === 0, errors.slice(0, 3));

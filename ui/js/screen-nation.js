@@ -5,7 +5,7 @@
 //  (Achievements: LeaguesScreen.leagueRecords on the NT_<nation> division, js/league-records.js).
 // ============================================================
 const NationScreen = {
-    state: { tab: 'overview', mode: 'season', sort: 'apps', col: 'apps', dir: 'desc' },
+    state: { tab: 'overview', tabOf: {}, mode: 'season', sort: 'apps', col: 'apps', dir: 'desc' },
     // the Clients tab's views: the same table as Client History (GridTable)
     VIEWS: {
         apps: [['apps', 'gcs', 'assists', 'avg'], 'apps'],
@@ -46,7 +46,9 @@ const NationScreen = {
     render(el, nid) {
         const n = NATIONS_BY_ID[nid];
         if (!n) { el.innerHTML = `<div class="empty">${I18n.t('nat.unknown')}</div>`; return; }
-        if (Router.isFreshNav) this.state.tab = 'overview';
+        // forward: Overview; back: the tab THIS nation was left on (tabOf, as the open tab is shared)
+        if (Router.isFreshNav) this.state.tab = Router.isBackNav ? (this.state.tabOf[nid] || 'overview') : 'overview';
+        this.state.tabOf[nid] = this.state.tab;
         // the Achievements tab only for a nation with records (all 218 have some; a created one may not)
         const recDiv = 'NT_' + nid, hasRec = typeof LeagueRecords !== 'undefined' && LeagueRecords.has(recDiv)
             && typeof LeaguesScreen !== 'undefined' && !!LeaguesScreen.leagueRecords;
@@ -180,7 +182,7 @@ const NationScreen = {
         const i = MatchView._reg1({ intl: true, h: e[1], a: e[2], hg: e[3], ag: e[4], week: wk, season, comp: Internationals._compOf(e[5]), label: compName(Internationals._compOf(e[5])) + ' · ' + GameState.seasonLabelFor(season), scoreText: `${e[3]}–${e[4]}${tag}`, entry });
         MatchView.open(i, e[1] === nid ? 'home' : 'away');
     },
-    setTab(nid, t) { this.state.tab = t; Router.refresh(); },
+    setTab(nid, t) { this.state.tab = t; this.state.tabOf[nid] = t; Router.refresh(); },
     setMode(nid, m) { this.state.mode = m; Router.refresh(); },
     setSort(nid, k) { this.setView(k); },
 

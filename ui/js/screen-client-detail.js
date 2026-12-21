@@ -17,10 +17,10 @@ const ClientDetail = {
         if (!p) { el.innerHTML = `<div class="empty">${I18n.t('cd.notFound')}</div>`; return; }
         const mine = p.agentId === 'me';
         const ctx = this.ctx(id);
-        // a genuine (re-)entry into this player's screen always lands on Overview — no
-        // memory of whatever tab was open last time; Router.refresh() (staying put after
-        // an in-screen action) is not a re-entry and leaves the active tab alone
-        if (Router.isFreshNav) ctx.tab = 'overview';
+        // going forward to this player's screen always lands on Overview; coming BACK to it (from his
+        // club, a team-mate) keeps the tab it was left on, and Router.refresh() (staying put after an
+        // in-screen action) leaves the active tab alone too
+        if (Router.isFreshNav && !Router.isBackNav) ctx.tab = 'overview';
         const tabs = mine ? ['overview', 'potential', 'morale', 'injuries', 'contract', 'development', 'history']
             : ['overview', 'potential', 'development', 'history'];
         if (!tabs.includes(ctx.tab)) ctx.tab = 'overview';
@@ -513,7 +513,7 @@ const ClientDetail = {
                 <div class="hint" style="margin-top:6px">${hint}</div>
             </div>`;
         }).join('');
-        return bars + this.talkCard(p) + this.moraleCaseCard(p) + `<div class="fcard" style="padding:11px 12px;font-size:var(--fs-sm);color:var(--text-muted);line-height:1.5;margin-bottom:var(--space-5)">${I18n.t('cd.moraleNote')}</div>` + this.bondBlock(p) + this.moraleAgentBlock(p) + this.supportBlock(p);
+        return bars + this.talkCard(p) + this.moraleCaseCard(p) + this.pledgeCard(p) + `<div class="fcard" style="padding:11px 12px;font-size:var(--fs-sm);color:var(--text-muted);line-height:1.5;margin-bottom:var(--space-5)">${I18n.t('cd.moraleNote')}</div>` + this.bondBlock(p) + this.moraleAgentBlock(p) + this.supportBlock(p);
     },
     // tapping a morale bar: what it is, and "Smooth talking" (Prestige shop) to hold it at 70
     openMoraleBar(id, dim) {
@@ -557,12 +557,21 @@ const ClientDetail = {
         if (!scene) { Dialogue.talkDone(e); Router.refresh(); return; }
         DialogueView.show(scene, function () { if (scene.answered) Dialogue.talkDone(e); GameState.save(); Router.refresh(); });
     },
+    // a pledge you gave him in a chat (the promise made over a complaint is on the case card above):
+    // what, what counts as keeping it, and how long you have. All of them: Clients > Promises.
+    pledgeCard(p) {
+        const list = Agency.promisesOf(p).filter(e => e.src === 'pledge');
+        if (!list.length) return '';
+        return `<div class="section-label" style="margin-top:var(--space-2)">${I18n.t('prm.his')}</div>` + list.map(e => PromisesScreen.row(e, false)).join('');
+    },
     moraleCaseCard(p) {
         const c = p.moraleCase; if (!c) return '';
         const aw = GameState.absWeek();
         const stageLabel = { 1: I18n.t('cd.stage.1'), 2: I18n.t('cd.stage.2'), 3: I18n.t('cd.stage.3') }[c.stage] || I18n.t('cd.stageN', { n: c.stage });
         const stageColor = c.stage >= 3 ? 'var(--danger)' : c.stage === 2 ? 'var(--warning)' : 'var(--info)';
         let body = `<div class="hint">${I18n.t('cd.unhappyAbout', { name: p.name, dim: this.dimLabel(c.dim).toLowerCase() })}</div>`;
+        // away on loan, a wage complaint waits for his return (Sim.wageCaseOnHold): say so, or the player waits for an escalation that never comes
+        if (Sim.wageCaseOnHold(p)) body += `<div class="frow"><span class="frow__k" style="white-space:normal"><i class="ti ti-player-pause"></i>${I18n.t('cd.caseLoanHold')}</span></div>`;
         if (c.promise) {
             const weeksLeft = Math.max(0, Math.ceil((c.promise.deadlineAbsWeek - aw)));
             const typeLabel = { move: I18n.t('cd.promiseType.move'), newContract: I18n.t('cd.promiseType.newContract'), playingTime: I18n.t('cd.promiseType.playingTime'), renegotiateRep: I18n.t('cd.promiseType.renegotiateRep') }[c.promise.type] || c.promise.type;

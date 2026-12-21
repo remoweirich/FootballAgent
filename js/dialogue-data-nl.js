@@ -934,6 +934,14 @@ const DIALOGUE_NL = {
         M544: "Dat is het plan. Eerst spelen, dan de dug-out.",
         M545: "Klopt. Het diploma kan nog een paar jaar in een la blijven liggen.",
         M546: "Eens. Ik hang mijn schoenen nog niet aan de wilgen.",
+        // Itchy feet: a move right away (Dec 2026)
+        M547: "Nu praten we. Hoe eerder, hoe beter.",
+        M548: "Eindelijk iemand die het snapt. Ga bellen.",
+        M549: "Ja. Koffers pakken, ik ben er klaar voor zodra jij het bent.",
+        M550: "Snel is goed. Gooi me alleen niet voor de eerste de beste club die belt.",
+        M551: "Meteen? Ik ben rusteloos, niet wanhopig.",
+        M552: "Ho even. Ik laat ze niet midden in alles in de steek.",
+        M553: "Dat gaat te snel. Mijn gezin heeft meer tijd nodig om zich voor te bereiden.",
     },
 
     // --- what the AGENT says when you pick a choice (Dialogue.SAY, keyed "scene:choice") ---
@@ -1171,6 +1179,8 @@ const DIALOGUE_NL = {
         'postcard:banter#2': "Bofkont. Ik heb hier een stapel contracten. Geniet maar voor ons allebei.",
         'coaching:praise#2': "Geweldig. Die plek langs de lijn gaat je ooit goed staan.",
         'coaching:modest#2': "Goed gedaan. Maar het veld heeft je nog even nodig.",
+        'itchy:soon': "Dan wachten we niet. Ik regel een nieuwe club voor je zodra de markt het toelaat. Dat is een toezegging.",
+        'itchy:soon#2': "Zeg maar niks meer. Ik begin vandaag met bellen en haal je er bij de eerste kans weg.",
     },
 
     // --- choice buttons (keyed "scene|choice") ---
@@ -1266,6 +1276,7 @@ const DIALOGUE_NL = {
         'postcard|banter': { label: "Sommigen moeten werken, weet je", hint: "" },
         'coaching|praise': { label: "Een trainer in de dop", hint: "Vier het met hem." },
         'coaching|modest': { label: "Eerst nog volop spelen", hint: "Mooi voor hem, maar de schoenen blijven aan." },
+        'itchy|soon': { label: "Meteen een transfer voor hem zoeken", hint: "Een toezegging: een nieuwe club voor het einde van de volgende transferperiode." },
     },
 
     // --- discovered "vocabulary": hobbies, keepsakes and occasions, keyed by the English value ---

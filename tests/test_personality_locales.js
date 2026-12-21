@@ -57,6 +57,7 @@ run(`Rng.seed(52); Clubs.init(); GameState.startNewGame('Netherlands', 'Testers'
             var prim = k === 'bustup' ? 'hothead' : k === 'rival' || k === 'reqmoney' ? 'mercenary' : k === 'reqcover' ? 'showman' : 'loyal';
             var make = function () { var p = mk(prim, 'humble', k === 'homesick' ? ABROAD : null, 30);
                 if (k === 'homesick') p.settling = { weeksLeft: 12, morale: true, knowsLang: false, lang: 'de', services: {} };
+                if (k === 'reqmoney') p.morale.wage = 50;   // he only asks for more money while unhappy with his pay
                 return p; };
             var entry = function (p) { return { type: k, playerId: p.id, talk: true, oppId: ABROAD.id, nation: 'Netherlands', rival: 'Northgate Sports' }; };
             var p = make(), sc = Dialogue.buildMomentScene(entry(p));

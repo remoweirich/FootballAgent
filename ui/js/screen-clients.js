@@ -105,10 +105,23 @@ const ClientsScreen = {
         <div class="chip-row" style="margin-bottom:var(--space-4)" data-wt="cl-filters">
             ${chip('all', 'ti-users', I18n.t('common.all'))}${chip('offers', 'ti-currency-euro', I18n.t('clients.filter.offers'))}${chip('sponsors', 'ti-tag', I18n.t('clients.filter.sponsors'))}${chip('injury', 'ti-bandage', I18n.t('clients.filter.injury'))}${chip('listed', 'ti-list-check', I18n.t('clients.filter.listed'))}${this.posButton()}
         </div>
+        ${this.promisesRow()}
         ${rows.length ? rows.map(r => this.card(r)).join('') : (all.length
             ? `<div class="empty"><div class="empty__icon"><i class="ti ti-filter-off"></i></div><div class="empty__title">${I18n.t('clients.noMatches')}</div><div class="empty__hint">${I18n.t('clients.noMatchesSub')}</div></div>`
             : `<div class="empty"><div class="empty__icon"><i class="ti ti-zoom-scan"></i></div><div class="empty__title">${I18n.t('home.noClients')}</div><div class="empty__hint">${I18n.t('clients.noClientsSub')}</div><a class="btn btn--accent-outline btn--sm empty__cta" href="#scouting"><i class="ti ti-zoom-scan"></i>${I18n.t('home.openScouting')}</a></div>`)}
         `;
+    },
+    // the way into the promise notebook, above the cards while you have a promise open: how many, and
+    // how long until the next one falls due (a fourth button in the header row did not fit a phone)
+    promisesRow() {
+        const list = Agency.openPromises(); if (!list.length) return '';
+        const due = list.filter(e => !e.held).map(e => Math.max(0, e.dueAbs - GameState.absWeek()));
+        const w = due.length ? Math.min(...due) : null;
+        return `<a href="#promises" class="cl-card" style="display:flex;align-items:center;gap:10px">
+            <i class="ti ti-signature" style="font-size:18px;color:var(--accent-text)"></i>
+            <span style="flex:1;min-width:0;color:var(--text);font-weight:var(--weight-semibold)">${I18n.t('prm.open', { n: list.length })}</span>
+            ${w != null ? `<span style="white-space:nowrap;font-size:var(--fs-sm);color:${w <= 4 ? 'var(--danger)' : 'var(--text-muted)'}">${I18n.t('cd.weeksLeft', { w })}</span>` : ''}
+            <i class="ti ti-chevron-right" style="color:var(--text-chevron)"></i></a>`;
     },
     card(r) {
         const p = r.p, club = r.club;
@@ -409,6 +422,41 @@ const ClientHistory = {
 Object.assign(ClientHistory, PositionFilter('ClientHistory'));
 Router.register('clienthist', { isMain: false, parent: 'clients', title: () => I18n.t('clienthist.title'), render(el) { ClientHistory.render(el); } });
 
+// ---------------- Promises: the notebook of open promises ----------------
+// Every promise you have open with a client (Agency.openPromises), soonest due first: what you said you
+// would do, what counts as doing it, and how long you have. One is kept the week it happens and broken
+// the week its time runs out, and a mail tells you either way. The client's Morale tab lists his own.
+const PromisesScreen = {
+    what(e) {
+        if (e.type === 'raise') return I18n.t('prm.what.raise', { target: UI.euro(e.target), now: UI.euro(e.now) });
+        return I18n.t('prm.what.' + e.type);
+    },
+    left(e) {
+        if (e.held) return `<span class="muted" style="white-space:nowrap;font-size:var(--fs-sm)">${I18n.t('prm.onHold')}</span>`;
+        const w = Math.max(0, e.dueAbs - GameState.absWeek());
+        return `<span style="white-space:nowrap;font-size:var(--fs-sm);color:${w <= 4 ? 'var(--danger)' : 'var(--text-muted)'}">${I18n.t('cd.weeksLeft', { w })}</span>`;
+    },
+    // one promise; withName = in the notebook (on his own page his name is already above it). The deadline
+    // sits on the first line, so what was promised and what keeps it get the full width underneath
+    row(e, withName) {
+        const p = e.p;
+        const first = withName ? `<span class="cl-name" style="min-width:0;overflow:hidden;text-overflow:ellipsis">${UI.flag(p.nationality)} ${UI.esc(p.name)}</span>`
+            : `<span style="font-size:var(--fs-sm);color:var(--text-muted)">${I18n.t('prm.src.' + e.src)}</span>`;
+        const body = `<div class="flex-row" style="justify-content:space-between;align-items:baseline;gap:10px">${first}${this.left(e)}</div>
+            <div style="color:var(--text);font-weight:var(--weight-semibold);margin-top:4px">${this.what(e)}</div>
+            <div class="cl-sub" style="white-space:normal;margin-top:3px">${withName ? I18n.t('prm.src.' + e.src) + ' · ' : ''}${I18n.t('prm.how.' + e.type)}</div>`;
+        return withName ? `<a href="${Router.link('client', p.id)}" class="cl-card" style="display:block">${body}</a>`
+            : `<div class="fcard" style="margin-bottom:var(--space-3)">${body}</div>`;
+    },
+    render(el) {
+        const list = Agency.openPromises();
+        el.innerHTML = `<p class="hint" style="margin-bottom:var(--space-4)">${I18n.t('prm.intro')}</p>` + (list.length
+            ? list.map(e => this.row(e, true)).join('')
+            : `<div class="empty"><div class="empty__icon"><i class="ti ti-signature"></i></div><div class="empty__title">${I18n.t('prm.none')}</div><div class="empty__hint">${I18n.t('prm.noneSub')}</div></div>`);
+    },
+};
+Router.register('promises', { isMain: false, parent: 'clients', title: () => I18n.t('prm.title'), render(el) { PromisesScreen.render(el); } });
+
 // ---------------- Records (shared by Client Records and a competition's Records tab) ----------------
 // Every client is ranked for each record: the record is held by everyone sharing the best value, and the
 // top five go to the record's sheet. A page reads as: a headline record (with second and third), then
@@ -471,7 +519,7 @@ const RecordKit = {
         const r = this._reg[i]; if (!r) return;
         const rows = r.top.map((x, k) => {
             const rank = r.top.findIndex(y => y.val === x.val) + 1;
-            return `<a href="${Router.link('client', x.p.id)}" class="rk-srow" onclick="Router.closeSheet && Router.closeSheet()"><span class="rk-rank${rank === 1 ? ' rk-rank--1' : ''}">${rank}</span>
+            return `<a href="${Router.link('client', x.p.id)}" class="rk-srow" onclick="Router.leaveSheet(this)"><span class="rk-rank${rank === 1 ? ' rk-rank--1' : ''}">${rank}</span>
                 <span class="rk-txt"><span class="rk-label">${this.who(x)}</span><span class="rk-who">${UI.esc(x.p.position)}${x.ex ? ' · ' + x.ex : ''}</span></span><span class="rk-sval${rank === 1 ? ' rk-sval--1' : ''}">${x.value}</span></a>`;
         }).join('');
         const lead = r.holders[0], bd = lead.bd && lead.bd.length ? lead.bd : null, max = bd ? Math.max(...bd.map(b => b[1])) || 1 : 1;
@@ -479,7 +527,7 @@ const RecordKit = {
             `<div class="rk-bar"><span class="rk-bk">${UI.esc(k)}</span><span class="rk-bt"><span style="width:${Math.max(4, Math.round(v / max * 100))}%"></span></span><span class="rk-bv">${this.num(v)}</span></div>${ex ? `<div class="rk-bex">${ex}</div>` : ''}`).join('')}</div>` : '';
         Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title" style="text-align:left">${r.label}</div>
             <p class="hint" style="margin:0 0 var(--space-2)">${I18n.t('records.yourClientsEver')}</p><div class="rk-sheet">${rows}</div>${bars}
-            <button class="btn btn--ghost" style="width:100%;margin-top:var(--space-3)" onclick="Router.closeSheet()">${I18n.t('common.done')}</button>`);
+            <button class="btn btn--ghost" style="width:100%;margin-top:var(--space-3)" onclick="Router.closeSheet()">${I18n.t('common.done')}</button>`, () => this.open(i));
     },
     emptyHTML() { return `<div class="empty"><div class="empty__icon"><i class="ti ti-award"></i></div><div class="empty__title">${I18n.t('records.noRecords')}</div><div class="empty__hint">${I18n.t('records.noRecordsSub')}</div></div>`; },
     // a whole page: the headline record, then each section in order (rows, or tiles for competitions)

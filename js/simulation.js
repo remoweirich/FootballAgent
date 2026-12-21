@@ -608,6 +608,7 @@ const Sim = {
             const mc = p.moraleCase, sDim = mc ? (mc.from || mc.dim) : null;
             if (mc && MORALE.SPILL_WEIGHT[sDim] && p.morale[sDim] < MORALE.BAND_BAD
                 && !(pending && (mc.dim === 'club' || mc.dim === 'wage'))
+                && !this.wageCaseOnHold(p)
                 && !(p._spillPauseUntilAbs != null && aw < p._spillPauseUntilAbs))
                 p.morale.agent = Math.max(0, p.morale.agent - (MORALE.SPILL_STAGE[mc.stage] || 0) * MORALE.SPILL_WEIGHT[sDim]);
             Agency.holdMorale(p);   // "Smooth talking" (Prestige shop): a held bar never falls below 70
@@ -622,8 +623,9 @@ const Sim = {
             // starts (Dialogue.rollWeeks), so it averages out; an even-tempered client never rolls.
             const spd = traitMult(p, 'complaintSpeed');
             ['club', 'time', 'wage', 'agent'].forEach(dim => {
-                // a player with a move agreed does not complain about his club or his wage any more
-                const quiet = pending && (dim === 'club' || dim === 'wage');
+                // a player with a move agreed does not complain about his club or his wage any more,
+                // and one away on loan keeps his wage gripe until he is back (see wageCaseOnHold)
+                const quiet = (pending && (dim === 'club' || dim === 'wage')) || (dim === 'wage' && awayOnLoan(p));
                 const was = p._badStreak[dim] || 0;
                 p._badStreak[dim] = !quiet && p.morale[dim] < MORALE.BAND_BAD ? was + 1 : 0;
                 if (spd !== 1 && p._badStreak[dim] === 1 && was === 0) (p._badNeed = p._badNeed || {})[dim] = Math.max(1, Dialogue.rollWeeks(MORALE.CASE_OPEN_BAD_STREAK / spd));
@@ -688,6 +690,14 @@ const Sim = {
             }
             // a move is agreed: his club grievance is settled by leaving; it neither escalates nor forces a move
             if (p.pendingTransfer && (c.dim === 'club' || c.dim === 'wage')) return;
+            // away on loan: the whole wage complaint waits, its clocks stopped (see wageCaseOnHold)
+            if (this.wageCaseOnHold(p)) {
+                c.heldWeeks = (c.heldWeeks || 0) + 1;
+                if (c.promise) c.promise.deadlineAbsWeek += 1;
+                if (c.stage3Abs != null) c.stage3Abs += 1;
+                if (c.leaveAtAbsWeek != null) c.leaveAtAbsWeek += 1;
+                return;
+            }
             // breaking point + free to walk: any stage-3 case fires the agent once his representation
             // term is up. A player still under a rep contract can't leave (an agent case chips at your
             // reputation instead, and a time/club case forces a club move via _forcedMoves), but once
@@ -732,8 +742,19 @@ const Sim = {
                 limit = c._lim.n;
             }
             const needsWindow = c.dim === 'club' || c.dim === 'time';
-            if (c.stage < 3 && aw - c.sinceAbsWeek >= limit && (!needsWindow || transferWindowPassedBetween(c.sinceAbsWeek, aw))) this._escalateMoraleCase(p, events);
+            // weeks it spent on hold (a loan) do not count: the clock picks up where it stopped
+            const since = c.sinceAbsWeek + (c.heldWeeks || 0);
+            if (c.stage < 3 && aw - since >= limit && (!needsWindow || transferWindowPassedBetween(since, aw))) this._escalateMoraleCase(p, events);
         });
+    },
+    // A complaint that began over his wage (still about the wage, or already a transfer request over
+    // it) is on hold while he is away on a real loan: you can't list him, shop him or bring him back,
+    // so there is nothing you could do about it. It neither opens nor escalates, costs you nothing in
+    // his opinion of you, and its deadlines wait; it picks up where it was the week he is back.
+    // (A spell with his own club's U21 or B team is no loan: you can recall him from that.)
+    wageCaseOnHold(p) {
+        const c = p && p.moraleCase;
+        return !!c && (c.dim === 'wage' || c.from === 'wage') && awayOnLoan(p);
     },
 
     // International Scouting Licence enforcement (runs weekly). Only bites if you're actually scouting
@@ -779,7 +800,7 @@ const Sim = {
     _escalateMoraleCase(p, events) {
         const c = p.moraleCase; if (!c || c.stage >= 3) return;
         if (this._moraleImproving(p, c.from || c.dim)) { c.promise = null; return; }   // a broken promise still cost you; the next stage waits
-        c.stage += 1; c.sinceAbsWeek = GameState.absWeek(); c.promise = null;
+        c.stage += 1; c.sinceAbsWeek = GameState.absWeek(); c.promise = null; delete c.heldWeeks;
         const club = Clubs.getClubById(p.clubId);
         if (c.stage === 2) {
             if (c.dim === 'time') {
