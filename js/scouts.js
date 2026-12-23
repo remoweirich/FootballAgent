@@ -643,14 +643,18 @@ const Scouts = {
     // on the scout, so it goes when he does: released or retired, the list is gone. Each entry is a
     // snapshot of the find (id, name, position, nationality, age, rating, week), because the player can
     // later drop off your radar (cleared from your finds, or aged out unsigned) and leave the world.
-    // At most FINDS_MAX, the oldest dropping off: about 15 seasons of a busy scout.
+    // At most FINDS_MAX, about 15 seasons of a busy scout. The oldest find you never signed drops off
+    // first: the ones who became your clients are his record and stay (the card lists them first).
     FINDS_MAX: 300,
     noteFind(s, p) {
         if (!s || !p) return;
         const list = this.finds(s);   // (an older save's first find may already be in it from the backfill)
         if (list.some(f => f.i === p.id)) return;
         list.push({ i: p.id, n: p.name, p: p.position, c: p.nationality, a: p.age, r: p.ability, t: GameState.absWeek() });
-        if (list.length > this.FINDS_MAX) list.splice(0, list.length - this.FINDS_MAX);
+        while (list.length > this.FINDS_MAX) {
+            const k = list.findIndex(f => { const q = GameState.getPlayer(f.i); return !(q && (q.agentId === 'me' || q.everClient)); });
+            list.splice(k >= 0 ? k : 0, 1);
+        }
     },
     // A save from before the list: what is still in the world under his name since he was hired. Only
     // ever filled once, so his rating and age at the find are what they were in that first look.

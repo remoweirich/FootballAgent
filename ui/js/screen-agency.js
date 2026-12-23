@@ -297,9 +297,14 @@ const ReputationScreen = {
     },
     // ---- kit sale: pick one client ----
     openKitSale() {
-        const list = Agency.clients().slice().sort((a, b) => Agency.kitSaleValue(b) - Agency.kitSaleValue(a) || b.ability - a.ability);
-        // a client who earns nothing (a free agent without sponsors) has no shirts to sell: shown, but greyed out
-        const rows = list.map(p => { const v = Agency.kitSaleValue(p); return `<button class="list-row" style="width:100%;background:none;border:0;text-align:left;${v > 0 ? 'cursor:pointer' : 'opacity:.45'}" ${v > 0 ? '' : 'disabled'} onclick="ReputationScreen.kitSale('${p.id}')"><span style="flex:1;min-width:0;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${UI.esc(p.name)} <span class="muted">${p.ability}</span></span><span class="muted">${UI.euro(v)}</span></button>`; }).join('');
+        const list = Agency.clients().slice().sort((a, b) => Agency.kitSaleActive(a) - Agency.kitSaleActive(b) || Agency.kitSaleValue(b) - Agency.kitSaleValue(a) || b.ability - a.ability);
+        // a client who earns nothing (a free agent without sponsors) has no shirts to sell, and one whose
+        // shirts are still on sale (the malus running) can't be sold again: both shown, but greyed out
+        const rows = list.map(p => {
+            const v = Agency.kitSaleValue(p), busy = Agency.kitSaleActive(p), can = v > 0 && !busy;
+            const right = busy ? I18n.t('pr.kit.onSale', { n: Agency.kitSaleWeeksLeft(p) }) : UI.euro(v);
+            return `<button class="list-row" style="width:100%;background:none;border:0;text-align:left;${can ? 'cursor:pointer' : 'opacity:.45'}" ${can ? '' : 'disabled'} onclick="ReputationScreen.kitSale('${p.id}')"><span style="flex:1;min-width:0;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${UI.esc(p.name)} <span class="muted">${p.ability}</span></span><span class="muted">${right}</span></button>`;
+        }).join('');
         Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${I18n.t('pr.shop.kitSale')}</div>
             <p class="hint">${I18n.t('pr.kit.note')}</p>
             <div style="max-height:52vh;overflow-y:auto">${rows}</div>

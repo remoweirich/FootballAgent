@@ -220,10 +220,12 @@ check('spotlight: the final, the goals, the rating, the sponsor, and a plain lin
     && en.spOld === `${ctx.name} has been in the headlines all week.`, en);
 check('the bust-up, homesickness and the contract year say what and where', en.bustup.includes(ctx.club) && /row/.test(en.bustup)
     && en.homesick === `${ctx.name} has been at ${ctx.club} for 4 weeks and is still settling in abroad.` && en.contractyear.includes(ctx.club), en);
-check('call-ups and rival agents get no line: their openers always name it', en.callup === null && en.rival === null, en);
+check('call-ups get no line: their openers always name it', en.callup === null, en);
+// (a rival agency got none either until 23 Dec 2026; now its line says what is at stake: test_batch_2026_12_23.js)
+check('a rival agency names itself, the client and the stake', en.rival === `Halden & Co, another agency, have offered to represent ${ctx.name}. He wants to hear why he should stay with you. If you can't convince him, he leaves your agency.`, en.rival);
 const missingLoc = [];
 for (const l of LOCS) for (const [k, v] of Object.entries(ctx.by[l])) {
-    if (k === 'callup' || k === 'rival') { if (v !== null) missingLoc.push(l + ':' + k + ':notnull'); continue; }
+    if (k === 'callup') { if (v !== null) missingLoc.push(l + ':' + k + ':notnull'); continue; }
     if (!v || /\{|\}|dlg2\.|undefined|\u0001/.test(v)) missingLoc.push(l + ':' + k + ':' + v);
     else if (l !== 'en' && v === ctx.by.en[k]) missingLoc.push(l + ':' + k + ':english');
     else if (k !== 'spSponsor' && !v.includes(ctx.name)) missingLoc.push(l + ':' + k + ':noname');

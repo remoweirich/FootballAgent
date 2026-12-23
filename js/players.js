@@ -154,6 +154,15 @@ const PlayerGen = {
     // (amateur, reputation ~30) pays far less than a similarly-tiered but professional foreign club.
     // Above ability 50 pay accelerates (a great player isn't just "a bit more" than a good one — the gap
     // to genuine elite quality is where the big money is), while lower abilities are untouched.
+    // The wage level (Dec 2026 rebalance, so sponsorships count for more of an agency's income): every
+    // wage at 90% of what it was, and less again at small clubs, below club reputation 58 by the square
+    // root of rep/58 (rep 50 -16%, rep 40 -25%, rep 30 -35% all told). Everything priced off a wage
+    // follows (club wage budgets, offers, market wage, kit sale and media day, gifts).
+    WAGE_LEVEL: 0.9, WAGE_SMALL_REP: 58, WAGE_SMALL_EXP: 0.5,
+    wageScale(rep) {
+        const r = rep != null ? rep : 45;
+        return this.WAGE_LEVEL * (r < this.WAGE_SMALL_REP ? Math.pow(Math.max(10, r) / this.WAGE_SMALL_REP, this.WAGE_SMALL_EXP) : 1);
+    },
     wageFor(ability, reputation) {
         const rep = reputation != null ? reputation : 45;
         // A gentle curve below 76 (mediocre players don't get rich), then a steep elite premium above,
@@ -164,6 +173,7 @@ const PlayerGen = {
         let w = 1.4 * Math.pow(ability, 2) * Math.pow(1.024, Math.max(0, ability - 50));
         if (ability > 76) w *= Math.pow(1.12, ability - 76);
         w *= Math.max(0.4, Math.min(3.0, Math.pow(rep / 58, 1.1)));
+        w *= this.wageScale(rep);
         return Math.max(30, Math.round(w / 10) * 10);
     },
     sponsorBaseFor(ability) { return ability < 60 ? 0 : Math.round(Math.pow(ability - 55, 2) * 5 / 10) * 10; },
@@ -560,6 +570,22 @@ function formBiasOf(p) {
     }
     return p.formTrait + p._formVal;
 }
+// What his form adds to a match rating (League.playMatch and international matches). Kept apart from
+// formBiasOf, which also sets his share of the goals and assists (formShare in js/league.js) and is untouched.
+// The season's swing counts in full; his class trait only in part (FORM_RATING_SHARE). Since December 2026 the
+// elite already rate higher through what they do: a bigger share of the goals and assists, and a lift for their
+// team (League.FORM_IMPACT). With the whole trait on top as well, a consistently excellent player averaged over
+// 8.0 in nearly every season at a top club, a generational one about 9 (Jens, 22 Dec 2026). Without it they
+// rated barely above anyone else (+0.1 to +0.3). The share is highest for keepers and defenders, who score
+// least, and lowest for forwards, whose goals already count. Measured over 40 Premier League seasons, five
+// points above his club, against a normal player in the same spot: excellent +0.42 to +0.54, generational
+// +0.68 to +0.89 (was +1.0 and +1.7); at a top club an excellent player averages 7.7-8.0, a generational one
+// 8.0-8.4 (was 8.3-8.5 and 8.9-9.2). Goals and assists are unchanged.
+const FORM_RATING_SHARE = { GK: 0.45, CB: 0.45, LB: 0.45, RB: 0.45, CDM: 0.40, CM: 0.40, CAM: 0.40, LW: 0.35, RW: 0.35, ST: 0.35 };
+function formRatingOf(p) {
+    const all = formBiasOf(p), t = p.formTrait || 0;   // (formBiasOf first: it draws his season's swing)
+    return all - t + t * (FORM_RATING_SHARE[p.position] ?? 0.40);
+}
 // How far above (or below) the standard around him a player is, converted into rating. Being
 // clearly better than your club is what earns big averages, and it bites quickly: five points
 // of ability above your team-mates is already a real edge. Beyond about twelve the returns
@@ -607,6 +633,16 @@ function u21ParentId(idOrPlayer) { const v = typeof idOrPlayer === 'string' ? id
 
 // career timeline x value (age, fractional within season)
 function careerAge(p) { return Math.round((p.age + (GameState.week) / 52) * 100) / 100; }
+// His career-high rating, which never goes down with age (Best XI, a scout's finds). peakAbility is
+// kept in weeklyTick, but a player from a save older than that field got it only from his rating on
+// that day, so his rating history (kept while he is your client) is read as well.
+function peakAbilityOf(p) {
+    if (!p) return 0;
+    let best = Math.max(p.peakAbility || 0, p.ability || 0);
+    const h = p.history && p.history.ability;
+    if (h) for (let i = 0; i < h.length; i++) { const v = h[i] && h[i].value; if (v > best) best = v; }
+    return best;
+}
 function recordAbilityPoint(p) {
     if (!p.history) p.history = { ability: [], wage: [], fees: [] };
     const t = GameState.absWeek(), arr = p.history.ability;

@@ -50,7 +50,11 @@ const ClientsScreen = {
             const hasSponsor = GameState.inbox.some(m => m.kind === 'sponsor' && m.offer && m.offer.playerId === p.id);
             // expired reps sort as the most urgent (lowest) value - the deal has already run out
             const repLeft = p.repExpired ? -1 : (p.repUntilSeason != null ? p.repUntilSeason - GameState.seasonStartYear : 0);
-            const mor = (typeof moraleAvg === 'function' && p.morale) ? moraleAvg(p) : 0;
+            // morale sorts by his worst bar, then the average: one bar in the red is a real problem, while an
+            // under-18 (club pinned at 80) or a new signing (wage cannot fall) sits at a steady ~70-80 average
+            // and sank below him when only the average counted (Dec 2026)
+            const m4 = p.morale ? [p.morale.club, p.morale.time, p.morale.wage, p.morale.agent].map(v => v || 0) : [0];
+            const mor = Math.min.apply(null, m4) * 1000 + ((typeof moraleAvg === 'function' && p.morale) ? moraleAvg(p) : 0);
             const listed = !!(p.transferListed || p.loanListed);
             return { p, club, tot, hasOffer, hasSponsor, listed, contractLeft: Agency.contractSeasonsLeft(p), repLeft, mor };
         });

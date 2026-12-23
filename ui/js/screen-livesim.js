@@ -12,7 +12,6 @@
 
 const LiveView = {
     BASE_MS_PER_MIN: 730,    // 1x default: brisk (~90 minutes in ~66s), speed up from here to 2x/4x
-    SLOWMO: 0.25,            // while an event narrates, the clock crawls at 25% of the default speed
     LINE_MS: 2900,           // real time between a chain's pieces revealing (start → middle → end) — paced to read
     GOAL_HOLD_MS: 2000,      // a goal freezes the clock this long and flashes the board (the celebration)
     EVENT_HOLD_MS: 2000,     // after ANY narrated player event lands its result, hold this long so you can read how it went
@@ -201,8 +200,10 @@ const LiveView = {
     // ---------- clock ----------
     // Two modes. Normal: the clock runs at `speed × default`, and when it reaches an event the event
     // is added to the feed and (if it's a multi-piece chain) narration begins. Narrating: the clock
-    // crawls at 25% of the default while the chain's start → middle → end pieces appear one at a
-    // time, like live commentary; the goal/card only LANDS (score, stats) once the last piece shows.
+    // stands still while the chain's start → middle → end pieces appear one at a time, like live
+    // commentary, so a highlight that starts in the 45th minute ends in it (until Dec 2026 the clock
+    // crawled on at a quarter speed and a long one ended three or four minutes later); the goal/card
+    // only LANDS (score, stats) once the last piece shows.
     _tick() {
         const st = this.s;
         if (st.done || st.paused) return;
@@ -218,7 +219,7 @@ const LiveView = {
             if (st.reveal.landAt) {
                 if (now < st.reveal.landAt) { this._paint(); return; }
                 st.reveal.landAt = null; st.reveal.nextAt = now;
-            } else st.clock += (this.TICK_MS * this.SLOWMO) / this.BASE_MS_PER_MIN;   // slow-mo during an event
+            }
             if (now >= st.reveal.nextAt) {
                 if (st.reveal.e._shown < (st.reveal.e.lines || []).length) st.reveal.e._shown += 1;
                 if (st.reveal.e._shown >= (st.reveal.e.lines || []).length && !st.reveal.read) {

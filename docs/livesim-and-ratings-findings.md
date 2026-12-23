@@ -273,6 +273,27 @@ The lifts look large against a 7.00 average because the bar is "every season", n
 a season average still carries ~0.29 of spread from results, goals and the form draw, so clearing
 7.50 nineteen years in twenty needs a mean nearer 8.0.
 
+**Update, 22 December 2026: the lift is only partly in the rating now.** Since the goal-share work of
+December 2026 the two rare players also take a bigger share of the goals and assists (`formShare`) and
+lift their team (`League.FORM_IMPACT`). With the whole lift still added to every rating on top, a
+consistently excellent player averaged 8.2-8.5 at a top club (90-100% of seasons 8.0+) and a
+generational one 8.9-9.2. Jens asked for that to come down without touching the goals. Taking the lift
+out entirely left them barely above anyone (+0.1 to +0.3: a goal is only worth 0.75 of one match), and
+keeping it for keepers and defenders only left those as inflated as before. So `formRatingOf` (js/players.js)
+keeps the season's swing in full and the class lift in part, by position (`FORM_RATING_SHARE`): keepers and
+defenders 0.45, midfield 0.40, attack 0.35. Measured over 40 Premier League seasons, a player five points
+above his club, against a normal player in the same spot:
+
+| | Fulham (76), player 81 | Arsenal (90), player 95 |
+|---|---|---|
+| normal | 6.8-7.0 | 7.2-7.5 |
+| excellent | 7.3-7.5 (was 7.8-8.1) | 7.7-8.0 (was 8.3-8.5), 0-48% of seasons 8.0+ |
+| generational | 7.6-7.8 (was 8.5-8.8) | 8.0-8.4 (was 8.9-9.2), 57-100% of seasons 8.0+ |
+
+`formShare` still reads the whole of `formBiasOf`, so the goal and assist shares are as they were. The
+ratings that come down feed growth (`FORM_PIVOT`: an excellent player's factor ~1.3-1.55 instead of ~1.5-1.6),
+the season form bonus and the hot-form role step (`HOT_RATING`); normal players are untouched.
+
 **Measure a scorer inside real fixtures, not in a harness.** Three different numbers came out for
 "what is a 16-goal season worth": 7.45 from arithmetic on the formula, 7.63 from a harness that
 generated its own scorelines, and 7.32 from real league fixtures. The harness was wrong because

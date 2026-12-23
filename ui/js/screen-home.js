@@ -33,6 +33,11 @@ Home.needsAttention = function () {
         const g = p.pledge, gw = g ? g.dueAbs - GameState.absWeek() : null;
         if (g && gw <= 4) items.push({ icon: 'ti-signature', color: 'var(--warning)', title: I18n.t('home.attn.promiseDeadline'), sub: I18n.t('home.attn.promiseSub', { name: p.name, w: Math.max(0, gw) }), go: `client/${p.id}` });
     });
+    // a club that asked you for a player (js/club-requests.js): until you answer or the window closes
+    if (typeof ClubRequests !== 'undefined') ClubRequests.open().forEach(m => {
+        const r = m.request, club = Clubs.getClubById(r.clubId); if (!club) return;
+        items.push({ icon: 'ti-user-search', color: 'var(--accent-text)', title: I18n.t(r.kind === 'loan' ? 'home.attn.requestLoan' : 'home.attn.request'), sub: I18n.t('home.attn.requestSub', { club: club.name, pos: r.pos || r.national || I18n.t('creq.anyPos'), w: Math.max(0, r.dueAbs - GameState.absWeek()) }), go: `mail/${m.id}` });
+    });
     // a client who reached out and has not had his answer yet (it lapses after a few weeks)
     if (typeof Dialogue !== 'undefined' && Dialogue.waitingTalks) Dialogue.waitingTalks().forEach(e => {
         const p = GameState.getPlayer(e.playerId); if (!p) return;

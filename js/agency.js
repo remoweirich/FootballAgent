@@ -230,6 +230,7 @@ const Agency = {
         if (e.item && this.prestigeItem(key) >= this.PRESTIGE_ITEM_MAX) return 'full';
         if (key === 'mediaDay' && this.clients().length < 3) return 'clients';
         if (key === 'kitSale' && !this.clients().length) return 'noClient';
+        if (key === 'kitSale' && this.clients().every(p => this.kitSaleActive(p))) return 'kitBusy';
         return null;
     },
     buyPrestigeItem(key) {
@@ -264,9 +265,13 @@ const Agency = {
     KIT_SALE_WEEKS_LEN: 52,
     kitSaleValue(p) { return this._payWeeks(p, this.KIT_SALE_PAY_WEEKS); },
     kitSaleActive(p) { return !!(p && p._kitSaleUntil != null && GameState.absWeek() < p._kitSaleUntil); },
+    kitSaleWeeksLeft(p) { return this.kitSaleActive(p) ? p._kitSaleUntil - GameState.absWeek() : 0; },
+    // One sale per client while its malus runs: otherwise the same star could be sold five times over
+    // for the price of one year of fewer bids.
     holdKitSale(id) {
         const p = GameState.getPlayer(id);
         if (!p || p.agentId !== 'me' || !(this.kitSaleValue(p) > 0)) return { ok: false, message: I18n.t('pr.kit.pick') };
+        if (this.kitSaleActive(p)) return { ok: false, message: I18n.t('pr.kit.busy', { name: p.name, n: this.kitSaleWeeksLeft(p) }) };
         if (this.prestigeBlock('kitSale')) return { ok: false, message: I18n.t('pr.err.cost') };
         const amount = this.kitSaleValue(p);
         this._spendPrestige(this.PRESTIGE_SHOP.kitSale.cost);
@@ -485,10 +490,8 @@ const Agency = {
         const lev = GameState.agency.reputation - p.ability;
         const band = p.morale ? moraleBand(moraleAvg(p)) : 'MID';
         const tol = band === 'GOOD' ? MORALE.COMMISSION_TOLERANCE_GOOD : band === 'BAD' ? MORALE.COMMISSION_TOLERANCE_BAD : 0;
-        return {
-            wage: Math.max(5, Math.min(18, Math.round(10 + lev * 0.32 + tol))),
-            sponsor: Math.max(6, Math.min(20, Math.round(12 + lev * 0.36 + tol)))
-        };
+        const wage = Math.max(5, Math.min(18, Math.round(10 + lev * 0.32 + tol)));
+        return { wage, sponsor: Math.min(23, wage + this.SPONSOR_COMMISSION_EXTRA) };
     },
     // The concession a new client makes is driven by his POTENTIAL tier vs the AGENCY's reputation:
     // a future legend gives a big agency almost nothing and won't touch a small one at all, while a
@@ -527,11 +530,14 @@ const Agency = {
         return cfg.br[cfg.br.length - 1][1];   // above the floor but below the lowest bracket
     },
     // signing ceiling: the tier/rep concession, plus a touch of extra tolerance for a longer commitment
+    // A client gives up more of his sponsorships than of his wage: up to this many points more (2 until
+    // Dec 2026, when sponsorships were made to count for more of an agency's income).
+    SPONSOR_COMMISSION_EXTRA: 5,
     maxSignCommissions(p, term) {
         const base = this.signConcession(p);
         if (base == null) return { wage: 0, sponsor: 0, refuses: true };
         const wage = Math.round(base + Math.max(0, term - 1) * 0.4);   // up to +3.6 at a 10-year deal
-        return { wage: Math.max(1, Math.min(25, wage)), sponsor: Math.max(1, Math.min(27, wage + 2)) };
+        return { wage: Math.max(1, Math.min(25, wage)), sponsor: Math.max(1, Math.min(30, wage + this.SPONSOR_COMMISSION_EXTRA)) };
     },
 
     // multi-step representation negotiation. term 1..10; longer term => higher tolerance.
@@ -786,7 +792,7 @@ const Agency = {
         p.squadRole = 'fringe';
         if (wasWage < this.PRO_WAGE_FLOOR) {
             const pro = Math.max(2500, this.offeredWage(p, parent, { loyalty: false, jitter: false }));
-            p.wage = pro; p.contractUntilSeason = GameState.seasonStartYear + 2; p._contractAbility = p.ability;
+            p.wage = pro; p.contractUntilSeason = GameState.seasonStartYear + 2; p._contractAbility = p.ability; delete p._oldWages;
             if (p.agentId === 'me' && typeof recordWagePoint === 'function') recordWagePoint(p);
             // his first professional contract is a life moment, not just a ledger entry
             if (p.agentId === 'me' && typeof Dialogue !== 'undefined') Dialogue.queueMoment({ type: 'procontract', playerId: p.id });
@@ -837,7 +843,7 @@ const Agency = {
             let proNote = '';
             if ((p.wage || 0) < this.PRO_WAGE_FLOOR && club) {
                 const pro = Math.max(2500, this.offeredWage(p, club, { loyalty: false, jitter: false }));
-                p.wage = pro; p.contractUntilSeason = GameState.seasonStartYear + 2; p._contractAbility = p.ability;
+                p.wage = pro; p.contractUntilSeason = GameState.seasonStartYear + 2; p._contractAbility = p.ability; delete p._oldWages;
                 if (p.agentId === 'me' && typeof recordWagePoint === 'function') recordWagePoint(p);
                 if (p.agentId === 'me' && typeof Dialogue !== 'undefined') Dialogue.queueMoment({ type: 'procontract', playerId: p.id });
                 proNote = I18n.t('ag.recall.proNote', { amt: UI.money(pro) });
@@ -1474,9 +1480,12 @@ const Agency = {
         if (st && st.y === y && st.c === club.id) return st.s;
         const worth = this.offeredWage(p, club, { loyalty: true, jitter: false, full: true });
         const role = p.squadRole;
+        // a contract signed before the Dec 2026 wage rebalance is judged on the old wage level when it
+        // comes to letting him go: wages fell under him, he did not get greedy (_oldWages, set on load)
+        const legacy = p._oldWages ? 1 / PlayerGen.wageScale(club.reputation) : 1;
         let s;
         if (this.lostBelief(p, club)) s = 'release';
-        else if (p.wage > worth * 1.6) s = (role === 'key' || role === 'starter') ? (this.loyalVeteran(p, club) ? 'hold' : 'cut') : 'release';
+        else if (p.wage > worth * 1.6 * legacy) s = (role === 'key' || role === 'starter') ? (this.loyalVeteran(p, club) ? 'hold' : 'cut') : 'release';
         else if (p.wage > worth * 1.01) s = 'hold';   // already paid above what he is worth to them
         else {
             const r = Rng.next(), drop = Math.min(this.RENEW_RELEASE_CAP, (this.RENEW_RELEASE[role] ?? 0.45) * this.renewFormMult(p).release);
@@ -2006,6 +2015,8 @@ const Agency = {
             const neg = o.neg;
             this.changeRelationship(toClub.id, this.concludeRelDelta(neg ? neg.profile : 'NEUTRAL', neg ? neg.round : 1));
         }
+        // they asked you for a player and you found them one (js/club-requests.js)
+        if (o.requested && typeof ClubRequests !== 'undefined') this.changeRelationship(toClub.id, ClubRequests.FILL_REL);
 
         GameState.removeMail(mail.id);
         // agreeing a move kills every other open approach for him: rival bids, loan offers, AND any
@@ -2053,7 +2064,7 @@ const Agency = {
         delete p.pendingTransfer; delete p.joiningClubId; delete p._joinSeason;
         p.squadRole = this.roleForAge((pkg.role && ROLE_ORDER.includes(pkg.role)) ? pkg.role : this.maxRoleAt(p, toClub), p.age);
         p.cupKeeper = p.position === 'GK' && !!pkg.cupKeeper;   // the negotiated Cup Goalkeeper flag (GK only)
-        recordWagePoint(p); p._contractAbility = p.ability;   // his rating when this contract was signed (outgrownContract)
+        recordWagePoint(p); p._contractAbility = p.ability; delete p._oldWages;   // his rating when this contract was signed (outgrownContract)
 
         if (fromClub) this.changeRelationship(fromClub.id, pkg.initiatedByAgent ? +1 : +3);
         // agent-negotiated deals already booked their conclusion goodwill in acceptTransfer (profile-based);
@@ -2100,6 +2111,7 @@ const Agency = {
             if (!pkg.forced) this._creditAgentAction(p, MORALE.AGENT_DEAL_BONUS);
         }
         GameState.addLog(I18n.t('ag.log.moveDone', { name: p.name, club: toClub.name, fee: UI.money(pkg.fee), bonus: UI.money(pkg.bonus) }), 'transfer');
+        if (p.agentId === 'me' && typeof Dialogue !== 'undefined' && Dialogue.settleKeptPledge) Dialogue.settleKeptPledge(p);   // a pledged move is kept now
         const myCut = Math.round(pkg.wage * p.wageCommission / 100);
         return { ok: true, message: I18n.t('ag.tr.completed', { name: p.name, club: toClub.name, role: roleLabel(p.squadRole, p.age, p.position, p.cupKeeper), until: GameState.seasonLabelFor(p.contractUntilSeason), free: pkg.wasFree ? I18n.t('ag.freeTransfer') : '', bonus: UI.money(pkg.bonus), cut: UI.money(myCut) }), bonus: pkg.bonus };
     },
@@ -2142,7 +2154,7 @@ const Agency = {
         p.transferListed = false; delete p._listedAbs; delete p._listWins; p.loanListed = false; p._loanOk = false;   // committing to a new deal takes him off the market
         if (role && ROLE_ORDER.includes(role)) p.squadRole = this.roleForAge(role, p.age);
         p.cupKeeper = p.position === 'GK' && !!opts.cupKeeper && role === 'rotation';   // Cup Goalkeeper (GK Back Up only)
-        recordWagePoint(p); p._contractAbility = p.ability;
+        recordWagePoint(p); p._contractAbility = p.ability; delete p._oldWages;
         // renewals stay NEUTRAL (no fee to weigh), so goodwill is the neutral +2, plus the fast-deal
         // bonus when it was wrapped up inside the first couple of rounds (see concludeRelDelta)
         this.changeRelationship(club.id, this.concludeRelDelta('NEUTRAL', o.neg ? o.neg.round : 1));
@@ -2162,6 +2174,7 @@ const Agency = {
         }
         p.morale.club = Math.min(100, p.morale.club + Math.round(renewBoost));
         this._checkPromiseKept(p, ['newContract', 'renegotiateRep']);
+        if (typeof Dialogue !== 'undefined' && Dialogue.settleKeptPledge) Dialogue.settleKeptPledge(p);   // a pledged raise is kept now
         this._creditAgentAction(p, MORALE.AGENT_DEAL_BONUS);
         GameState.removeMail(mail.id);
         // He has just committed: every bid on the table dies with the signature. Clubs that still
@@ -2194,6 +2207,7 @@ const Agency = {
         if (p.morale) { p.morale.time = MORALE.TIME_RESET_ON_MOVE; }
         p._playStreak = 0; p._benchStreak = 0;
         this.changeRelationship(borrower.id, +2);
+        if (o.requested && typeof ClubRequests !== 'undefined') this.changeRelationship(borrower.id, ClubRequests.FILL_REL);   // the player they asked you for
         this._checkPromiseKept(p, ['playingTime', 'renegotiateRep']);
         if (timeWasBelowGood) this._creditAgentAction(p, hadPlayingTimeCase ? MORALE.AGENT_LOAN_BONUS_OPEN_CASE : MORALE.AGENT_LOAN_BONUS);
         else this._creditAgentAction(p, 0);   // still counts as contact for the neglect clock, just no bonus
@@ -2459,12 +2473,16 @@ const Agency = {
         return Math.round(this._leagueCap(club.division) * factor);
     },
     // intrinsic value of a player, independent of any particular buyer
-    playerValue(p) {
-        let v = 380 * Math.pow(1.15, p.ability);                       // steep in current ability
+    // the value curve by ability alone (before potential, age, form and contract): see playerValue
+    baseValue(ability) {
+        const v = 380 * Math.pow(1.15, ability);                       // steep in current ability
         // Soft-cap the very top of the ability curve so elite fees don't run away: it barely touches
         // players below ~80, but bends the 90+ range down hard (to a giant club a 99 tops out around
         // €250m, a 91 around €130m). Michaelis-style saturation toward a ~€300m asymptote.
-        v = 300e6 * v / (v + 317e6);
+        return 300e6 * v / (v + 317e6);
+    },
+    playerValue(p) {
+        let v = this.baseValue(p.ability);
         const potGap = Math.max(0, (p.potential || p.ability) - p.ability);
         const potWeight = p.age <= 21 ? 1.3 : p.age <= 25 ? 0.8 : p.age <= 28 ? 0.4 : 0.15;
         v *= 1 + potGap * 0.045 * potWeight * this.potentialConfidence(p.ability);   // upside is worth most in the young — but muted for unproven low-ability players, see potentialConfidence()
@@ -2481,16 +2499,15 @@ const Agency = {
         v *= 0.78 + Math.min(4, yrsLeft) * 0.11;                       // longer deal left -> pricier
         return v;
     },
+    // buyer-quality premium: from mid-table up this is unchanged, but it falls away steeply for genuinely
+    // weak/amateur clubs (Dutch Derde Divisie, deep regional leagues abroad) instead of flooring at 72% of
+    // "full value" for literally any buyer, however small
+    buyerFactor(rep) { return rep >= 45 ? (0.72 + rep / 150) : Math.max(0.04, Math.pow(rep / 45, 4.5) * 1.02); },
     estimateFee(p, targetClub, opts = {}) {
         if (this.isPreContractFree(p)) return 0;   // a pre-contract signing costs no transfer fee (Bosman)
         let v = this.playerValue(p);
         if (targetClub) {
-            const rep = targetClub.reputation;
-            // buyer-quality premium: from mid-table up this is unchanged, but it now falls away steeply
-            // for genuinely weak/amateur clubs (Dutch Derde Divisie, deep regional leagues abroad) instead
-            // of floors at 72% of "full value" for literally any buyer, however small
-            const factor = rep >= 45 ? (0.72 + rep / 150) : Math.max(0.04, Math.pow(rep / 45, 4.5) * 1.02);
-            v *= factor;
+            v *= this.buyerFactor(targetClub.reputation);
             v = Math.min(v, this.buyerMaxFee(targetClub));            // but never beyond what they can afford
         }
         // a formal (stage 2+) transfer request is public knowledge — incoming bids come in lower.

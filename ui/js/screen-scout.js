@@ -157,17 +157,31 @@ const ScoutCard = {
                 <div class="info"><span>${I18n.t('sc.peak')}</span><b>${peak}</b></div>
             </div>`;
     },
-    // Everyone he has found for you, newest first (Scouts.finds). A player still in the world links to
-    // his page and shows his rating now; one who has dropped off your radar stays listed, greyed, with
-    // what he was when found. Released or retired, the scout takes the list with him.
+    // What he has found for you (Scouts.finds). First the finds who became your clients, now or
+    // before, best career-high rating first: that is his record. Below them only the two best of each
+    // age (at the find) you never signed; the rest of his unsigned finds are counted, not listed.
+    // A player still in the world links to his page; one who has dropped off your radar stays listed,
+    // greyed, with what he was when found. Released or retired, the scout takes the list with him.
+    UNSIGNED_PER_AGE: 2,
     findsList(s) {
         const finds = Scouts.finds(s).slice().reverse();
         const head = `<div class="section-label" style="margin-top:var(--space-5)">${I18n.t('sc.foundTitle', { n: finds.length })}</div>`;
         if (!finds.length) return head + `<p class="muted">${I18n.t('sc.foundNone')}</p>`;
         const want = new Set(finds.map(f => f.i)), byId = {};
         GameState.players.forEach(p => { if (want.has(p.id)) byId[p.id] = p; });
+        const best = f => { const p = byId[f.i]; return p ? Math.max(peakAbilityOf(p), f.r || 0) : (f.r || 0); };
+        const signed = [], byAge = {};
+        finds.forEach(f => {
+            const p = byId[f.i];
+            if (p && (p.agentId === 'me' || p.everClient)) signed.push(f);
+            else (byAge[f.a] = byAge[f.a] || []).push(f);
+        });
+        signed.sort((a, b) => best(b) - best(a) || b.t - a.t);
+        const unsigned = [].concat(...Object.values(byAge).map(g => g.sort((a, b) => best(b) - best(a) || b.t - a.t).slice(0, this.UNSIGNED_PER_AGE)))
+            .sort((a, b) => best(b) - best(a) || a.a - b.a);
+        const hidden = finds.length - signed.length - unsigned.length;
         const sep = `<span style="color:var(--text-chevron)">·</span>`;
-        const rows = finds.map(f => {
+        const row = f => {
             const p = byId[f.i];
             const status = !p ? I18n.t('sc.found.gone')
                 : p.agentId === 'me' ? I18n.t('sc.found.client')
@@ -180,12 +194,17 @@ const ScoutCard = {
                         <div class="flex-row" style="gap:6px"><span class="cl-name">${UI.flag(f.c)} ${UI.esc(f.n)}</span>${pill}</div>
                         <div class="cl-sub">${UI.posChip(f.p)} ${sep} ${when}</div>
                     </div>
-                    ${p ? UI.abilityBadge(p.ability) : ''}
+                    ${p ? UI.abilityBadge(best(f)) : ''}
                 </div>`;
             return p ? `<a href="${Router.link('client', p.id)}" class="cl-card" style="display:block">${inner}</a>`
                 : `<div class="cl-card" style="opacity:.6">${inner}</div>`;
-        }).join('');
-        return head + `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('sc.foundHint')}</p>` + rows;
+        };
+        const sub = t => `<div class="section-label" style="margin-top:var(--space-4);font-size:var(--fs-xs)">${t}</div>`;
+        return head + `<p class="hint" style="margin-bottom:var(--space-3)">${I18n.t('sc.foundHint')}</p>`
+            + sub(I18n.t('sc.foundSigned', { n: signed.length }))
+            + (signed.length ? signed.map(row).join('') : `<p class="muted">${I18n.t('sc.foundNoSigned')}</p>`)
+            + (unsigned.length ? sub(I18n.t('sc.foundUnsigned', { n: this.UNSIGNED_PER_AGE })) + unsigned.map(row).join('') : '')
+            + (hidden > 0 ? `<p class="muted" style="margin-top:var(--space-2);font-size:var(--fs-xs)">${I18n.t('sc.foundHidden', { n: hidden })}</p>` : '');
     },
 
     // ---------------- Assignment ----------------

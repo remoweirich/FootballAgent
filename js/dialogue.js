@@ -607,6 +607,10 @@ const Dialogue = {
         if (g.type === 'home') return !!club && p.clubId !== g.clubId && club.country === ((p.facts && p.facts.home) || this._homeCountryOf(p));
         return false;
     },
+    // A pledge is kept the moment the move or the new contract goes through (Agency._finalizeTransfer,
+    // acceptRenewal), so it leaves the notebook at once with its mail. Until Dec 2026 only the weekly
+    // tick noticed, a week late when the move completed after it.
+    settleKeptPledge(p) { if (p && p.pledge && this.PLEDGE[p.pledge.type] && this._pledgeKept(p, p.pledge)) this._pledgeTick(p); },
     _pledgeTick(p) {
         const g = p.pledge; if (!g) return;
         const P = this.PLEDGE[g.type]; if (!P) { delete p.pledge; return; }
@@ -1725,8 +1729,9 @@ const Dialogue = {
     // A grey line above his first message that says what the talk is about. Many openers are written
     // from inside the moment ("It still hurt to miss that one", "It's nice, but I don't want it to
     // look like I'm bigger than the club"), and a talk can wait up to three weeks on his page, so
-    // without it the player has to guess which game or which fuss he means. Call-ups, snubs and
-    // rival agents name their subject in every opener and get no line. Null when nothing is known.
+    // without it the player has to guess which game or which fuss he means. Call-ups and snubs name
+    // their subject in every opener and get no line. A rival agency gets one that says what is at stake
+    // (some openers only say "They promised me covers", Dec 2026). Null when nothing is known.
     BENCH_CTX: ['final', 'playoff', 'decider', 'derby', 'giant'],
     _talkContext(entry, p, extra) {
         const cid = (typeof effectiveClubId === 'function' ? effectiveClubId(p) : p.clubId) || p.clubId;
@@ -1761,6 +1766,7 @@ const Dialogue = {
                 return n >= 2 ? this._t('dlg2.ctx.itchy', Object.assign({ n }, v), '{name} has been at {club} for {n} seasons.') : null;
             }
             case 'contractyear': return club ? this._t('dlg2.ctx.contractyear', v, "{name}'s contract with {club} runs out at the end of this season, and no new offer has come in.") : null;
+            case 'rival': return this._t('dlg2.ctx.rival', Object.assign({ rival: extra.rival || entry.rival || '' }, v), "{rival}, another agency, have offered to represent {name}. He wants to hear why he should stay with you. If you can't convince him, he leaves your agency.");
             default: return null;
         }
     },

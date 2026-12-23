@@ -113,6 +113,22 @@ check('after the last line of an event the clock stands still 1.5s, THEN the res
     } finally { sb.Date.now = realNow; }
 });
 
+// Dec 2026: the clock stands still for the whole highlight (it crawled on at a quarter speed, so one
+// that started in the 45th minute ended in the 48th)
+check('a highlight starts and ends in the same minute: the clock does not move while its lines appear', () => {
+    LiveView.show(match({ hg: 1, ag: 0 }), () => {});
+    const multi = LiveView.timeline.events.find(e => !e.silent && (e.lines || []).length > 2);
+    if (!multi) return true;
+    let now = 1e9; const realNow = sb.Date.now; sb.Date.now = () => now;
+    try {
+        LiveView.s.revealed = LiveView.timeline.events.indexOf(multi); LiveView.s.clock = multi.minute - 0.01; LiveView.s.hold = null; LiveView.s.reveal = null;
+        LiveView._tick();                                   // the clock reaches his minute: the highlight starts
+        const started = LiveView.s.reveal && LiveView.s.reveal.e === multi, clock0 = LiveView.s.clock;
+        let n = 0; while (LiveView.s.reveal && n++ < 400) { now += 100; LiveView._tick(); }
+        return started && !LiveView.s.reveal && Math.floor(clock0) === multi.minute && LiveView.s.clock === clock0;
+    } finally { sb.Date.now = realNow; }
+});
+
 check('Clients tab: by position, a substitute waits on the bench then shows ▲minute, full time shows 90\' and who was out', () => {
     LiveView.show(match({ hg: 1, ag: 0, clients: [
         { playerId: 'p1', name: 'Luca Meier', position: 'LW', styleRole: 'winger', squadRole: 'key', side: 'home', played: true, started: true, goals: 1, assists: 0, yellow: 0, red: 0, rating: 7.9 },

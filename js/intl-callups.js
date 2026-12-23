@@ -352,7 +352,7 @@ Object.assign(Internationals, {
             if (ga === 0 && ['GK', 'CB', 'LB', 'RB'].includes(p.position)) rating += 0.6;
             if (ga >= 3 && ['GK', 'CB'].includes(p.position)) rating -= 0.45;
             if (typeof PlayerGen !== 'undefined' && PlayerGen.gauss) { const swing = PlayerGen.gauss(0, 0.62); rating += standout > 0 ? Math.max(0, swing) : swing; }
-            if (typeof formBiasOf === 'function') rating += formBiasOf(p);
+            if (typeof formRatingOf === 'function') rating += formRatingOf(p);
             rating = Math.max(4.0, Math.min(10, rating));
             c.ratingSum += rating; a.rating = rating;
             p._weekApps = (p._weekApps || 0) + (a.full ? 1 : 0.5);   // international minutes count for development too

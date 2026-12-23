@@ -581,7 +581,7 @@ const GameState = {
     // run() upgrades a save from the previous version to its own `to`; the pipeline runs every entry
     // newer than the loaded save, in order. A legacy save with no schemaVersion is inferred from the
     // old `worldV` marker (v2) or treated as v1 otherwise, so the very first saves still upgrade cleanly.
-    SCHEMA_VERSION: 12,
+    SCHEMA_VERSION: 13,
     MIGRATIONS: [
         { to: 2, run(gs, d) { gs._migrateWorldV2(d); } },     // frozen-NPC world model + anchor/reputation split
         { to: 3, run(gs) { gs._migrateScoutRegions(); } },    // reshaped Portugal/Belgium scouting regions
@@ -593,8 +593,14 @@ const GameState = {
         { to: 9, run(gs) { gs._migrateAmericas(); } },       // the Americas: their competitions for the current season, caught up silently
         { to: 10, run(gs) { gs._migrateAmericas(); } },      // Africa (CAF): same mechanism - Internationals.sync catches up any region a save lacks
         { to: 11, run(gs) { gs._migrateAmericas(); } },      // Asia and Oceania (AFC, OFC): the same
-        { to: 12, run(gs) { gs._migrateAgeing(); } }         // ageing by position group; retirement age by position, with a real spread
+        { to: 12, run(gs) { gs._migrateAgeing(); } },        // ageing by position group; retirement age by position, with a real spread
+        { to: 13, run(gs) { gs._migrateWageLevel(); } }      // Dec 2026 wage rebalance: running contracts keep their wage
     ],
+    // Wages came down (PlayerGen.wageScale). A contract already running keeps its wage, and is marked so
+    // that renewalStance does not read the gap as overpay and let him go; the mark goes at his next contract.
+    _migrateWageLevel() {
+        (this.players || []).forEach(p => { if (p && p.clubId && p.wage > 0 && !p.retired) p._oldWages = 1; });
+    },
     _runMigrations(d) {
         // Structural defaults, not versioned steps: they must apply on EVERY load, because a save at
         // the current version can still lack a lazily-added field (see the corresponding weekly ensure

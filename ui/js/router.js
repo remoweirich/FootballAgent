@@ -341,6 +341,10 @@ const Router = {
         } else if (def.seasonBar) {
             // the player card: its name is right below, so the bar shows the season ("37/38") instead, and no week ±
             chrome = `<div class="push-bar"><button class="push-bar__back" onclick="Router.back()" aria-label="${I18n.t('common.back')}"><i class="ti ti-chevron-left" style="font-size:24px"></i></button><span class="push-bar__title push-bar__season">${GameState.seasonLabel()}</span>${this.settingsButton()}${this.financeStrip({ noNet: true })}${this.inboxButton()}</div>`;
+        } else if (def.barRight) {
+            // a screen with its own control on the top bar (the Best XI's name and menu): no money strip
+            // and no gear there, since nothing on it costs money, just back, title, its control and the inbox
+            chrome = `<div class="push-bar"><button class="push-bar__back" onclick="Router.back()" aria-label="${I18n.t('common.back')}"><i class="ti ti-chevron-left" style="font-size:24px"></i></button><span class="push-bar__title" style="flex:none">${this.title(def, params)}</span>${def.barRight(params)}${this.inboxButton()}</div>`;
         } else {
             chrome = `<div class="push-bar"><button class="push-bar__back" onclick="Router.back()" aria-label="${I18n.t('common.back')}"><i class="ti ti-chevron-left" style="font-size:24px"></i></button><span class="push-bar__title">${this.title(def, params)}</span>${this.settingsButton()}${this.financeStrip()}${this.inboxButton()}</div>`;
         }

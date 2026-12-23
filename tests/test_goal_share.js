@@ -124,5 +124,38 @@ check('in a match: only a client in the starting XI counts, and it cuts what the
 check('national teams count their elite stars and starters the same way', (() => { const I = require('fs').readFileSync(require('path').join(__dirname, '..', 'js/intl-callups.js'), 'utf8'), N = require('fs').readFileSync(require('path').join(__dirname, '..', 'js/internationals.js'), 'utf8');
     return /League\.formImpact\(list\.filter/.test(I) && /\* \(dx\.score \|\| 1\) \* \(dy\.concede \|\| 1\)/.test(N); })());
 
+// ---------------- form in the match rating (22 December 2026) ----------------
+// The elite already rate higher through what they do (a bigger share of the goals, a lift for their team), so the
+// rating keeps his season swing in full and only part of his class lift: keepers and defenders 0.45, midfield 0.40,
+// attack 0.35 (FORM_RATING_SHARE). The goal share still reads the whole of his form.
+const fr = J(`var mk = function (t, pos, sw) { return { formTrait: t, _formVal: sw, _formSeason: GameState.seasonStartYear, position: pos }; };
+    var near = function (a, b) { return Math.abs(a - b) < 1e-9; };
+    var st = mk(1.62, 'ST', 0.2), gk = mk(0.98, 'GK', -0.1), cm = mk(1.62, 'CM', 0), lw = mk(0.05, 'LW', 0.7);
+    return JSON.stringify({ st: near(formRatingOf(st), 0.2 + 0.35 * 1.62), gk: near(formRatingOf(gk), -0.1 + 0.45 * 0.98), cm: near(formRatingOf(cm), 0.40 * 1.62),
+        swing: near(formRatingOf(lw), 0.7 + 0.35 * 0.05), share: near(formShare(st), Math.exp(GOAL_FORM * (1.62 + 0.2))) });`);
+fr.both = /rating \+= formRatingOf\(p\)/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js/intl-callups.js'), 'utf8'));
+check('the rating keeps his season swing and part of his class lift (attack 0.35, midfield 0.40, keepers and defenders 0.45)', fr.st && fr.gk && fr.cm && fr.swing, fr);
+check('...his share of the goals still reads the whole of his form, and international matches rate the same way', fr.share && fr.both, fr);
+// a striker five above a top club, his season swing held at 0, 10 league seasons per class in real fixtures
+// (measured on 22 Dec 2026: normal ~7.5, excellent ~7.9, generational ~8.3; the whole lift gave 8.5 and 9.2)
+const fx = J(`var club = Clubs.allClubs.filter(function (c) { return c.country === 'England' && c.tier === 1; }).sort(function (a, b) { return b.reputation - a.reputation; })[0];
+    var opps = Clubs.getClubsByDivision(club.division).filter(function (c) { return c.id !== club.id; });
+    Clubs.getClubsByDivision(club.division).forEach(function (c) { c.seasonDelta = 0; });
+    var p = GameState.players.filter(function (x) { return x.clubId === club.id && !x.agentId && x.position !== 'GK'; }).sort(function (a, b) { return b.ability - a.ability; })[0];
+    p.position = 'ST'; Agency.signPlayer(p, 8, 8, 4); p.styleRole = null; p.ability = club.reputation + 5;
+    var avg = function (t) { p.formTrait = t; p._recent = []; __sqCacheWeek = -1; var rs = 0, n = 0;
+        for (var s = 0; s < 10; s++) { p._formVal = 0; p._formSeason = GameState.seasonStartYear;
+            opps.forEach(function (o) { [[club.id, o.id], [o.id, club.id]].forEach(function (pair) {
+                p.injury = null; p._suspended = 0; p.squadRole = 'key';
+                var r = League.playMatch(pair[0], pair[1], club.division, true), me = ((pair[0] === club.id ? r.homeAppear : r.awayAppear) || []).find(function (x) { return x.p === p; });
+                if (me) { rs += me.rating; n++; } }); });
+            GameState.agency.talkProposals = []; GameState.agency.pendingScenes = []; }
+        return rs / n; };
+    var out = { club: club.name + ' ' + club.reputation, normal: avg(0), exc: avg(0.98), gen: avg(1.62) };
+    p.agentId = null; __sqCacheWeek = -1; return JSON.stringify(out);`);
+check('a consistently excellent striker five above a top club averages under 8.15 (the whole lift gave ~8.5)', fx.exc < 8.15, fx);
+check('...still clearly above a normal one (+0.2 to +0.75), and a generational one above him again, under 8.65 (was ~9.2)',
+    fx.exc - fx.normal >= 0.2 && fx.exc - fx.normal <= 0.75 && fx.gen - fx.exc >= 0.15 && fx.gen - fx.exc <= 0.65 && fx.gen < 8.65, fx);
+
 console.log(failed ? '\nFAILED' : '\nAll goal-share checks passed.');
 process.exit(failed ? 1 : 0);

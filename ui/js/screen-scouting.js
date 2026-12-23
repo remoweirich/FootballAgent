@@ -43,6 +43,31 @@ const ScoutingScreen = {
     NEW_WEEKS: 5,
     findsFilter: 'all',
     findsList() { return GameState.players.filter(p => p.knownToAgent && p.agentId == null && !p.dismissedTalent && !p.archived && p.age <= 22).sort((a, b) => b.ability - a.ability); },
+    // Sort: by ability (best first), or by the scout's potential verdict as on the Clients tab (top of
+    // its range, then bottom, then by name, so it never leaks who is really better within one verdict).
+    // Tapping the chosen sort again turns it round.
+    findsSort: 'ability', findsDir: 'desc',
+    FINDS_SORTS: ['ability', 'potential'],
+    sortFinds(list) {
+        const dir = this.findsDir === 'asc' ? -1 : 1;
+        if (this.findsSort !== 'potential' || typeof Scouting === 'undefined') return list.slice().sort((a, b) => (b.ability - a.ability) * dir || String(a.name).localeCompare(String(b.name)));
+        const ks = new Map(list.map(p => { Scouting.ensureReport(p); return [p, Scouting.ceilingRange(p) || { upper: -1, lower: -1 }]; }));
+        return list.slice().sort((a, b) => { const x = ks.get(a), y = ks.get(b); return ((y.upper - x.upper) || (y.lower - x.lower)) * dir || String(a.name).localeCompare(String(b.name)); });
+    },
+    pickFindsSort() {
+        Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${I18n.t('clients.sortTitle')}</div>
+            <div id="findsSortBody">${this.findsSortRows()}</div>
+            <button class="btn btn--ghost" style="width:100%;margin-top:var(--space-3)" onclick="Router.closeSheet()">${I18n.t('common.done')}</button>`);
+    },
+    findsSortRows() {
+        return this.FINDS_SORTS.map(id => `<button class="list-row" style="width:100%;background:none;border:0;cursor:pointer;text-align:left" onclick="ScoutingScreen.setFindsSort('${id}')"><span style="flex:1;color:var(--text)">${I18n.t('clients.sort.' + id)}</span>${this.findsSort === id ? `<i class="ti ${this.findsDir === 'asc' ? 'ti-sort-ascending' : 'ti-sort-descending'}" style="color:var(--accent)"></i>` : ''}</button>`).join('');
+    },
+    setFindsSort(id) {
+        if (this.findsSort === id) this.findsDir = this.findsDir === 'asc' ? 'desc' : 'asc';
+        else { this.findsSort = id; this.findsDir = 'desc'; }
+        const body = document.getElementById('findsSortBody'); if (body) body.innerHTML = this.findsSortRows();
+        this.renderSection();
+    },
     isNewFind(p) { return p.discoveredWeek != null && GameState.absWeek() - p.discoveredWeek < this.NEW_WEEKS; },
     setFindsFilter(f) { this.findsFilter = f; this.renderSection(); },
     finds() {
@@ -50,11 +75,14 @@ const ScoutingScreen = {
         if (!all.length) return `<div class="empty"><div class="empty__icon"><i class="ti ti-file-text"></i></div><div class="empty__title">${I18n.t('scouting.noFinds')}</div><div class="empty__hint">${I18n.t('scouting.noFindsSub')}</div><button class="btn btn--accent-outline btn--sm empty__cta" onclick="ScoutingScreen.setTab('market')"><i class="ti ti-user-plus"></i>${I18n.t('scouting.hireScout')}</button></div>`;
         const fresh = all.filter(p => this.isNewFind(p));
         if (this.findsFilter !== 'new') this.findsFilter = 'all';
-        const list = this.findsFilter === 'new' ? fresh : all;
+        const list = this.sortFinds(this.findsFilter === 'new' ? fresh : all);
         const chip = (id, icon, label, n) => `<button class="cl-chip ${this.findsFilter === id ? 'cl-on' : ''}" onclick="ScoutingScreen.setFindsFilter('${id}')"><i class="ti ${icon}" style="font-size:13px"></i>${label} <span class="cl-ct">${n}</span></button>`;
-        const bar = `<div class="flex-row" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:var(--space-4)">
+        const bar = `<div class="flex-row" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:var(--space-4);flex-wrap:wrap">
                 <div class="chip-row" style="margin:0">${chip('all', 'ti-users', I18n.t('common.all'), all.length)}${chip('new', 'ti-sparkles', I18n.t('scouting.filter.new'), fresh.length)}</div>
-                <button class="gbtn" style="flex:none" onclick="ScoutingScreen.confirmClear()"><i class="ti ti-trash"></i>${I18n.t('scouting.clearAll')}</button>
+                <div class="flex-row" style="gap:8px;margin-left:auto">
+                    <button class="gbtn" style="flex:none" onclick="ScoutingScreen.pickFindsSort()"><i class="ti ti-arrows-sort"></i>${I18n.t('clients.sort.' + this.findsSort)}<i class="ti ti-chevron-down" style="color:var(--text-faint)"></i></button>
+                    <button class="gbtn" style="flex:none" onclick="ScoutingScreen.confirmClear()"><i class="ti ti-trash"></i>${I18n.t('scouting.clearAll')}</button>
+                </div>
             </div>`;
         const rows = list.length ? list.map(p => {
                 const club = Clubs.getClubById(p.clubId);
@@ -65,6 +93,7 @@ const ScoutingScreen = {
                         <div style="flex:1;min-width:0">
                             <div class="flex-row" style="gap:6px"><span class="cl-name">${UI.flag(p.nationality)} ${UI.esc(p.name)}</span><span style="font-size:var(--fs-sm);color:var(--text-faint)">${p.age}y</span>${isNew ? `<span class="pill pill--accent" style="padding:1px 7px;font-size:10px">${I18n.t('scouting.new')}</span>` : ''}</div>
                             <div class="cl-sub">${UI.posChip(p.position)} <span style="color:var(--text-chevron)">·</span> <span class="flex-row" style="gap:5px;display:inline-flex">${UI.crest(club)}${club ? club.name : '—'}</span></div>
+                            ${this.findsSort === 'potential' && typeof Scouting !== 'undefined' ? `<div class="cl-sub" style="color:var(--state-good)"><i class="ti ti-zoom-scan" style="font-size:12px"></i>${UI.esc(Scouting.ceilingFor(p))}</div>` : ''}
                         </div>
                         ${UI.abilityBadge(p.ability)}
                     </div>

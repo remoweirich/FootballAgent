@@ -97,21 +97,24 @@ const finds = JSON.parse(run(`var a = GameState.agency; a.balance = 1e7; a.scout
     var first = got[0], rec = s.finds[0];
     // one of them drops off the radar (cleared from your finds and gone from the world)
     var goneId = got[got.length - 1].id; GameState.players = GameState.players.filter(function (p) { return p.id !== goneId; });
+    s.finds.find(function (x) { return x.i === goneId; }).r = 99;   // (the best of his age, so he is among the unsigned that are listed)
     // another signs with you
     got[0].agentId = 'me'; got[0].everClient = true;
     var el = { innerHTML: '' }; ScoutCard.ctx(s.id).tab = 'history'; ScoutCard.render(el, s.id); var h = el.innerHTML;
-    var newestFirst = h.indexOf(UI.esc(got[got.length - 2].name)) < h.indexOf(UI.esc(got[1].name));
+    // (since 23 Dec 2026 the finds who signed come first, then only the two best unsigned of each age: test_batch_2026_12_23.js)
+    var shown = got.filter(function (p) { return h.indexOf(UI.esc(p.name)) >= 0; });
+    var clientFirst = shown.every(function (p) { return p === got[0] || h.indexOf(UI.esc(got[0].name)) < h.indexOf(UI.esc(p.name)); });
     var out = { ok: r.ok, fresh: fresh, n: got.length, listed: s.finds.length, ids: s.finds.map(function (x) { return x.i; }).join() === got.map(function (p) { return p.id; }).join(),
         snap: rec.n === first.name && rec.p === first.position && rec.a === first.age && rec.r === first.ability && rec.t === GameState.absWeek(),
-        title: h.indexOf(I18n.t('sc.foundTitle', { n: got.length })) >= 0, allNamed: got.every(function (p) { return h.indexOf(UI.esc(p.name)) >= 0; }),
+        title: h.indexOf(I18n.t('sc.foundTitle', { n: got.length })) >= 0, someNamed: shown.length >= 3,
         link: h.indexOf('#client/' + got[1].id) >= 0, goneShown: h.indexOf(I18n.t('sc.found.gone')) >= 0 && h.indexOf('#client/' + goneId) < 0,
-        client: h.indexOf(I18n.t('sc.found.client')) >= 0, newestFirst: newestFirst, chart: h.indexOf(I18n.t('sc.chartAbility')) >= 0 && h.indexOf(I18n.t('sc.chartAbility')) < h.indexOf(I18n.t('sc.foundTitle', { n: got.length })) };
+        client: h.indexOf(I18n.t('sc.found.client')) >= 0, clientFirst: clientFirst, chart: h.indexOf(I18n.t('sc.chartAbility')) >= 0 && h.indexOf(I18n.t('sc.chartAbility')) < h.indexOf(I18n.t('sc.foundTitle', { n: got.length })) };
     Scouts.release(s.id);
     out.released = a.scouts.length === 0 && !a.scouts.some(function (x) { return x.finds; });
     return JSON.stringify(out);`));
 check('a newly hired scout starts with an empty list', finds.ok && finds.fresh, JSON.stringify(finds));
 check('every player he finds is recorded, in order, with name, position, age, rating and week', finds.n >= 6 && finds.listed === finds.n && finds.ids && finds.snap, JSON.stringify(finds));
-check('the History tab lists them all under his rating, newest first', finds.chart && finds.title && finds.allNamed && finds.newestFirst, JSON.stringify(finds));
+check('the History tab lists them under his rating, the one who signed with you first', finds.chart && finds.title && finds.someNamed && finds.clientFirst, JSON.stringify(finds));
 check('...a player still around links to his page; one who became a client is marked so; one off your radar stays listed, unlinked', finds.link && finds.client && finds.goneShown, JSON.stringify(finds));
 check('releasing the scout wipes the list with him', finds.released, JSON.stringify(finds));
 

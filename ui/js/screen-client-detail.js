@@ -314,7 +314,7 @@ const ClientDetail = {
         Router.sheet(`<div class="sheet__handle"></div><div class="sheet__title">${I18n.t('cd.offerRepTitle', { name: p.name })}</div>
             <p class="hint">${I18n.t('cd.signHint')}</p>${this.potentialPrompt(p, s)}
             <label class="field-label">${I18n.t('cd.wageCut')} <span id="signWageVal" class="editable-val">${s.wage}</span>%</label><input class="range" type="range" min="1" max="25" value="${s.wage}" oninput="ClientDetail.signSlide('${id}','wage',this.value)">
-            <label class="field-label">${I18n.t('cd.sponsorCut')} <span id="signSponsorVal" class="editable-val">${s.sponsor}</span>%</label><input class="range" type="range" min="1" max="25" value="${s.sponsor}" oninput="ClientDetail.signSlide('${id}','sponsor',this.value)">
+            <label class="field-label">${I18n.t('cd.sponsorCut')} <span id="signSponsorVal" class="editable-val">${s.sponsor}</span>%</label><input class="range" type="range" min="1" max="30" value="${s.sponsor}" oninput="ClientDetail.signSlide('${id}','sponsor',this.value)">
             <label class="field-label">${I18n.t('cd.repLength')} <span id="signTermVal" class="editable-val">${s.term}</span>${I18n.t('nego.seasonsSuffix')}</label><input class="range" type="range" min="1" max="10" value="${s.term}" oninput="ClientDetail.signSlide('${id}','term',this.value)">
             <button class="btn btn--primary" style="margin-top:var(--space-5)" id="signProposeBtn" ${this.signBlocked(id) ? 'disabled' : ''} onclick="ClientDetail.proposeSign('${id}')"><i class="ti ti-send"></i>${I18n.t('cd.proposeTerms')}</button>
             ${this.signBlocked(id) ? `<p class="hint" style="margin-top:var(--space-2);color:var(--accent-text)">${I18n.t('cd.signMustMatch')}</p>` : ''}

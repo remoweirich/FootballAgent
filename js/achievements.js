@@ -99,14 +99,21 @@ const Achievements = {
         try { return ['gym', 'pool', 'training_ground', 'medical_center'].every(id => Upgrades.ownsEquip(id)); } catch (e) { return false; }
     },
     // the STARTING eleven only (formation slots, never the bench): avg of peak abilities, complete = all filled
+    // Since Dec 2026 there can be up to 20 saved XIs (GameState.bestXI = { v: 2, list }): the best of them
+    // counts, a complete one before any incomplete one. An older save's single XI ({ formation, picks }) still reads.
     _xi() {
         const bx = GameState.bestXI;
-        if (!bx || !bx.formation || typeof BestXI === 'undefined') return { complete: false, avg: 0 };
-        const f = BestXI.FORMATIONS[bx.formation]; if (!f) return { complete: false, avg: 0 };
-        const picks = bx.picks || {};
-        let sum = 0, n = 0;
-        f.slots.forEach(s => { const p = picks[s.id] && GameState.getPlayer(picks[s.id]); if (p) { sum += (p.peakAbility || p.ability || 0); n++; } });
-        return { complete: n === f.slots.length, avg: n ? sum / n : 0 };
+        if (!bx || typeof BestXI === 'undefined') return { complete: false, avg: 0 };
+        const one = xi => {
+            const f = xi && BestXI.FORMATIONS[xi.formation]; if (!f) return { complete: false, avg: 0 };
+            const picks = xi.picks || {};
+            let sum = 0, n = 0;
+            f.slots.forEach(s => { const p = picks[s.id] && GameState.getPlayer(picks[s.id]); if (p) { sum += (typeof peakAbilityOf === 'function' ? peakAbilityOf(p) : (p.peakAbility || p.ability || 0)); n++; } });
+            return { complete: n === f.slots.length, avg: n ? sum / n : 0 };
+        };
+        let best = { complete: false, avg: 0 };
+        (bx.v === 2 ? (bx.list || []) : [bx]).forEach(xi => { const r = one(xi); if ((r.complete && !best.complete) || (r.complete === best.complete && r.avg > best.avg)) best = r; });
+        return best;
     },
 
     // ---- definitions (flat; `group` clusters them for display, order preserved) ----

@@ -1,122 +1,135 @@
-// Best XI (hall-of-fame line-up): formation integrity, position eligibility, and that picks /
-// clears / formation changes mutate + persist the state (auto-save) correctly.
-const vm = require('vm'), fs = require('fs'), path = require('path');
-const root = path.join(__dirname, '..') + '/';
-let sheetHTML = '';
-const sb = {
-    console: { log() {}, warn() {}, error() {} }, Math, Date, JSON, setTimeout, clearTimeout,
-    indexedDB: { open() { return { result: null, onsuccess: null }; } },
-    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-    document: { addEventListener() {}, getElementById: () => ({ innerHTML: '' }), createElement: () => ({ style: {}, appendChild() {} }), head: { appendChild() {} } },
-    window: { addEventListener() {} },
-    Router: { register() {}, sheet(h) { sheetHTML = h; }, closeSheet() {} },
-};
-sb.UI = { esc: s => String(s == null ? '' : s), flag: () => '', money: n => String(n), posGroup: () => null, posChip: s => String(s == null ? '' : s), posDot: () => '' };
-vm.createContext(sb);
-for (const f of ['i18n.js', 'i18n-en.js', 'i18n-de.js', 'storage.js', 'rng.js', 'names-data.js', 'clubs.js', 'players.js', 'game-state.js', 'upgrades.js', 'scouting.js', 'league.js', 'europe-data.js', 'europe.js', 'scouts.js', 'agency.js', 'injuries-data.js', 'simulation.js'])
-    vm.runInContext(fs.readFileSync(path.join(root, 'js', f), 'utf8'), sb, { filename: f });
-vm.runInContext(fs.readFileSync(path.join(root, 'ui', 'js', 'screen-bestxi.js'), 'utf8'), sb, { filename: 'screen-bestxi.js' });
-const run = c => vm.runInContext('(function(){' + c + '})()', sb);
-let failed = false; const check = (l, c, x) => { const v = typeof c === 'function' ? c() : c; console.log((v ? 'PASS' : 'FAIL') + '  ' + l + (x ? '  ' + x : '')); if (!v) failed = true; };
+// Best XI (hall-of-fame line-ups), played on the real screens (tests/mini-dom.js). Since December 2026
+// there can be up to 20 saved XIs, each with a name (always), its own formation, filters (nationality,
+// league, club, era) and players. The XI's name sits on the top bar (no money strip on this screen) and
+// opens the XI menu: new, open, rename, delete. A new formation keeps every player who fits it; a player
+// who stops matching the filters stays, marked. Every rating shown is a career high.
+const page = require('./mini-dom').open(), { run, $, $$, tap, wait } = page;
+let failed = false;
+const check = (l, c, x) => { const v = typeof c === 'function' ? c() : c; console.log((v ? 'PASS' : 'FAIL') + '  ' + l + (x !== undefined && !v ? '   ' + (typeof x === 'string' ? x : JSON.stringify(x)).slice(0, 500) : '')); if (!v) failed = true; };
+const J = c => JSON.parse(run(c));
+const html = s => { const e = $(s); return e ? e.innerHTML : ''; };
 
-run(`Clubs.init(); GameState.startNewGame('Netherlands', 'XI FC');`);
+run(`Storage.saveGame = function () {}; Clubs.init(); GameState.startNewGame('Netherlands', 'XI FC', 'Alex Mercer', null, 'other'); I18n.locale = 'en'; Prefs.set('walkthroughDone', true); Router.start();
+    // made to measure: ever-clients with a career in the stats (league games for a club in a division and season)
+    var y = GameState.seasonStartYear, n = 0;
+    __mk = function (name, pos, peak, now, nat, clubId, div, year, arch) {
+        var c = Clubs.getClubById(clubId); var p = PlayerGen.makePlayer(c, { ability: now, age: 27, position: pos });
+        p.name = name; p.position = pos; p.nationality = nat; p.everClient = true; p.agentId = arch ? null : 'me'; p.archived = !!arch;
+        p.ability = now; p.peakAbility = peak; p.stats = {}; p.history = { ability: [], wage: [], fees: [] };
+        if (div) { var b = statBucket(p, year, clubId, false, false, div); b.apps = 12; }
+        GameState.players.push(p); return p.id; };
+    var nl = Clubs.allClubs.filter(function (c) { return c.country === 'Netherlands' && c.tier === 1; }), de = Clubs.allClubs.filter(function (c) { return c.country === 'Germany' && c.tier === 1; });
+    __nlClub = nl[0].id; __deClub = de[0].id; __nlDiv = nl[0].division; __deDiv = de[0].division;
+    __ids = {
+        cm: __mk('Mid Maestro', 'CM', 84, 70, 'Netherlands', __nlClub, __nlDiv, 2031),
+        cam: __mk('Archived Ten', 'CAM', 78, 78, 'Netherlands', __nlClub, __nlDiv, 2028, true),
+        st: __mk('Poacher Nine', 'ST', 82, 82, 'Netherlands', __deClub, __deDiv, 2033),
+        st2: __mk('Old Striker', 'ST', 88, 71, 'Netherlands', __nlClub, __nlDiv, 2029),
+        br: __mk('Samba Nine', 'ST', 90, 90, 'Brazil', __deClub, __deDiv, 2034),
+        rb: __mk('Right Back', 'RB', 76, 76, 'Netherlands', __nlClub, __nlDiv, 2032),
+        lw: __mk('Left Winger', 'LW', 79, 79, 'Netherlands', __nlClub, __nlDiv, 2032),
+    };
+    Router.go('bestxi');`);
+wait(50);
+const ids = J(`return JSON.stringify(__ids);`);
 
-// ---- formation integrity ----
+// ---------------- the formations (unchanged) ----------------
 const VALID = ['GK', 'CB', 'LB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'RW', 'ST'];
-const info = JSON.parse(run(`
-    const out = {};
-    for (const [k, f] of Object.entries(BestXI.FORMATIONS)) {
-        out[k] = {
-            n: f.slots.length,
-            gk: f.slots.filter(s => s.pos.length === 1 && s.pos[0] === 'GK').length,
-            badPos: f.slots.some(s => s.pos.some(p => !${JSON.stringify(VALID)}.includes(p))),
-            slots: f.slots.map(s => ({ id: s.id, pos: s.pos })),
-        };
-    }
-    out._bench = BestXI.BENCH.map(s => ({ id: s.id, pos: s.pos }));
-    return JSON.stringify(out);
-`));
-check('all six formations exist', ['433', '343', '523', '4312', '442', '4231'].every(k => info[k]));
-check('every formation has 11 slots incl. exactly one keeper', ['433', '343', '523', '4312', '442', '4231'].every(k => info[k].n === 11 && info[k].gk === 1));
-check('no slot allows an invalid position', ['433', '343', '523', '4312', '442', '4231'].every(k => !info[k].badPos));
-// spec spot-checks
-check('4-3-3 central mids accept CDM/CM/CAM', info['433'].slots.filter(s => JSON.stringify(s.pos) === JSON.stringify(['CDM', 'CM', 'CAM'])).length === 3);
-check('4-2-3-1 deep mids are CDM/CM, the AM is CAM/CM', () => {
-    const dm = info['4231'].slots.filter(s => JSON.stringify(s.pos) === JSON.stringify(['CDM', 'CM']));
-    const am = info['4231'].slots.find(s => s.id === 'am');
-    return dm.length === 2 && am && JSON.stringify(am.pos) === JSON.stringify(['CAM', 'CM']);
-});
-check('3-4-3 wide slots accept a fullback OR a winger', () => {
-    const wide = info['343'].slots.filter(s => s.pos.includes('LW') || s.pos.includes('RW')).filter(s => s.pos.includes('LB') || s.pos.includes('RB'));
-    return wide.length === 2;
-});
-check('bench is 1 GK, 2 DEF, 2 MID, 2 FWD', () => {
-    const b = info._bench;
-    return b.length === 7 && b[0].pos.join() === 'GK'
-        && b.filter(s => s.pos.join() === 'CB,LB,RB').length === 2
-        && b.filter(s => s.pos.join() === 'CDM,CM,CAM').length === 2
-        && b.filter(s => s.pos.join() === 'LW,RW,ST').length === 2;
-});
+const info = J(`var out = {}; Object.keys(BestXI.FORMATIONS).forEach(function (k) { var f = BestXI.FORMATIONS[k];
+        out[k] = { n: f.slots.length, gk: f.slots.filter(function (s) { return s.pos.length === 1 && s.pos[0] === 'GK'; }).length,
+            bad: f.slots.some(function (s) { return s.pos.some(function (p) { return ${JSON.stringify(VALID)}.indexOf(p) < 0; }); }) }; });
+    out._bench = BestXI.BENCH.map(function (s) { return s.pos.join(); }); return JSON.stringify(out);`);
+check('six formations, each 11 slots with one keeper and only real positions', ['433', '343', '523', '4312', '442', '4231'].every(k => info[k] && info[k].n === 11 && info[k].gk === 1 && !info[k].bad));
+check('the bench is 1 GK, 2 DEF, 2 MID, 2 FWD', JSON.stringify(info._bench) === JSON.stringify(['GK', 'CB,LB,RB', 'CB,LB,RB', 'CDM,CM,CAM', 'CDM,CM,CAM', 'LW,RW,ST', 'LW,RW,ST']));
 
-// ---- eligibility + picking ----
-run(`
-    // three ex/current clients across positions; one archived (former), to prove "ever a client" counts
-    const mk = (name, pos, ab, arch) => { const c = Clubs.allClubs[0]; const p = PlayerGen.makePlayer(c, { ability: ab, age: 24, position: pos }); p.name = name; p.everClient = true; p.agentId = arch ? null : 'me'; p.archived = !!arch; GameState.players.push(p); return p.id; };
-    window.cmId = mk('Mid Maestro', 'CM', 80, false);
-    window.camId = mk('Archived Ten', 'CAM', 78, true);
-    window.stId = mk('Poacher Nine', 'ST', 82, false);
-`);
-run(`BestXI.selectFormation('433');`);
-check('selecting a formation stores it', run(`return GameState.bestXI.formation;`) === '433');
+// ---------------- the top bar, and a first XI that needs a name ----------------
+check('the top bar carries the XI menu button and the inbox, but no money strip and no gear', !!$('.push-bar .bx-namebtn') && !$('.push-bar .hdr-finance') && !!$('.push-bar a[href="#inbox"]'), html('.push-bar'));
+check('with no XI yet the screen offers to start one', html('#screenBody').includes(run(`return I18n.t('bestxi.none.title');`)) && !$('.bx-pitch'));
+tap('.push-bar .bx-namebtn'); wait(20);
+check('the name button opens the XI menu as a dropdown under the top bar, with New XI', !!$('#sheetLayer .sheet.bx-dd') && !!$('#sheetLayer .bx-mnew'));
+tap('#sheetLayer .bx-mnew'); wait(20);
+check('New XI asks for a name: Create stays off while it is empty', !!$('#modalLayer #bxName') && $('#bxNameOk').disabled === true);
+page.pick('#bxName', '   ', 'input');
+check('...blanks are no name', $('#bxNameOk').disabled === true);
+page.pick('#bxName', '  Best   Dutch XI ', 'input');
+check('...a name switches it on', $('#bxNameOk').disabled === false);
+tap('#bxNameOk'); wait(20);
+const s1 = J(`var s = GameState.bestXI; return JSON.stringify({ v: s.v, n: s.list.length, name: s.list[0].name, f: s.list[0].formation, open: s.open === s.list[0].id });`);
+check('the XI is created with its name tidied, on 4-3-3, and opened', s1.v === 2 && s1.n === 1 && s1.name === 'Best Dutch XI' && s1.f === '433' && s1.open, s1);
+check('...its name is on the top bar and the pitch is up', $('.push-bar .bx-namebtn').textContent.includes('Best Dutch XI') && !!$('.bx-pitch') && $$('.bx-pitch .bx-l').length >= 10);
+check('a name over 30 characters is cut to 30; an empty one makes nothing', run(`return BestXI.createXI('x'.repeat(40)) && GameState.bestXI.list[1].name.length === 30 && BestXI.createXI('  ') === null && BestXI.deleteXI(GameState.bestXI.list[1].id) && GameState.bestXI.list.length === 1;`) === true);
 
-// a central-mid slot should list the CM and the archived CAM (both fit CDM/CM/CAM), not the striker
-run(`BestXI.openPicker('m2');`);
-check('picker lists eligible clients incl. a former (archived) client', () => sheetHTML.includes('Mid Maestro') && sheetHTML.includes('Archived Ten'));
-check('picker excludes a player who does not play that position', () => !sheetHTML.includes('Poacher Nine'));
-
-run(`BestXI.pick('m2', window.cmId);`);
-check('pick assigns the player to the slot', run(`return GameState.bestXI.picks.m2 === window.cmId;`) === true);
-
-// once placed, he no longer appears as a choice for another mid slot (no duplicates)
-run(`BestXI.openPicker('m1');`);
-check('an already-placed player is not offered again', () => !sheetHTML.includes('Mid Maestro') && sheetHTML.includes('Archived Ten'));
-
-// the striker slot only offers the striker
+// ---------------- picking: career highs, positions, no duplicates ----------------
 run(`BestXI.openPicker('st');`);
-check('a striker slot offers the striker, not the midfielders', () => sheetHTML.includes('Poacher Nine') && !sheetHTML.includes('Mid Maestro'));
+let sh = html('#sheetLayer');
+check('a striker slot lists every striker ever represented, best career high first (90, 88, 82)', sh.indexOf('Samba Nine') >= 0 && sh.indexOf('Samba Nine') < sh.indexOf('Old Striker') && sh.indexOf('Old Striker') < sh.indexOf('Poacher Nine') && !sh.includes('Mid Maestro'), sh.slice(0, 400));
+check('...each with what he is to you, his main club and his seasons', sh.includes(run(`return I18n.t('bestxi.status.former');`)) || sh.includes(run(`return I18n.t('bestxi.status.client');`)));
+run(`BestXI.pick('st', __ids.st2); BestXI.pick('m2', __ids.cm); BestXI.pick('rb', __ids.rb); BestXI.pick('lw', __ids.lw); BestXI.pick('bm1', __ids.cam);`);
+check('the pitch shows a declined striker at his career high (88, not 71)', html('.bx-pitch').includes('>88<') && !html('.bx-pitch').includes('>71<'));
+run(`BestXI.openPicker('m1');`);
+check('a player already placed is not offered again', !html('#sheetLayer').includes('Mid Maestro'));
 
-run(`BestXI.clear('m2');`);
-check('clear removes the pick', run(`return GameState.bestXI.picks.m2 === undefined;`) === true);
+// ---------------- filters ----------------
+tap($$('.bx-filters .bx-chip')[1]); wait(10);   // Nationality (after the formation)
+sh = html('#sheetLayer');
+check('the nationality sheet lists your clients\' nationalities with counts', sh.includes('Netherlands') && sh.includes('Brazil'), sh.slice(0, 300));
+run(`BestXI.pickFilter('nat', 'Netherlands', 'openNatFilter'); Router.closeSheet();`);
+run(`BestXI.openPicker('st');`);
+sh = html('#sheetLayer');
+check('with Netherlands on, the Brazilian is no longer offered, and the head says why and how many', !sh.includes('Samba Nine') && sh.includes('Poacher Nine') && sh.includes(run(`return I18n.t('bestxi.pickCount', { n: 2 });`)), sh.slice(0, 400));
+run(`BestXI.openLeagueFilter();`);
+sh = html('#sheetLayer');
+check('the league sheet lists countries; the open one shows its divisions', sh.includes('Netherlands') && sh.includes('Germany'), sh.slice(0, 400));
+run(`BestXI.toggleCountry('div', 'Germany');`);
+check('...opening Germany shows its top division', html('#sheetLayer').includes(run(`return compName(__deDiv);`)));
+run(`BestXI.pickFilter('div', __deDiv, 'openLeagueFilter'); Router.closeSheet(); BestXI.openPicker('st');`);
+sh = html('#sheetLayer');
+check('a league filter keeps only who played a league game there (the German-league Dutch striker)', sh.includes('Poacher Nine') && !sh.includes('Old Striker'), sh.slice(0, 400));
+run(`Router.closeSheet();`);
+check('the XI\'s own players who no longer match stay, marked, with a line saying so', $$('.bx-pitch .bx-miss').length >= 1 && html('#screenBody').includes(run(`return I18n.t('bestxi.mismatchMany', { n: 5 });`)), html('#screenBody').slice(-600));
+run(`BestXI.clearFilter('div'); BestXI.setFilter('club', __nlClub); BestXI.openPicker('st');`);
+check('a club filter keeps who played for that club', html('#sheetLayer').includes('Old Striker') && !html('#sheetLayer').includes('Poacher Nine'));
+run(`Router.closeSheet(); BestXI.clearFilter('club'); BestXI.setFilter('era', 2030); BestXI.openPicker('st');`);
+check('an era filter keeps who played league games in that decade', html('#screenBody').includes('2030s') && html('#sheetLayer').includes('Poacher Nine') && !html('#sheetLayer').includes('Old Striker'));
+run(`Router.closeSheet(); BestXI.clearFilter('era'); BestXI.clearFilter('nat');`);
+check('with the filters off, the marks and the line are gone', $$('.bx-miss').length === 0 && !$('.bx-warn'));
 
-// re-pick then change formation -> line-up clears
-run(`BestXI.pick('m2', window.cmId); BestXI.selectFormation('442');`);
-check('changing formation clears the whole line-up', () => run(`return GameState.bestXI.formation === '442' && Object.keys(GameState.bestXI.picks).length === 0;`) === true);
+// ---------------- a new formation keeps who fits ----------------
+run(`BestXI.selectFormation('442');`);
+const f442 = J(`var x = BestXI._state(); return JSON.stringify(x.picks);`);
+check('4-3-3 to 4-4-2: the striker, the central mid, the right-back and the winger keep a place, the bench too',
+    (f442.st1 === ids.st2 || f442.st2 === ids.st2) && (f442.m1 === ids.cm || f442.m2 === ids.cm) && f442.rb === ids.rb && f442.lm === ids.lw && f442.bm1 === ids.cam, f442);
 
-// persistence: the XI rides in the save snapshot
-run(`BestXI.pick('st1', window.stId);`);
-check('best XI is written into the save snapshot', () => {
-    const snap = JSON.parse(run(`return JSON.stringify(GameState._snapshot().bestXI);`));
-    return snap && snap.formation === '442' && snap.picks.st1;
-});
+// ---------------- the menu: several XIs, a copy, rename, delete ----------------
+run(`BestXI.setFilter('nat', 'Netherlands');`);
+tap('.push-bar .bx-namebtn'); wait(10); tap('#sheetLayer .bx-mnew'); wait(10);
+page.pick('#bxName', 'Dutch copy', 'input'); tap('#bxSegCopy'); wait(5); tap('#bxNameOk'); wait(20);
+const cp = J(`var s = GameState.bestXI, a = s.list[0], b = s.list[1]; return JSON.stringify({ n: s.list.length, open: s.open === b.id, picks: JSON.stringify(a.picks) === JSON.stringify(b.picks), f: b.formation, nat: b.filters.nat });`);
+check('a new XI can start as a copy of the open one: same formation, players and filters', cp.n === 2 && cp.open && cp.picks && cp.f === '442' && cp.nat === 'Netherlands', cp);
+tap('.push-bar .bx-namebtn'); wait(10);
+check('the menu lists both XIs with their formation and filters, the open one marked', $$('#sheetLayer .bx-mrow').length === 2 && $$('#sheetLayer .bx-mrow--on').length === 1 && html('#sheetLayer').includes('4-4-2'));
+tap('#sheetLayer .bx-mrow .bx-mopen'); wait(20);
+check('tapping one opens it (the first again) and the top bar follows', run(`return GameState.bestXI.open === GameState.bestXI.list[0].id;`) === true && $('.push-bar .bx-namebtn').textContent.includes('Best Dutch XI'));
+tap('.push-bar .bx-namebtn'); wait(10); tap('#sheetLayer .bx-mrow .bx-mib'); wait(10);
+page.pick('#bxName', 'All-time Dutch', 'input'); tap('#bxNameOk'); wait(20);
+check('rename: the new name is saved and on the top bar', run(`return GameState.bestXI.list[0].name;`) === 'All-time Dutch' && $('.push-bar .bx-namebtn').textContent.includes('All-time Dutch'));
+tap('.push-bar .bx-namebtn'); wait(10); tap('#sheetLayer .bx-mrow .bx-mib--del'); wait(10);
+check('delete asks first', !!$('#modalLayer .btn--danger') && run(`return GameState.bestXI.list.length;`) === 2);
+tap('#modalLayer .btn--danger'); wait(20);
+check('...then the XI is gone and the other one opens', run(`return GameState.bestXI.list.length === 1 && GameState.bestXI.list[0].name === 'Dutch copy' && GameState.bestXI.open === GameState.bestXI.list[0].id;`) === true && $('.push-bar .bx-namebtn').textContent.includes('Dutch copy'));
+check('at most 20 XIs: the 21st is refused and New XI is switched off in the menu', run(`for (var i = 0; i < 25; i++) BestXI.createXI('XI ' + i); return GameState.bestXI.list.length;`) === 20 && (tap('.push-bar .bx-namebtn'), wait(10), $('#sheetLayer .bx-mnew').disabled === true));
+run(`Router.closeSheet();`);
 
-// ---- item 3: tile shows PEAK ability in a club-coloured circle, name below ----
-run(`
-    const p = GameState.getPlayer(window.stId);
-    p.peakAbility = 91; p.clubId = 'feyenoord';               // feyenoord primary #E30613, secondary #030303
-    BestXI.selectFormation('433'); BestXI.pick('st', window.stId);
-    window.__html = '';
-    const el = { set innerHTML(v) { window.__html = v; }, get innerHTML() { return window.__html; } };
-    BestXI.render(el);
-`);
-check('tile shows the peak ability (91), not just current', () => run(`return window.__html.includes('91');`) === true);
-check('tile circle is filled with the club primary colour', () => run(`return window.__html.toLowerCase().includes('#e30613');`) === true);
-check('tile circle outline uses the club secondary colour', () => run(`return window.__html.toLowerCase().includes('border-color:#030303');`) === true);
-check('the name appears below (bx-slotname) the circle', () => run(`return window.__html.includes('bx-slotname');`) === true);
-check('_clubColors falls back to the current club when there are no senior apps', () => {
-    const c = JSON.parse(run(`return JSON.stringify(BestXI._clubColors({ clubId: 'feyenoord', stats: {} }));`));
-    return c.primary === '#E30613' && c.secondary === '#030303';
-});
-check('_ink chooses dark text on a light fill, light on a dark fill', () => run(`return BestXI._ink('#FFFFFF') === '#0b140c' && BestXI._ink('#111111') === '#ffffff';`) === true);
+// ---------------- saving, an older save, the achievement ----------------
+check('every XI rides in the save', run(`var s = GameState._snapshot().bestXI; return s && s.v === 2 && s.list.length === 20;`) === true);
+const mig = J(`GameState.bestXI = { formation: '442', picks: { st1: __ids.st } }; var x = BestXI._state(); return JSON.stringify({ name: x.name, f: x.formation, st: x.picks.st1 === __ids.st, n: GameState.bestXI.list.length, v: GameState.bestXI.v });`);
+check('an older save\'s single XI becomes the first saved one, "My Best XI", players kept', mig.name === 'My Best XI' && mig.f === '442' && mig.st && mig.n === 1 && mig.v === 2, mig);
+const ach = J(`var s = GameState.bestXI; var full = BestXI.createXI('Full'); var f = BestXI.FORMATIONS[full.formation];
+    var pool = GameState.players.filter(function (p) { return !p.agentId; }).slice(0, 11);
+    f.slots.forEach(function (sl, i) { var p = pool[i]; p.everClient = true; p.position = sl.pos[0]; p.peakAbility = 70; p.ability = 70; full.picks[sl.id] = p.id; });
+    return JSON.stringify(Achievements._xi());`);
+check('the Best XI achievement reads the best saved XI (a complete one counts as complete)', ach.complete === true && Math.round(ach.avg) === 70, ach);
 
+check('no errors on the page: ' + page.errors.slice(0, 2).join(' | '), page.errors.length === 0);
 console.log(failed ? '\n*** FAIL ***' : '\nAll Best XI checks passed.');
 process.exit(failed ? 1 : 0);

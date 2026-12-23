@@ -3277,7 +3277,7 @@ const League = {
             // a standout game only ever clicks (drawn either way, so the run of random numbers is unchanged)
             const swing = PlayerGen.gauss(0, 0.62 * (hasDlg ? Dialogue.traitMult(p, 'ratingVariance') : 1));
             rating += standout > 0 ? Math.max(0, swing) : swing;
-            rating += formBiasOf(p);                   // this season's form, and his temperament
+            rating += formRatingOf(p);                 // this season's form, and his temperament
             rating += moraleRatingMod(moraleAvg(p));   // derived from avg morale only — never a single dimension
             if (p.settling) rating -= 0.3;             // abroad and not yet at home: a small, temporary form drag
             rating = Math.max(4.0, Math.min(10, rating));

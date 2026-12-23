@@ -372,6 +372,7 @@ const Sim = {
         if (GameState.isTransferWindowOpen(week) || week >= 48) this._generateOffers(events);
         else this._generateOffers(events, { freeOnly: true });
         this._listingExpiry(events);
+        if (typeof ClubRequests !== 'undefined') ClubRequests.weekly(events);   // a club that rates you asks for a player (js/club-requests.js)
         this._forcedMoves(events);   // stage-3 time/club: the player pushes his own move through (window only; guards inside)
         this._sponsorOffers(events);
         this._clubRenewals(events);   // clubs proactively try to re-sign final-year clients they want to keep
@@ -1060,6 +1061,7 @@ const Sim = {
     // capped by the agency's office (a Home Office can only land local deals, however good the player is)
     // Tier-based so it works in every country: tier 1 = top flight, 2 = second tier, … (Clubs.DIV_TIERS).
     // The thresholds mirror the original Dutch ladder (tier1=Ere, tier2=Eerste, tier3=Tweede, tier4+=Derde…).
+    SPONSOR_LOWER_APPS: 10,   // league games this season before a third-tier-or-lower player draws a sponsor (25 until Dec 2026: most never got there)
     _sponsorLevelFor(p) {
         const club = Clubs.getClubById(p.clubId);
         if (!club) return null;
@@ -1073,8 +1075,8 @@ const Sim = {
         else if (tier === 2 && apps > 25) level = 'national';
         else if (talent) level = 'national';
         else if (tier === 2 && apps > 5) level = 'regional';
-        else if (tier === 3 && apps > 25) level = 'regional';
-        else if (tier >= 4 && apps > 25) level = 'local';
+        else if (tier === 3 && apps > this.SPONSOR_LOWER_APPS) level = 'regional';
+        else if (tier >= 4 && apps > this.SPONSOR_LOWER_APPS) level = 'local';
         else return null;
         const cap = SPONSOR_LEVELS.indexOf(Upgrades.sponsorLevel());
         return SPONSOR_LEVELS[Math.min(SPONSOR_LEVELS.indexOf(level), cap)];
@@ -1103,7 +1105,10 @@ const Sim = {
         });
     },
     _sponsorOffers(events) {
-        const wkBase = { local: 50, regional: 200, national: 1000, international: 10000, worldwide: 50000 };
+        // weekly base by tier. Dec 2026: local, regional and national tripled / doubled / +30% (they were
+        // 50 / 200 / 1000), so a sponsorship is worth having below the top flight (Sponsoring was 2-4% of
+        // a young agency's income, now about a fifth)
+        const wkBase = { local: 150, regional: 400, national: 1300, international: 10000, worldwide: 50000 };
         Agency.clients().forEach(p => {
             if (p.injury || p.onLoanAt) return;
             // a deal you pushed for while he was in the headlines comes for certain (Dialogue._pushSponsors)
@@ -1132,7 +1137,7 @@ const Sim = {
             if (p._coverBoost) { base *= SPONSOR_COVER_BOOST; delete p._coverBoost; }   // a magazine cover you arranged (js/dialogue.js)
             base *= Agency.intlBoost(p);         // a current international: 5-10% by his squad role
             if (loyal || hot) base *= 1.4 + Rng.next() * 1.1;                        // standout deal
-            const annualEquiv = base * 60;                                              // ~€3k/yr at local 50/wk
+            const annualEquiv = base * 60;                                              // ~€9k/yr at local 150/wk
 
             const club = Clubs.getClubById(p.clubId);
             const playCountry = (club && typeof divCountry === 'function') ? divCountry(club.division) : GameState.homeCountry;

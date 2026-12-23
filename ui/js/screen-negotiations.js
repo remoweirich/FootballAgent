@@ -121,6 +121,7 @@ Router.register('mail', {
         else if (m.kind === 'renewal') Nego.renewal(el, m);
         else if (m.kind === 'loan') Nego.loan(el, m);
         else if (m.kind === 'sponsor') Nego.sponsor(el, m);
+        else if (m.kind === 'request' && typeof ClubRequests !== 'undefined') Nego.request(el, m);
         else Nego.generic(el, m);
         Nego.prependPlayerLink(el, m);   // every message about a player opens straight onto him
     }
@@ -242,6 +243,7 @@ Nego.transfer = function (el, m) {
     el.innerHTML = `<p style="font-style:italic;color:var(--text-secondary)">"${Agency.greetingFor(to.id)}"</p>
         <div style="margin:6px 0 var(--space-3)">${UI.relBadge(to.id)}</div>
         ${this.keenLine(m)}
+        ${this.requestedLine(m)}
         <div class="fcard">
             <div class="frow"><span class="frow__k">${I18n.t('nego.playersWage')}</span><span class="frow__v">${UI.euro(p.wage)}/wk</span></div>
             <div class="frow"><span class="frow__k">${I18n.t('nego.currentClub')}</span><span class="frow__v">${fromLeague}</span></div>
@@ -535,6 +537,7 @@ Nego.loan = function (el, m) {
     el.innerHTML = `<p style="font-style:italic;color:var(--text-secondary)">"${Agency.greetingFor(to.id)}"</p>
         <div style="margin:6px 0 var(--space-3)">${UI.relBadge(to.id)}</div>
         ${this.keenLine(m)}
+        ${this.requestedLine(m)}
         <div class="fcard">
             <div class="frow"><span class="frow__k">${I18n.t('nego.club')}</span><span class="frow__v">${this.clubLine(to)}</span></div>
             <div class="frow"><span class="frow__k">${I18n.t('nego.from')}</span><span class="frow__v">${p.clubId && Clubs.getClubById(p.clubId) ? this.clubLine(Clubs.getClubById(p.clubId)) : ''}</span></div>
@@ -567,6 +570,71 @@ Nego.acceptLoan = function (mailId) {
     const m = GameState.inbox.find(x => x.id === mailId), a = m.offer.agreed;
     this.concluded(m, Agency.acceptLoanOffer(m, a.loanRole, a.duration, a.loanCup));
 };
+
+// ---------------- A club asks you for a player (js/club-requests.js) ----------------
+// What they want, then your clients in the frame: the ones who fit (Propose) and, greyed, the ones who do
+// not, with what stops them. "Nobody for them" closes it at no cost; left unanswered it lapses when the
+// window closes and costs a little goodwill.
+Nego.request = function (el, m) {
+    const r = m.request, club = r && Clubs.getClubById(r.clubId);
+    if (!club) { this.dismiss(m.id); return; }
+    const left = Math.max(0, r.dueAbs - GameState.absWeek());
+    const row = (k, v) => `<div class="frow"><span class="frow__k">${k}</span><span class="frow__v" style="text-align:right">${v}</span></div>`;
+    const roleTxt = r.backup ? roleLabel('rotation', 30, 'GK') : I18n.t('creq.roleOrBetter', { role: roleLabel(r.role, 25, r.pos || 'CM') });
+    // only the building blocks this request is made of
+    const want = [
+        row(I18n.t('nego.club'), this.clubLine(club)),
+        row(I18n.t('creq.kind'), I18n.t(r.kind === 'loan' ? 'creq.kindLoan' : 'creq.kindTransfer')),
+        row(I18n.t('creq.position'), r.pos ? `${UI.posChip(r.pos)} ${UI.esc(ClubRequests.posName(r.pos))}` : I18n.t('creq.anyPos')),
+        r.style ? row(I18n.t('creq.style'), UI.esc(ClubRequests.styleLabel(r.pos, r.style))) : '',
+        row(I18n.t('creq.role'), roleTxt),
+        r.minAge ? row(I18n.t('creq.age'), I18n.t('creq.ageMin', { n: r.minAge })) : r.under ? row(I18n.t('creq.age'), I18n.t('creq.ageUnder', { n: r.under })) : '',
+        r.national ? row(I18n.t('creq.nation'), `${UI.flag(r.national)} ${UI.esc(r.national)}`) : '',
+        r.kind !== 'loan' && r.budget ? row(I18n.t('creq.budget'), I18n.t('creq.upTo', { amt: UI.euro(r.budget) })) : '',
+        row(I18n.t('creq.answerBy'), I18n.t('cd.weeksLeft', { w: left })),
+    ].join('');
+    const list = ClubRequests.candidates(r);
+    const fits = list.filter(x => x.fit.ok && x.tried !== 'no'), rest = list.filter(x => !x.fit.ok || x.tried === 'no');
+    const near = rest.slice(0, ClubRequests.NEAR_SHOWN), more = rest.length - near.length;
+    const pill = (txt, accent) => `<span class="pill${accent ? ' pill--accent' : ''}" style="padding:1px 7px;font-size:10px">${txt}</span>`;
+    const card = (x, on) => {
+        const p = x.p, f = x.fit;
+        // on a fit: what makes him theirs, or "not ideal" (each halves the chance they take him)
+        const tags = !on ? '' : [f.side === 'other' ? pill(I18n.t('creq.sideOther'), false) : '',
+            f.style === 'match' ? pill(I18n.t('creq.styleMatch'), true) : f.style === 'other' ? pill(I18n.t('creq.styleOther'), false) : ''].join('');
+        const sub = on
+            ? [roleLabel(f.role, p.age, p.position), r.kind !== 'loan' ? (f.fee ? I18n.t('creq.fee', { amt: UI.euro(f.fee) }) : I18n.t('creq.freeFee')) : ''].filter(Boolean).join(' · ')
+            : I18n.t(x.tried === 'no' ? 'creq.why.passed' : 'creq.why.' + f.why, { role: roleLabel(f.role, p.age, p.position), n: r.minAge || r.under || '' });
+        return `<div class="cl-card" style="${on ? '' : 'opacity:.6'}"><div class="flex-row" style="gap:10px;align-items:center">
+            <div style="flex:1;min-width:0"><div class="flex-row" style="gap:6px;flex-wrap:wrap"><a class="cl-name" href="${Router.link('client', p.id)}">${UI.flag(p.nationality)} ${UI.esc(p.name)}</a><span style="font-size:var(--fs-sm);color:var(--text-faint)">${p.age}y</span>${tags}</div>
+            <div class="cl-sub" style="white-space:normal">${UI.posChip(p.position)} <span style="color:var(--text-chevron)">·</span> ${sub}</div></div>
+            ${UI.abilityBadge(p.ability)}
+            ${on ? `<button class="btn btn--primary btn--sm" style="width:auto;flex:none" onclick="Nego.proposeForRequest('${m.id}','${p.id}')">${I18n.t('creq.propose')}</button>` : ''}
+        </div></div>`;
+    };
+    el.innerHTML = `<p style="font-style:italic;color:var(--text-secondary)">"${Agency.greetingFor(club.id)}"</p>
+        <div style="margin:6px 0 var(--space-3)">${UI.relBadge(club.id)}</div>
+        <p class="hint">${I18n.t(r.kind === 'loan' ? 'creq.introLoan' : 'creq.intro', { club: UI.esc(club.name) })}</p>
+        <div class="fcard">${want}</div>
+        <div class="section-label">${I18n.t('creq.fitTitle')}</div>
+        ${fits.length ? fits.map(x => card(x, true)).join('') : `<p class="muted">${I18n.t('creq.noneFit')}</p>`}
+        ${near.length ? `<div class="section-label">${I18n.t('creq.nearTitle')}</div>` + near.map(x => card(x, false)).join('') + (more > 0 ? `<p class="muted">${I18n.t('creq.nearMore', { n: more })}</p>` : '') : ''}
+        <p class="hint" style="margin-top:var(--space-4)">${I18n.t('creq.note', { n: Math.abs(ClubRequests.IGNORE_REL) })}</p>
+        <div class="flex-row" style="margin-top:var(--space-3)"><button class="btn btn--ghost" onclick="Nego.noneForRequest('${m.id}')"><i class="ti ti-x"></i>${I18n.t('creq.nobody')}</button><button class="btn btn--primary" onclick="Router.back('inbox')">${I18n.t('common.close')}</button></div>
+        <div id="actionResult"></div>`;
+};
+Nego.proposeForRequest = function (mailId, pid) {
+    const p = GameState.getPlayer(pid), m = GameState.inbox.find(x => x.id === mailId), club = m && m.request && Clubs.getClubById(m.request.clubId);
+    const r = ClubRequests.propose(mailId, pid);
+    GameState.save();
+    const vars = { name: p ? p.name : '', club: club ? club.name : '' };
+    if (!r.ok) { Router.refresh(); Router.result(I18n.t(r.why === 'soft' ? 'creq.res.style' : 'creq.res.no', vars), 'bad'); return; }
+    Router.result(I18n.t(!r.soft && r.style === 'match' ? 'creq.res.yesMatch' : 'creq.res.yes', vars), 'ok');
+    setTimeout(() => Router.replace('mail/' + r.mailId), 900);   // straight on to their offer
+};
+Nego.noneForRequest = function (mailId) { ClubRequests.decline(mailId); GameState.save(); Router.back('inbox'); };
+// on the offer itself: they asked you for him
+Nego.requestedLine = function (m) { return m && m.offer && m.offer.requested ? `<p class="hint" style="margin:0 0 var(--space-3)"><i class="ti ti-user-search"></i> ${I18n.t('creq.askedForHim', { n: ClubRequests.FILL_REL })}</p>` : ''; };
 
 // ---------------- Sponsor ----------------
 Nego.sponsor = function (el, m) {
