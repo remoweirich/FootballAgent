@@ -24,6 +24,7 @@ const ScoutCard = {
     // An unassigned scout is NOT idle — he still turns up the odd find anywhere at home
     // (see Scouts.tick's idle branch) — so the status says Roaming, which is what he does.
     statusText(s) {
+        if (Scouts.returning(s)) return I18n.t('sc.statusReturning', { country: s.returnFrom || '' });
         if (s.league) return I18n.t('sc.statusLeague', { league: this.leagueName(s.league), country: s.country || '' });
         if (s.region) return I18n.t('sc.statusRegion', { region: regionName(s.region) });
         return I18n.t('sc.roaming');
@@ -71,12 +72,12 @@ const ScoutCard = {
             <div style="flex:1;min-width:0">
                 <div class="flex-row" style="gap:8px"><span style="font-size:var(--fs-2xl);font-weight:var(--weight-semibold)">${UI.esc(s.name)}</span></div>
                 <div class="cl-sub" style="margin-top:5px">${UI.esc(this.title(s))}${s.age != null ? ` ${sep} ${s.age}y` : ''}</div>
-                <div class="cl-sub" style="margin-top:4px">${this.statusWord(s)} ${sep} ${UI.esc(this.placeText(s))}</div>
+                <div class="cl-sub" style="margin-top:4px">${Scouts.returning(s) ? `<span>${UI.esc(this.statusText(s))}, ${I18n.t('sc.backNextWeek')}</span>` : `${this.statusWord(s)} ${sep} ${UI.esc(this.placeText(s))}`}</div>
             </div>
             ${UI.abilityBadge(s.quality, true)}
         </div>
         <div class="tab-bar tab-bar--sticky" style="margin:0 0 var(--space-4)">${tabs.map(t => `<button class="tab ${ctx.tab === t ? 'is-active' : ''}" onclick="ScoutCard.setTab('${id}','${t}')">${labels[t]}</button>`).join('')}</div>
-        <div>${body}</div>
+        <div id="scTabBody">${body}</div>
         <div id="actionResult"></div>`;
     },
     setTab(id, tab) { this.ctx(id).tab = tab; Router.refresh(); },
@@ -208,31 +209,84 @@ const ScoutCard = {
     },
 
     // ---------------- Assignment ----------------
+    // Two parts: where he scouts (scope, region / country and league) and the talent attributes (max
+    // age, position, minimum level). While he is out, the talent attributes can change, and abroad the
+    // league within the same country; those wait in a draft (ctx.draft) until Save changes, which
+    // restarts his report clock (Scouts.editAssignment). The region at home and the country abroad stay
+    // until you recall him. Called back from abroad he is a week on the road and the tab is shut.
     tabAssignment(s) {
         const ctx = this.ctx(s.id);
-        const on = this.assigned(s);
-        const dis = on ? 'disabled' : '';
+        const on = this.assigned(s), back = Scouts.returning(s);
+        if (!on) ctx.draft = null;
+        const d = on ? this._draft(s) : null;
+        const cur = k => (d ? d[k] : (k === 'maxTalentAge' ? (s.maxTalentAge || 22) : (s[k] || null)));
+        const changed = k => !!d && (d[k] || null) !== (k === 'maxTalentAge' ? (s.maxTalentAge || 22) : (s[k] || null));
+        const lockAll = back ? 'disabled' : '';
+        const mark = k => changed(k) ? ' style="border-color:var(--accent)"' : '';
+        const tag = k => changed(k) ? ` <span class="pill pill--accent" style="padding:1px 7px;font-size:10px">${I18n.t('sc.changed')}</span>` : '';
+        const act = (k, fn) => on ? `ScoutCard.draft('${s.id}','${k}',this.value)` : `ScoutCard.${fn}('${s.id}',this.value)`;
+        const returning = back ? `<div class="fcard" style="display:flex;gap:12px;align-items:flex-start;border:1px solid color-mix(in srgb, var(--info) 35%, transparent);margin-bottom:var(--space-4)">
+                <i class="ti ti-plane" style="font-size:20px;color:var(--info);margin-top:2px"></i>
+                <div style="flex:1;min-width:0"><div class="row-title">${I18n.t('sc.returningTitle', { country: UI.esc(s.returnFrom || '') })}</div>
+                <p class="hint" style="margin:3px 0 0">${I18n.t('sc.returningBody')}</p></div></div>` : '';
         const scopeSel = `<label class="field-label">${I18n.t('sc.scope')}</label>
-            <select class="select-input" ${dis} onchange="ScoutCard.setScope('${s.id}',this.value)">
+            <select class="select-input" ${on || back ? 'disabled' : ''} onchange="ScoutCard.setScope('${s.id}',this.value)">
                 <option value="domestic" ${ctx.scope === 'domestic' ? 'selected' : ''}>${I18n.t('sc.domestic')}</option>
                 <option value="international" ${ctx.scope === 'international' ? 'selected' : ''}>${I18n.t('sc.international')}</option>
             </select>`;
-
-        return `${scopeSel}
+        const where = `<div class="row-title" style="font-size:var(--fs-xl)">${I18n.t('sc.where')}</div>
+            ${scopeSel}
             <div id="scScope">${this.scopeBlock(s)}</div>
-            <label class="field-label">${I18n.t('scouting.maxAge')}</label>
-            <select class="select-input" ${dis} onchange="ScoutCard.setAge('${s.id}',this.value)">${[15, 16, 17, 18, 19, 20, 21, 22].map(a => `<option value="${a}" ${(s.maxTalentAge || 22) === a ? 'selected' : ''}>${a}</option>`).join('')}</select>
-            <label class="field-label">${I18n.t('scouting.targetPos')}</label>
-            <select class="select-input" ${dis} onchange="ScoutCard.setPos('${s.id}',this.value)"><option value="" ${!s.targetPos ? 'selected' : ''}>${I18n.t('scouting.anyPosition')}</option>${(typeof POS_LIST !== 'undefined' ? POS_LIST : []).map(pos => `<option value="${pos}" ${s.targetPos === pos ? 'selected' : ''}>${pos}</option>`).join('')}</select>
-            <label class="field-label">${I18n.t('scouting.targetLevel')} <span class="muted" style="font-weight:400">${I18n.t('scouting.targetLevelHint')}</span></label>
-            <select class="select-input" ${dis} onchange="ScoutCard.setTier('${s.id}',this.value)">${Object.entries(Scouts.TIERS).map(([k]) => `<option value="${k}" ${(s.targetTier || 'any') === k ? 'selected' : ''}>${UI.esc(Scouts.tierLabel(k))}</option>`).join('')}</select>
-            <div style="margin-top:var(--space-4)">
-                ${on
-                ? `<button class="btn btn--accent-outline" style="width:100%" onclick="ScoutCard.recall('${s.id}')"><i class="ti ti-x"></i>${I18n.t('sc.recall')}</button>
-                   <p class="hint" style="margin-top:var(--space-2)">${I18n.t('sc.lockedHint')}</p>`
-                : `<button class="btn btn--primary" style="width:100%" id="scSet_${s.id}" ${this.briefBlocked(s) ? 'disabled' : ''} onclick="ScoutCard.setAssignment('${s.id}')">${I18n.t('sc.setAssignment')}</button>
-                   ${this.briefBlocked(s) ? `<p class="hint" style="margin-top:var(--space-2);color:var(--accent-text)">${I18n.t('sc.briefMustMatch')}</p>` : ''}`}
-            </div>`;
+            ${on ? `<p class="hint" style="margin-top:var(--space-2)">${s.league ? I18n.t('sc.lockedCountry', { country: UI.esc(s.country || '') }) : I18n.t('sc.lockedRegion')}</p>` : ''}`;
+        const cap = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+        const levels = Object.keys(Scouts.TIERS).map(k => `<option value="${k}" ${(cur('targetTier') || 'any') === k ? 'selected' : ''}>${UI.esc(cap(k === 'any' ? Scouts.tierLabel(k) : I18n.t('sc.orBetter', { level: Scouts.tierLabel(k) })))}</option>`).join('');
+        const talent = `<div style="height:.5px;background:var(--line-strong);margin:var(--space-5) 0 var(--space-4)"></div>
+            <div class="row-title" style="font-size:var(--fs-xl)">${I18n.t('sc.talentAttrs')}</div>
+            <p class="hint" style="margin:2px 0 0">${I18n.t('sc.talentAttrsHint')}</p>
+            <label class="field-label">${I18n.t('scouting.maxAge')}${tag('maxTalentAge')}</label>
+            <select class="select-input"${mark('maxTalentAge')} ${lockAll} onchange="${act('maxTalentAge', 'setAge')}">${[15, 16, 17, 18, 19, 20, 21, 22].map(a => `<option value="${a}" ${cur('maxTalentAge') === a ? 'selected' : ''}>${a}</option>`).join('')}</select>
+            <label class="field-label">${I18n.t('scouting.targetPos')}${tag('targetPos')}</label>
+            <select class="select-input"${mark('targetPos')} ${lockAll} onchange="${act('targetPos', 'setPos')}"><option value="" ${!cur('targetPos') ? 'selected' : ''}>${I18n.t('scouting.anyPosition')}</option>${(typeof POS_LIST !== 'undefined' ? POS_LIST : []).map(pos => `<option value="${pos}" ${cur('targetPos') === pos ? 'selected' : ''}>${pos}</option>`).join('')}</select>
+            <label class="field-label">${I18n.t('scouting.targetLevel')}${tag('targetTier')}</label>
+            <select class="select-input"${mark('targetTier')} ${lockAll} onchange="${act('targetTier', 'setTier')}">${levels}</select>`;
+        let buttons;
+        if (on) {
+            const dirty = ['maxTalentAge', 'targetPos', 'targetTier', 'league'].some(changed);
+            buttons = `<button class="btn btn--primary" style="width:100%" ${dirty ? '' : 'disabled'} onclick="ScoutCard.saveChanges('${s.id}')">${I18n.t('sc.saveChanges')}</button>
+                <p class="hint" style="margin:var(--space-2) 0 var(--space-3);text-align:center">${I18n.t('sc.saveHint', { n: this._freshDelay(s), m: s.weeksUntilFind })}</p>
+                <button class="btn btn--accent-outline" style="width:100%" onclick="ScoutCard.recall('${s.id}')"><i class="ti ti-x"></i>${I18n.t(s.league ? 'sc.recallAbroad' : 'sc.recall')}</button>
+                ${s.league ? `<p class="hint" style="margin-top:var(--space-2);text-align:center">${I18n.t('sc.recallAbroadHint')}</p>` : ''}`;
+        } else {
+            const blocked = back || this.briefBlocked(s);
+            buttons = `<button class="btn btn--primary" style="width:100%" id="scSet_${s.id}" ${blocked ? 'disabled' : ''} onclick="ScoutCard.setAssignment('${s.id}')">${I18n.t('sc.setAssignment')}</button>
+                ${!back && this.briefBlocked(s) ? `<p class="hint" style="margin-top:var(--space-2);color:var(--accent-text)">${I18n.t('sc.briefMustMatch')}</p>`
+                : !back ? `<p class="hint" style="margin-top:var(--space-2);text-align:center">${I18n.t('sc.setHint')}</p>` : ''}`;
+        }
+        return `${returning}<div ${back ? 'style="opacity:.45"' : ''}>${where}${talent}</div>
+            <div style="margin-top:var(--space-5)">${buttons}</div>`;
+    },
+    // the unsaved changes to a running assignment (starts as what he has now)
+    _draft(s) {
+        const ctx = this.ctx(s.id);
+        if (!ctx.draft) ctx.draft = { maxTalentAge: s.maxTalentAge || 22, targetPos: s.targetPos || null, targetTier: s.targetTier || null, league: s.league || null };
+        return ctx.draft;
+    },
+    // about how long a fresh report clock runs for him (Scouts.nextFindDelay is 6-7 weeks, more for a weak scout)
+    _freshDelay(s) { return 6 + ((s.quality || 50) < 30 ? 3 : (s.quality || 50) < 50 ? 1 : 0); },
+    draft(id, k, v) {
+        const s = this.get(id); if (!s || !this.assigned(s)) return;
+        const d = this._draft(s);
+        d[k] = k === 'maxTalentAge' ? +v : (v && v !== 'any' ? v : null);
+        const host = document.getElementById('scTabBody');
+        if (host) host.innerHTML = this.tabAssignment(s);
+    },
+    saveChanges(id) {
+        const s = this.get(id), ctx = this.ctx(id); if (!s || !ctx.draft) return;
+        const d = ctx.draft;
+        const r = Scouts.editAssignment(id, { maxTalentAge: d.maxTalentAge, targetPos: d.targetPos, targetTier: d.targetTier, league: s.league ? d.league : null });
+        if (r.ok) ctx.draft = null;
+        GameState.save(); Router.refresh();
+        if (r.message) Router.result(r.message, r.ok ? 'ok' : 'bad');
     },
 
     // The tutorial asks for one exact brief and will not let the player past until he has set it:
@@ -262,8 +316,8 @@ const ScoutCard = {
     // the part of the Assignment tab that differs between home and abroad
     scopeBlock(s) {
         const ctx = this.ctx(s.id);
-        const on = this.assigned(s);
-        const dis = on ? 'disabled' : '';
+        const on = this.assigned(s), back = Scouts.returning(s);
+        const dis = on || back ? 'disabled' : '';
         if (ctx.scope === 'international') {
             // A lapsed licence and no licence at all are different problems with different fixes,
             // so they get different lines — and neither shows pickers you cannot use.
@@ -273,11 +327,15 @@ const ScoutCard = {
                 return `<p class="hint">${I18n.t('sc.needISL')}</p>
                     <button class="btn btn--accent-outline btn--sm" style="width:auto" onclick="ScoutingScreen.openLicence()"><i class="ti ti-license"></i>${I18n.t('sc.getLicence')}</button>`;
             const countries = Scouts.intlCountries();
-            const selC = (s.country && countries.includes(s.country)) ? s.country : countries[0];
+            const home = back && s.returnFrom && countries.includes(s.returnFrom) ? s.returnFrom : null;   // on his way back: where he was
+            const selC = (s.country && countries.includes(s.country)) ? s.country : home || countries[0];
+            // out abroad: the league can change within his country (a draft until Save changes)
+            const lg = on && s.league ? this._draft(s).league : s.league;
+            const lgChanged = on && s.league && lg !== s.league;
             return `<label class="field-label">${I18n.t('sc.country')}</label>
                 <select class="select-input" id="scIntlC_${s.id}" ${dis} onchange="ScoutCard.onCountry('${s.id}')">${countries.map(c => `<option value="${c}" ${selC === c ? 'selected' : ''}>${UI.esc(c)}</option>`).join('')}</select>
-                <label class="field-label">${I18n.t('sc.league')}</label>
-                <select class="select-input" id="scIntlL_${s.id}" ${dis}>${ScoutingScreen.intlLeagueOptions(selC, s.league, s.quality)}</select>
+                <label class="field-label">${I18n.t('sc.league')}${lgChanged ? ` <span class="pill pill--accent" style="padding:1px 7px;font-size:10px">${I18n.t('sc.changed')}</span>` : ''}</label>
+                <select class="select-input" id="scIntlL_${s.id}" ${back || (on && !s.league) ? 'disabled' : ''}${lgChanged ? ' style="border-color:var(--accent)"' : ''} ${on && s.league ? `onchange="ScoutCard.draft('${s.id}','league',this.value)"` : ''}>${ScoutingScreen.intlLeagueOptions(selC, lg, s.quality)}</select>
                 <button class="btn btn--ghost btn--sm" style="width:auto;margin-top:var(--space-2)" onclick="ScoutCard.viewLeagueClubs('${s.id}')"><i class="ti ti-eye"></i>${I18n.t('scouting.viewClubs')}</button>`;
         }
         const hc = GameState.homeCountry || 'Netherlands';
@@ -330,6 +388,7 @@ const ScoutCard = {
         Router.result(f.none ? I18n.t('sc.instantNone') : I18n.t('sc.instantDone', { n: f.players.length }), f.none ? 'bad' : 'ok');
     },
     recall(id) {
+        this.ctx(id).draft = null;
         const r = Scouts.setIdle(id);
         GameState.save(); Router.refresh();
         Router.result(r.message, r.ok ? 'ok' : 'bad');

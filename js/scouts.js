@@ -334,6 +334,7 @@ const Scouts = {
         const s = ag.scouts.find(x => x.id === scoutId);
         if (!s) return { ok: false, message: this._t('scouts.err.unknown', null, 'Unknown scout.') };
         if (s.region === regionId && !s.league) return { ok: false, message: this._t('scouts.err.alreadyCovers', { name: s.name, region: regionName(regionId) }, '{name} already covers {region}.') };
+        if (this.returning(s)) return this._returningErr(s);
         s.region = regionId; s.league = null; s.country = null;
         s.weeksUntilFind = this.nextFindDelay(s.quality);
         GameState.addLog(`${s.name} assigned to ${regionName(regionId)} (€${this.regionReportCost(regionId)}/report).`, 'scout');
@@ -343,6 +344,7 @@ const Scouts = {
         const ag = GameState.agency;
         const s = ag.scouts.find(x => x.id === scoutId);
         if (!s) return { ok: false, message: this._t('scouts.err.unknown', null, 'Unknown scout.') };
+        if (this.returning(s)) return this._returningErr(s);
         if (typeof Agency !== 'undefined' && Agency.intlSuspended && Agency.intlSuspended()) return { ok: false, message: this._t('scouts.err.intlSuspended', { weeks: Agency.intlSuspendWeeksLeft() }, 'International scouting is suspended for {weeks} more week(s) after an unpaid licence.') };
         if (typeof Agency !== 'undefined' && !Agency.hasIntlLicence()) return { ok: false, message: this._t('scouts.err.needLicence', null, 'You need a valid International Scouting Licence (buy it in the Agency tab).') };
         if (!this.intlCountries().includes(country)) return { ok: false, message: this._t('scouts.err.abroadOnly', null, 'You can only scout abroad.') };
@@ -379,15 +381,54 @@ const Scouts = {
     },
     // pull a scout off his region/league without releasing him — still on the payroll,
     // still worth the occasional stray domestic find (see tick()'s idle branch), just
-    // not burning report fees until reassigned
+    // not burning report fees until reassigned. Called back from abroad he first has to travel
+    // home (Dec 2026): RECALL_ABROAD_WEEKS without reports, fees or stray finds, and no new
+    // assignment until he is back (returnUntil; tick() sends the "back" mail).
+    RECALL_ABROAD_WEEKS: 1,
+    returning(s) { return !!(s && s.returnUntil != null && GameState.absWeek() < s.returnUntil); },
+    _returningErr(s) { return { ok: false, message: this._t('scouts.err.returning', { name: s.name, country: s.returnFrom || '' }, '{name} is on the way back from {country} and can take a new assignment next week.') }; },
     setIdle(scoutId) {
         const ag = GameState.agency;
         const s = ag.scouts.find(x => x.id === scoutId);
         if (!s) return { ok: false, message: this._t('scouts.err.unknown', null, 'Unknown scout.') };
         if (!s.region && !s.league) return { ok: false, message: this._t('scouts.err.alreadyIdle', { name: s.name }, '{name} is already idle.') };
+        const abroad = !!s.league, from = s.country || '';
         s.region = null; s.league = null; s.country = null;
+        if (abroad) {
+            s.returnUntil = GameState.absWeek() + this.RECALL_ABROAD_WEEKS; s.returnFrom = from;
+            GameState.addLog(`${s.name} recalled from ${from}.`, 'scout');
+            return { ok: true, returning: true, message: this._t('scouts.ok.recalledAbroad', { name: s.name, country: from }, '{name} is coming back from {country}. No more report fees; a new assignment is possible from next week.') };
+        }
         GameState.addLog(`${s.name} set to idle.`, 'scout');
         return { ok: true, message: this._t('scouts.ok.idle', { name: s.name }, "{name} is idle — no more report fees until you reassign them, though they'll still turn up the occasional find on their own.") };
+    },
+    // Changing a running assignment (Dec 2026): the talent attributes (max age, position, minimum
+    // level) and, abroad, the league within the same country. The region at home and the country
+    // abroad stay until you recall him. Any change restarts his report clock: a new focus, a fresh start.
+    // ch: { maxTalentAge, targetPos, targetTier, league } (leave a key out to keep it as it is).
+    editAssignment(scoutId, ch) {
+        const s = GameState.agency.scouts.find(x => x.id === scoutId);
+        if (!s) return { ok: false, message: this._t('scouts.err.unknown', null, 'Unknown scout.') };
+        if (!s.region && !s.league) return { ok: false, message: this._t('scouts.err.notAssigned', { name: s.name }, '{name} has no assignment to change.') };
+        ch = ch || {};
+        let changed = false;
+        if (ch.league != null && ch.league !== s.league) {
+            if (!s.league || !(COUNTRY_DIVS[s.country] || []).includes(ch.league))
+                return { ok: false, message: this._t('scouts.err.recallToMove', { name: s.name }, 'To send {name} to another region or country, recall them first.') };
+            const minQ = this.minScoutQualityFor(ch.league);
+            if (s.quality < minQ) {
+                const nm0 = (COMPETITIONS[ch.league] || {}).name || ch.league;
+                return { ok: false, message: this._t('scouts.err.qualityTooLow', { name: s.name, quality: s.quality, league: nm0, min: minQ }, "{name} (quality {quality}) isn't good enough to scout {league} — that league needs a scout of at least {min}.") };
+            }
+            s.league = ch.league; changed = true;
+        }
+        if (ch.maxTalentAge != null && Math.round(ch.maxTalentAge) !== (s.maxTalentAge || 22)) { this.setMaxAge(scoutId, ch.maxTalentAge); changed = true; }
+        if (ch.targetPos !== undefined && (ch.targetPos || null) !== (s.targetPos || null)) { this.setPos(scoutId, ch.targetPos); changed = true; }
+        if (ch.targetTier !== undefined && ((ch.targetTier && ch.targetTier !== 'any') ? ch.targetTier : null) !== (s.targetTier || null)) { this.setTier(scoutId, ch.targetTier); changed = true; }
+        if (!changed) return { ok: true, changed: false, weeks: s.weeksUntilFind, message: '' };
+        s.weeksUntilFind = this.nextFindDelay(s.quality);
+        GameState.addLog(`${s.name} has a new brief.`, 'scout');
+        return { ok: true, changed: true, weeks: s.weeksUntilFind, message: this._t('scouts.ok.edited', { name: s.name, weeks: s.weeksUntilFind }, 'The new brief is with {name}. The next report is in ~{weeks} weeks.') };
     },
 
     // reports arrive every 6-7 weeks
@@ -443,17 +484,19 @@ const Scouts = {
         return { ability, potential };
     },
 
-    // ---- scouting brief: a target ability tier, plus optional position (B4) ----
-    // A tier sets the POTENTIAL band to aim for; the scout's quality sets how reliably he turns up a fit
-    // and how high within the band it lands. So a top scout can be pointed at a lower tier to farm
-    // low-ability/high-potential gems, and even he only occasionally unearths a superstar.
+    // ---- scouting brief: a MINIMUM level, plus optional position and max age ----
+    // Since Dec 2026 the level is a minimum (it was a band): `min` is the lowest potential he reports,
+    // and anything better is welcome, so a top-division brief still turns up internationals. `pot` is
+    // the band he aims his search at when his ordinary find falls short (see rolledTalentFiltered).
+    // A 2nd-division step sits between the 3rd tier and the top division.
     TIERS: {
         any: { label: 'Any level' },
-        dev: { pot: [38, 58], label: '4th-tier prospect' },
-        pro: { pot: [55, 72], label: '3rd-tier / lower-league' },
-        top: { pot: [70, 85], label: 'top-division talent' },
-        elite: { pot: [85, 95], label: 'international superstar' },
-        legend: { pot: [96, 99], label: 'Legend of the game' },   // the once-in-a-generation ceiling (>95)
+        dev: { min: 38, pot: [38, 54], label: '4th-tier prospect' },
+        pro: { min: 55, pot: [55, 62], label: '3rd tier' },
+        second: { min: 63, pot: [63, 69], label: '2nd-division talent' },
+        top: { min: 70, pot: [70, 84], label: 'top-division talent' },
+        elite: { min: 85, pot: [85, 95], label: 'international superstar' },
+        legend: { min: 96, pot: [96, 99], label: 'Legend of the game' },   // the once-in-a-generation ceiling (>95)
     },
     // localized tier label ('tier.<key>'), falling back to the raw English label
     tierLabel(key) {
@@ -463,8 +506,8 @@ const Scouts = {
         return s === 'tier.' + key ? raw : s;
     },
     _tierReliability(q, tierKey) {
-        const need = { dev: 15, pro: 35, top: 60, elite: 82, legend: 95 }[tierKey] || 15;
-        const cap = { dev: 0.95, pro: 0.9, top: 0.8, elite: 0.6, legend: 0.12 }[tierKey] || 0.9;   // ceiling even for a 99 — a legend stays a rare hunt
+        const need = { dev: 15, pro: 35, second: 48, top: 60, elite: 82, legend: 95 }[tierKey] || 15;
+        const cap = { dev: 0.95, pro: 0.9, second: 0.85, top: 0.8, elite: 0.6, legend: 0.12 }[tierKey] || 0.9;   // ceiling even for a 99 — a legend stays a rare hunt
         if (q >= need) return Math.min(cap, 0.5 + (q - need) / 100);
         return Math.max(0.04, cap * Math.pow(q / need, 2.5));                        // below the floor: rare
     },
@@ -472,15 +515,18 @@ const Scouts = {
     setTier(scoutId, tier) { const s = GameState.agency.scouts.find(x => x.id === scoutId); if (s) s.targetTier = tier && tier !== 'any' ? tier : null; },
 
     // roll a talent honouring the scout's brief. A brief is a FILTER, not a bias: it never makes the
-    // requested calibre more likely to exist. Targeting a tier AT OR BELOW the scout's own level is
-    // easy (he reliably turns players up in that band — "scouting down"); targeting a tier ABOVE his
-    // level just filters his natural finds, so e.g. a "Legend of the game" brief only surfaces someone
-    // on the rare occasion his ordinary roll genuinely lands that high. Returns { ability:null } for a
-    // report that turned nobody matching up.
+    // requested calibre more likely to exist. His ordinary find comes first, and at or above the
+    // minimum it stands, however much better it is. When it falls short: a minimum AT OR BELOW his
+    // own level is easy (he reliably turns someone up in the band above it, "scouting down"); one ABOVE
+    // his level just filters his finds, so a "Legend of the game" brief only surfaces someone on the
+    // rare occasion his ordinary roll genuinely lands that high. Returns { ability:null } for a report
+    // that turned nobody matching up.
     rolledTalentFiltered(q, age, s) {
         const tier = s && s.targetTier && this.TIERS[s.targetTier] && this.TIERS[s.targetTier].pot ? this.TIERS[s.targetTier] : null;
         if (!tier) return this.rolledTalent(q, age);
-        const [lo, hi] = tier.pot;
+        const [lo, hi] = tier.pot, min = tier.min != null ? tier.min : lo;
+        const nat = this.rolledTalent(q, age);
+        if (nat.potential >= min) return nat;
         const qc = this._clamp(q, 15, 99);
         const centre = qc < 90 ? 38 + (qc - 15) * 0.619 : qc < 95 ? 86 + (qc - 90) * 0.6 : 89 + (qc - 95) * 0.25;   // his natural potential centre
         if (lo <= centre) {
@@ -495,11 +541,9 @@ const Scouts = {
             const ability = Math.max(5, Math.min(potential, Math.round(potential * (0.35 + ageN * 0.4) + PlayerGen.gauss(0, 4))));
             return { ability, potential };
         }
-        // scouting ABOVE his level: no manufacturing — roll natural talent and only surface it if it
-        // genuinely lands in the band, so an out-of-reach brief very rarely turns anyone up.
-        const nat = this.rolledTalent(q, age);
-        if (nat.potential < lo || nat.potential > hi) return { ability: null, potential: null };
-        return nat;
+        // scouting ABOVE his level: no manufacturing. His ordinary find fell short of the minimum, so
+        // nobody turns up: an out-of-reach brief very rarely surfaces anyone.
+        return { ability: null, potential: null };
     },
 
     // place a found talent at a club IN the scout's region:
@@ -568,6 +612,15 @@ const Scouts = {
         const ag = GameState.agency;
         const found = [];
         ag.scouts.forEach(s => {
+            // called back from abroad: no reports and no stray finds until he is home, then a mail
+            if (s.returnUntil != null) {
+                if (GameState.absWeek() < s.returnUntil) return;
+                const from = s.returnFrom || '';
+                delete s.returnUntil; delete s.returnFrom;
+                GameState.addMail({ kind: 'news', cat: 'general', subject: this._t('scouts.backSubj', { name: s.name }, '{name} is back'),
+                    body: this._t('scouts.backBody', { name: s.name, country: from }, '{name} is back from {country} and ready for a new assignment.'), ttl: 3 });
+                return;
+            }
             if (!s.region && !s.league) {
                 // an idle scout on the payroll still keeps his ear to the ground: 1-2 finds a season, anywhere in the home country
                 if (Rng.next() < 0.03) {

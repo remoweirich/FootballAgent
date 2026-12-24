@@ -122,19 +122,20 @@ run("Router.isFreshNav = false; ScoutCard.setTab('sc_off','assignment'); ScoutCa
 const free = appHTML;
 check('Domestic is the default scope', /value="domestic" selected/.test(free));
 check('region, brief and Set assignment are all offered', /id="scRg_sc_off"/.test(free)
-    && /Max talent age/.test(free) && /Target position/.test(free) && /Target level/.test(free)
+    && /Max talent age/.test(free) && /Position/.test(free) && /Minimum level/.test(free) && /Talent attributes/.test(free)
     && /ScoutCard\.setAssignment\('sc_off'\)/.test(free));
 check('an unassigned scout can edit every control', !/disabled/.test(free.replace(/<option[^>]*disabled[^>]*>/g, '')));
 
 run("Router.isFreshNav = false; ScoutCard.setTab('sc_on','assignment'); ScoutCard.render(document.getElementById('app'), 'sc_on');");
 const locked = appHTML;
-// the requested behaviour: a working scout's brief is frozen until he is recalled
+// since Dec 2026: out on assignment, the scope and the region stay locked (recall to change them), the
+// talent attributes can change (saved with Save changes, which restarts the report clock)
 const selects = locked.match(/<select[^>]*>/g) || [];
-check('every select is disabled while the scout is on assignment (' + selects.length + ' selects)',
-    selects.length >= 4 && selects.every(t => /disabled/.test(t)));
-check('the button is Recall, and the lock is explained',
-    /ScoutCard\.recall\('sc_on'\)/.test(locked) && /Recall from assignment/.test(locked)
-    && /locked while they are out on assignment/.test(locked) && !/Set assignment/.test(locked));
+check('out on assignment: scope and region locked, the three talent attributes open (' + selects.length + ' selects)',
+    selects.length === 5 && selects.slice(0, 2).every(t => /disabled/.test(t)) && selects.slice(2).every(t => !/disabled/.test(t) && /ScoutCard\.draft\('sc_on'/.test(t)));
+check('the buttons are Save changes (off until something changes) and Recall, and the lock is explained',
+    /ScoutCard\.recall\('sc_on'\)/.test(locked) && /Recall from assignment/.test(locked) && /<button[^>]*disabled[^>]*>Save changes/.test(locked)
+    && /To change the region, recall the scout first/.test(locked) && !/Set assignment/.test(locked));
 
 // ---------------- international ----------------
 console.log('\n-- international scope --');

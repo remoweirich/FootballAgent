@@ -185,6 +185,7 @@ const WorldExt = {
     //
     // The international tiers above are the same everywhere (LEAGUE_TIERS.Netherlands), so a
     // "world-class" verdict means the same thing whatever country you are scouting in.
+    WORLD_CLASS_MIN: 95,
     INTL_SUPERSTAR_MIN: 90,
     INTL_REGULAR_MIN: 85,
     tierLadder(cc) {
@@ -208,6 +209,7 @@ const WorldExt = {
         // international floor: no domestic league is a better player than an international regular.
         domestic.sort((a, b) => b.min - a.min);
         const out = [
+            { min: this.WORLD_CLASS_MIN, rank: 'worldClass' },
             { min: this.INTL_SUPERSTAR_MIN, rank: 'intlSuperstar' },
             { min: this.INTL_REGULAR_MIN, rank: 'intlRegular' },
         ];

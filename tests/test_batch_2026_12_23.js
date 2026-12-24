@@ -200,5 +200,97 @@ check('the finds list sorts by scouted potential (top of the range, then the bot
 check('a pledged move is kept the moment it goes through: gone from the notebook, with its mail', r2.moved && r2.before === 1 && r2.after === 0 && r2.mail, JSON.stringify(r2));
 check('the morale sort ranks a player with a bar in the red as unhappier than a settled youngster (average 72 against 75)', r2.asc && r2.desc, JSON.stringify(r2));
 
+// ---------------- 7. scouts: a minimum level, editing a running assignment, the trip home ----------------
+console.log('-- scouts: minimum level, edits, recall --');
+const sc = JSON.parse(run(`var out = {};
+    // the level is a minimum: a top-division brief keeps the internationals a great scout turns up
+    var top = [], weak = [], second = [];
+    for (var i = 0; i < 400; i++) { var r = Scouts.rolledTalentFiltered(95, 18, { targetTier: 'top' }); if (r.ability != null) top.push(r.potential); }
+    for (var j = 0; j < 400; j++) { var w = Scouts.rolledTalentFiltered(40, 18, { targetTier: 'top' }); if (w.ability != null) weak.push(w.potential); }
+    for (var k = 0; k < 400; k++) { var t2 = Scouts.rolledTalentFiltered(60, 18, { targetTier: 'second' }); if (t2.ability != null) second.push(t2.potential); }
+    out.topMin = Math.min.apply(null, top); out.top85 = top.filter(function (v) { return v >= 85; }).length / top.length;
+    out.weakRate = weak.length / 400; out.weakMin = weak.length ? Math.min.apply(null, weak) : 99;
+    out.secondMin = second.length ? Math.min.apply(null, second) : 0; out.secondN = second.length;
+    out.order = Object.keys(Scouts.TIERS).join(); out.secondLabel = Scouts.tierLabel('second');
+    // editing a running assignment at home: the talent attributes change, the clock restarts
+    var a = GameState.agency; a.scouts = [];
+    var s = { id: 'scE', name: 'Editor', quality: 70, maxTalentAge: 22, weeklyCost: 0, history: { ability: [] }, finds: [], region: (REGIONS_BY_COUNTRY[GameState.homeCountry] || [])[0].id, weeksUntilFind: 1 };
+    a.scouts.push(s);
+    var e1 = Scouts.editAssignment('scE', { maxTalentAge: 18, targetPos: 'ST', targetTier: 'second' });
+    out.edited = e1.ok && e1.changed && s.maxTalentAge === 18 && s.targetPos === 'ST' && s.targetTier === 'second' && s.weeksUntilFind >= 6;
+    s.weeksUntilFind = 2; var e2 = Scouts.editAssignment('scE', { maxTalentAge: 18, targetPos: 'ST', targetTier: 'second' });
+    out.noChange = e2.ok && !e2.changed && s.weeksUntilFind === 2;
+    out.noLeagueAtHome = Scouts.editAssignment('scE', { league: (COUNTRY_DIVS.Germany || [])[0] }).ok === false;
+    // home recall: idle at once
+    out.homeRecall = Scouts.setIdle('scE').ok && s.returnUntil == null && !s.region;
+    // abroad: another league in the same country is fine, another country needs a recall
+    var g = (COUNTRY_DIVS.Germany || []), sp = (COUNTRY_DIVS.Spain || []);
+    s.league = g[0]; s.country = 'Germany'; s.quality = 99; s.weeksUntilFind = 1;
+    var e3 = Scouts.editAssignment('scE', { league: g[1] });
+    out.sameCountry = e3.ok && e3.changed && s.league === g[1] && s.weeksUntilFind >= 6;
+    out.otherCountry = Scouts.editAssignment('scE', { league: sp[0] }).ok === false && s.league === g[1];
+    // recalled from abroad: a week on the road, no new assignment until home, then a mail
+    var aw = GameState.absWeek(), rc = Scouts.setIdle('scE');
+    out.abroadRecall = rc.ok && rc.returning && s.returnUntil === aw + 1 && Scouts.returning(s);
+    out.blocked = Scouts.assignRegion('scE', (REGIONS_BY_COUNTRY[GameState.homeCountry] || [])[0].id).ok === false;
+    var rn = Rng.next; Rng.next = function () { return 0; };   // (the idle scout's stray find would fire on a 0)
+    var mid = Scouts.tick(); Rng.next = rn;
+    out.quietOnTheWay = mid.length === 0 && s.returnUntil === aw + 1;
+    GameState.week += 1;
+    var inb = GameState.inbox.length; Scouts.tick();
+    out.home = s.returnUntil == null && !Scouts.returning(s) && GameState.inbox.length === inb + 1 && GameState.inbox.some(function (m) { return m.subject === I18n.t('scouts.backSubj', { name: 'Editor' }); });
+    out.canGo = Scouts.assignRegion('scE', (REGIONS_BY_COUNTRY[GameState.homeCountry] || [])[0].id).ok === true;
+    return JSON.stringify(out);`));
+check('the level is a minimum: a quality-95 scout on a top-division brief still finds internationals (85+), never below 70', sc.topMin >= 70 && sc.top85 > 0.5, JSON.stringify(sc));
+check('...a weak scout on the same brief rarely finds anyone, and never below it', sc.weakRate < 0.25 && sc.weakMin >= 70, JSON.stringify(sc));
+check('a 2nd-division step sits between the 3rd tier and the top division (63+)', sc.order === 'any,dev,pro,second,top,elite,legend' && sc.secondN > 0 && sc.secondMin >= 63 && sc.secondLabel === '2nd-division talent', JSON.stringify(sc));
+check('a running assignment at home: max age, position and minimum level change, and the report clock restarts', sc.edited && sc.noChange, JSON.stringify(sc));
+check('...the region cannot change without a recall; a recall at home is immediate', sc.noLeagueAtHome && sc.homeRecall, JSON.stringify(sc));
+check('abroad: another league in the same country needs no recall (clock restarts), another country does', sc.sameCountry && sc.otherCountry, JSON.stringify(sc));
+check('recalled from abroad: a week on the way back, no new assignment, no finds', sc.abroadRecall && sc.blocked && sc.quietOnTheWay, JSON.stringify(sc));
+check('...then home, with a mail, and free to be posted again', sc.home && sc.canGo, JSON.stringify(sc));
+
+// ---------------- 8. the Assignment tab, World Class, sharper elite scouts ----------------
+console.log('-- assignment tab, World Class --');
+const at = JSON.parse(run(`var out = {}, a = GameState.agency; a.scouts = [];
+    var reg = (REGIONS_BY_COUNTRY[GameState.homeCountry] || [])[0].id, g = COUNTRY_DIVS.Germany;
+    var s = { id: 'scT', name: 'Tabby', quality: 99, maxTalentAge: 22, weeklyCost: 0, history: { ability: [] }, finds: [], region: reg, weeksUntilFind: 2 };
+    a.scouts.push(s); ScoutCard.state = {};
+    var h = ScoutCard.tabAssignment(s);
+    out.parts = h.indexOf(I18n.t('sc.where')) >= 0 && h.indexOf(I18n.t('sc.talentAttrs')) >= 0 && h.indexOf(I18n.t('sc.talentAttrsHint')) >= 0 && h.indexOf(I18n.t('sc.lockedRegion')) >= 0;
+    out.orBetter = h.indexOf('Top-division talent or better') >= 0 && h.indexOf('Minimum level') >= 0;
+    out.saveOff = /<button[^>]*disabled[^>]*>Save changes/.test(h);
+    ScoutCard.draft('scT', 'targetPos', 'ST');
+    var h2 = ScoutCard.tabAssignment(s);
+    out.draft = s.targetPos == null && ScoutCard.ctx('scT').draft.targetPos === 'ST' && h2.indexOf(I18n.t('sc.changed')) >= 0 && !/<button[^>]*disabled[^>]*>Save changes/.test(h2);
+    ScoutCard.saveChanges('scT');
+    out.saved = s.targetPos === 'ST' && s.weeksUntilFind >= 6 && !ScoutCard.ctx('scT').draft;
+    // abroad: the league is open, the country locked
+    s.region = null; s.league = g[0]; s.country = 'Germany'; s.weeksUntilFind = 2; ScoutCard.ctx('scT').scope = 'international';
+    Agency.hasIntlLicence = function () { return true; };
+    var h3 = ScoutCard.tabAssignment(s);
+    var lsel = (h3.match(/<select[^>]*id="scIntlL_scT"[^>]*>/) || [''])[0], csel = (h3.match(/<select[^>]*id="scIntlC_scT"[^>]*>/) || [''])[0];
+    out.abroadOpen = lsel.indexOf("ScoutCard.draft('scT','league'") >= 0 && lsel.indexOf('disabled') < 0 && csel.indexOf('disabled') >= 0 && h3.indexOf(I18n.t('sc.recallAbroad')) >= 0;
+    ScoutCard.draft('scT', 'league', g[1]); ScoutCard.saveChanges('scT');
+    out.leagueSaved = s.league === g[1] && s.country === 'Germany' && s.weeksUntilFind >= 6;
+    ScoutCard.recall('scT');
+    var h4 = ScoutCard.tabAssignment(s);
+    out.backCard = h4.indexOf(I18n.t('sc.returningTitle', { country: 'Germany' })) >= 0 && /<button[^>]*disabled[^>]*>Set assignment/.test(h4) && ScoutCard.statusText(s) === I18n.t('sc.statusReturning', { country: 'Germany' });
+    // World Class 95-99 above International Superstar 90-94, everywhere
+    out.wc = Scouting.tierLabel(97, 'England') + '|' + Scouting.tierLabel(92, 'England') + '|' + Scouting.tierLabel(96, 'Switzerland');
+    var p = { report: { estPotential: 96, country: 'England' } }, q = { report: { estPotential: 91, country: 'Netherlands' } };
+    out.range = JSON.stringify(Scouting.ceilingRange(p)) + JSON.stringify(Scouting.ceilingRange(q));
+    out.err = [70, 80, 90, 99].map(function (x) { return Math.round(Scouting.errorMargin(x) * 1000) / 1000; });
+    out.pro = Scouts.tierLabel('pro');
+    return JSON.stringify(out);`));
+check('the tab has "Where to scout" and "Talent attributes" with the narrow-the-search note; the region lock is explained', at.parts, JSON.stringify(at));
+check('..."Minimum level" with "or better" levels; Save changes is off until something changes', at.orBetter && at.saveOff, JSON.stringify(at));
+check('...a change waits in a draft, marked, until Save changes, which restarts the report clock', at.draft && at.saved, JSON.stringify(at));
+check('abroad the league stays open and the country locked; saving another league keeps the country', at.abroadOpen && at.leagueSaved, JSON.stringify(at));
+check('recalled from abroad, the tab says so and is shut for the week', at.backCard, JSON.stringify(at));
+check('World Class (95-99) sits above International Superstar (90-94) in every country', at.wc === 'World Class|International Superstar|World Class' && at.range === '{"lower":95,"upper":99}{"lower":90,"upper":94}', JSON.stringify(at));
+check('elite scouts read sharper: ±10.8% at 80 narrowing to ±5% at 99 (70 unchanged)', JSON.stringify(at.err) === JSON.stringify([0.134, 0.108, 0.078, 0.05]), JSON.stringify(at.err));
+check('the 3rd-tier level is just "3rd tier"', at.pro === '3rd tier', at.pro);
+
 check('no engine errors: ' + errors.slice(0, 3).join(' | '), errors.length === 0);
 if (failed) process.exit(1);

@@ -14,11 +14,11 @@
 const RIVALRIES = {
     Netherlands: {
         derby: [['feyenoord', 'sparta', 'excelsior'], ['twente', 'heracles'], ['groningen', 'heerenveen'], ['heerenveen', 'cambuur'],
-            ['go-ahead', 'zwolle'], ['nec', 'vitesse'], ['vitesse', 'graafschap'], ['nac', 'willem-ii'], ['willem-ii', 'rkc'],
+            ['go-ahead', 'zwolle'], ['nec', 'vitesse'], ['nac', 'willem-ii'], ['willem-ii', 'rkc'],
             ['roda', 'mvv', 'fortuna'], ['venlo', 'roda'], ['venlo', 'helmond'], ['eindhoven', 'helmond'], ['psv', 'eindhoven'],
             ['oss', 'den-bosch'], ['telstar', 'volendam'], ['den-haag', 'feyenoord'], ['spakenburg', 'ijsselmeervogels'],
             ['katwijk', 'quick-boys', 'rijnsburg'], ['urk', 'staphorst']],
-        classic: [['ajax', 'psv', 'feyenoord'], ['ajax', 'den-haag'], ['ajax', 'utrecht']],
+        classic: [['ajax', 'psv', 'feyenoord'], ['ajax', 'den-haag']],
     },
     England: {
         derby: [['Arsenal', 'Tottenham', 'Chelsea', 'West Ham'], ['Chelsea', 'Fulham', 'QPR'], ['Fulham', 'Brentford', 'QPR'],
@@ -40,13 +40,13 @@ const RIVALRIES = {
     },
     Germany: {
         derby: [['Dortmund', 'Schalke'], ['Bochum', 'Schalke'], ['Bochum', 'Dortmund'], ['Essen', 'Schalke'], ['Essen', 'Duisburg', 'Oberhausen'],
-            ['Bayern Munich', '1860'], ['1860', 'Unterhaching'], ['Bayern Munich', 'Nürnberg'], ['Nürnberg', 'Fürth'], ['Köln', 'Mönchengladbach'],
-            ['Köln', 'Leverkusen'], ['Köln', 'Düsseldorf'], ['Mönchengladbach', 'Düsseldorf'], ['Viktoria Köln', 'Fortuna Köln'],
+            ['Bayern Munich', '1860'], ['1860', 'Unterhaching'], ['Nürnberg', 'Fürth'], ['Köln', 'Mönchengladbach'],
+            ['Köln', 'Leverkusen'], ['Köln', 'Düsseldorf'], ['Viktoria Köln', 'Fortuna Köln'],
             ['Münster', 'Osnabrück'], ['Münster', 'Bielefeld'], ['Bielefeld', 'Paderborn'], ['Gütersloh', 'Wiedenbrück'], ['Gütersloh', 'Verl'],
             ['Hamburg', 'Bremen'], ['Hamburg', 'St. Pauli'], ['Kiel', 'VfB Lübeck'], ['Lübeck', 'VfB Lübeck'], ['Bremen', 'Bremer SV'],
-            ['Hannover', 'Braunschweig'], ['Wolfsburg', 'Braunschweig'], ['Hannover', 'Wolfsburg'], ['Oldenburg', 'Osnabrück'],
+            ['Hannover', 'Braunschweig'], ['Oldenburg', 'Osnabrück'],
             ['Oldenburg', 'Emden'], ['Oldenburg', 'Jeddeloh'], ['Meppen', 'Osnabrück'], ['Frankfurt', 'Offenbach'], ['Frankfurt', 'Darmstadt'],
-            ['Frankfurt', 'Mainz 05'], ['Mainz 05', 'Kaiserslautern'], ['Kaiserslautern', 'Mannheim'], ['Kaiserslautern', 'Saarbrücken'],
+            ['Kaiserslautern', 'Mannheim'], ['Kaiserslautern', 'Saarbrücken'],
             ['Saarbrücken', 'Homburg'], ['Elversberg', 'Saarbrücken'], ['Stuttgart', 'Karlsruhe'], ['Stuttgart', 'Stuttgarter Kickers'],
             ['Stuttgart', 'Freiburg'], ['Karlsruhe', 'Mannheim'], ['Ulm', 'Heidenheim'], ['Heidenheim', 'Aalen'], ['Union', 'Hertha'],
             ['Union', 'Dynamo Berlin'], ['Dresden', 'Aue'], ['Chemnitz', 'Aue', 'Zwickau'], ['Magdeburg', 'Halle'], ['Jena', 'Erfurt'],
@@ -66,12 +66,12 @@ const RIVALRIES = {
         classic: [['Real Madrid', 'Barcelona'], ['Zaragoza', 'Osasuna']],
     },
     Switzerland: {
-        derby: [['FCZ', 'GCZ', 'Winterthur'], ['YB', 'Thun'], ['YB', 'FC Breitenrain'], ['Servette', 'Lausanne-Sport'], ['Servette', 'Etoile Carouge'],
+        derby: [['FCZ', 'GCZ'], ['YB', 'Thun'], ['Servette', 'Lausanne-Sport'], ['Servette', 'Etoile Carouge'],
             ['Etoile Carouge', 'CS Chênois'], ['Lausanne-Sport', 'Stade Lausanne'], ['Lausanne-Sport', 'Yverdon'], ['Sion', 'Lausanne-Sport'],
-            ['FC Lugano', 'Bellinzona'], ['Bellinzona', 'FC Locarno'], ['Luzern', 'Kriens'], ['Basel', 'Aarau'], ['Aarau', 'FC Baden 1897'],
+            ['FC Lugano', 'Bellinzona'], ['Bellinzona', 'FC Locarno'], ['Luzern', 'Kriens'], ['Aarau', 'FC Baden 1897'],
             ['Aarau', 'FC Wohlen'], ['Concordia BS', 'FC Black Stars'], ['Xamax', 'La Chaux-de-Fonds'], ['Xamax', 'Biel-Bienne'], ['FCSG', 'Vaduz'],
             ['FCSG', 'Wil'], ['FCSG', 'Brühl'], ['Vaduz', 'Eschen-Mauren'], ['Winterthur', 'Schaffhausen'], ['SC Cham', 'Zug 94']],
-        classic: [['Basel', 'FCZ'], ['Basel', 'YB'], ['FCSG', 'FCZ'], ['Servette', 'Sion']],
+        classic: [['Basel', 'FCZ'], ['Basel', 'YB'], ['FCSG', 'Luzern'], ['Servette', 'Sion'], ['Basel', 'GCZ']],
     },
     Italy: {
         derby: [['Inter Milan', 'AC Milan'], ['Juventus', 'FC Torino'], ['AS Roma', 'Lazio'], ['Genua CFC', 'Sampdoria'], ['Atalanta', 'Union Brescia'],

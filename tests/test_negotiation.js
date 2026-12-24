@@ -287,17 +287,17 @@ check('being rumbled at 3 clubs is still a single -15, not -45 (' + t12.drop + '
 const t13 = JSON.parse(runv(`
     let downHits = 0, downInBand = 0, legendHits = 0, legendBad = 0;
     for (let i = 0; i < 1500; i++) {
-        const r = Scouts.rolledTalentFiltered(99, 18, { targetTier: 'pro' });     // 3rd-tier band [55,72], below a 99 scout
-        if (r.ability != null) { downHits++; if (r.potential >= 55 && r.potential <= 72) downInBand++; }
+        const r = Scouts.rolledTalentFiltered(99, 18, { targetTier: 'pro' });     // 3rd tier or better (min 55), far below a 99 scout
+        if (r.ability != null) { downHits++; if (r.potential >= 55) downInBand++; }
     }
     for (let i = 0; i < 1500; i++) {
-        const r = Scouts.rolledTalentFiltered(99, 18, { targetTier: 'legend' }); // [96,99], above even a 99 scout's centre
+        const r = Scouts.rolledTalentFiltered(99, 18, { targetTier: 'legend' }); // 96+, above even a 99 scout's centre
         if (r.ability != null) { legendHits++; if (r.potential < 96) legendBad++; }
     }
     return JSON.stringify({ downRate: downHits / 1500, downInBand, downHits, legendRate: legendHits / 1500, legendBad });
 `));
 check('a 99 scout hunting 3rd-tier talent finds someone almost every time (' + t13.downRate.toFixed(2) + ')', t13.downRate > 0.75);
-check('and every one of those finds is in the requested band', t13.downInBand === t13.downHits);
+check('and every one of those finds is at or above the minimum (since Dec 2026 a level is a minimum, not a band)', t13.downInBand === t13.downHits);
 check('a 99 scout hunting legends only rarely turns one up (' + t13.legendRate.toFixed(3) + ')', t13.legendRate > 0 && t13.legendRate < 0.20);
 check('a legend brief never surfaces a below-band player (pure filter)', t13.legendBad === 0);
 

@@ -139,7 +139,7 @@ const ScoutingScreen = {
                             <div class="flex-row" style="gap:6px"><span class="cl-name">${UI.esc(s.name)}</span>${s.age != null ? `<span style="font-size:var(--fs-sm);color:var(--text-faint)">${s.age}y</span>` : ''}</div>
                             <div class="cl-sub">${UI.esc(ScoutCard.title(s))}</div>
                             <div class="cl-sub">${UI.esc(ScoutCard.statusText(s))}</div>
-                            <div class="cl-sub" style="color:var(--text-faint)">${UI.euro(s.weeklyCost)}/wk ${sep} ${on ? I18n.t('sc.nextReportIn', { n: s.weeksUntilFind }) : I18n.t('sc.noAssignment')}${contract ? ` ${sep} ${contract}` : ''}</div>
+                            <div class="cl-sub" style="color:var(--text-faint)">${UI.euro(s.weeklyCost)}/wk ${sep} ${on ? I18n.t('sc.nextReportIn', { n: s.weeksUntilFind }) : Scouts.returning(s) ? I18n.t('sc.backNextWeek') : I18n.t('sc.noAssignment')}${contract ? ` ${sep} ${contract}` : ''}</div>
                         </div>
                         ${UI.abilityBadge(s.quality)}
                     </div>

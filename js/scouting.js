@@ -73,12 +73,15 @@ const POSITION_ROLES = {
 };
 
 // ---- League tiers per country (relative to that country's pyramid). Add countries freely. ----
+// The top is the same everywhere: World Class 95-99 (Dec 2026; until then International Superstar ran
+// 90-99, so a 90 and a 99 read alike), International Superstar 90-94.
 // `elo` is a rough country-strength rating; countries without an explicit `tiers` list inherit the
 // Netherlands ladder shifted by their Elo gap (stronger country -> the same potential ranks lower).
 const LEAGUE_TIERS = {
     Netherlands: {
         elo: 1000,
         tiers: [
+            { min: 95, rank: 'worldClass' },
             { min: 90, rank: 'intlSuperstar' },
             { min: 85, rank: 'intlRegular' },
             { min: 78, comp: 'ERE', rank: 'star' },
@@ -96,6 +99,7 @@ const LEAGUE_TIERS = {
     England: {
         elo: 1090,   // stronger pyramid: the 4th tier edges the Dutch 4th, the top flight beats the Eredivisie
         tiers: [
+            { min: 95, rank: 'worldClass' },
             { min: 90, rank: 'intlSuperstar' },
             { min: 85, comp: 'PREM', rank: 'star' },
             { min: 77, comp: 'PREM', rank: 'regular' },
@@ -113,6 +117,7 @@ const LEAGUE_TIERS = {
     Germany: {
         elo: 1080,
         tiers: [
+            { min: 95, rank: 'worldClass' },
             { min: 90, rank: 'intlSuperstar' },
             { min: 84, comp: 'BUNDES', rank: 'star' },
             { min: 76, comp: 'BUNDES', rank: 'regular' },
@@ -132,6 +137,7 @@ const LEAGUE_TIERS = {
     Spain: {
         elo: 1080,
         tiers: [
+            { min: 95, rank: 'worldClass' },
             { min: 90, rank: 'intlSuperstar' },
             { min: 84, comp: 'LaLiga', rank: 'star' },
             { min: 76, comp: 'LaLiga', rank: 'regular' },
@@ -149,6 +155,7 @@ const LEAGUE_TIERS = {
     France: {
         elo: 1070,
         tiers: [
+            { min: 95, rank: 'worldClass' },
             { min: 90, rank: 'intlSuperstar' },
             { min: 85, rank: 'intlRegular' },
             { min: 81, comp: 'Ligue1', rank: 'star' },
@@ -167,6 +174,7 @@ const LEAGUE_TIERS = {
     Italy: {
         elo: 1080,
         tiers: [
+            { min: 95, rank: 'worldClass' },
             { min: 90, rank: 'intlSuperstar' },
             { min: 84, comp: 'SerieA', rank: 'star' },
             { min: 76, comp: 'SerieA', rank: 'regular' },
@@ -184,6 +192,7 @@ const LEAGUE_TIERS = {
     Switzerland: {
         elo: 1000,
         tiers: [
+            { min: 95, rank: 'worldClass' },
             { min: 90, rank: 'intlSuperstar' },
             { min: 85, rank: 'intlRegular' },
             { min: 75, comp: 'SuperLeagueCH', rank: 'star' },
@@ -202,6 +211,7 @@ const LEAGUE_TIERS = {
     Portugal: {
         elo: 1000,
         tiers: [
+            { min: 95, rank: 'worldClass' },
             { min: 90, rank: 'intlSuperstar' },
             { min: 85, rank: 'intlRegular' },
             { min: 78, comp: 'LigaPortugal', rank: 'star' },
@@ -219,6 +229,7 @@ const LEAGUE_TIERS = {
     Belgium: {
         elo: 1000,
         tiers: [
+            { min: 95, rank: 'worldClass' },
             { min: 90, rank: 'intlSuperstar' },
             { min: 85, rank: 'intlRegular' },
             { min: 76, comp: 'JupilerProLeague', rank: 'star' },
@@ -279,8 +290,13 @@ const Scouting = {
         return this.rankText(nl[nl.length - 1]);
     },
 
-    // scout accuracy: quality 5 -> up to ±30%, ~80 -> ~±10%, ~95 -> ~7%
-    errorMargin(quality) { return Math.max(0.07, Math.min(0.30, 0.30 - (quality - 5) * 0.00256)); },
+    // scout accuracy: quality 5 -> up to ±30%, 80 -> ±10.8%. Above 80 it narrows faster, to ±5% at 99
+    // (Dec 2026; it used to stop at ±7% from 94 on), so the best scouts can tell World Class (95+) from
+    // International Superstar (90-94): a 99 scout's World Class call is a true 94+ about 6 times in 10.
+    errorMargin(quality) {
+        if (quality >= 80) return Math.max(0.05, 0.108 - (quality - 80) * 0.00305);
+        return Math.max(0.07, Math.min(0.30, 0.30 - (quality - 5) * 0.00256));
+    },
 
     // ---- reading a report -------------------------------------------------------------------
     // Everything below resolves at READ time rather than being frozen at scout time. The report
